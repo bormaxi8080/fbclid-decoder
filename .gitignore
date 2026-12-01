@@ -1,0 +1,50 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+
+# Python bytecode, environments and tooling caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Build and dependency artifacts
+build/
+dist/
+*.egg-info/
+node_modules/
+coverage/
+
+# Local URL datasets and decoder exports (may contain sensitive metadata)
+/urls.txt
+/result.json
+/results.jsonl
+/fbclid-result*.json
+/exports/
+
+# Editor, OS and temporary files
+.idea/
+.vscode/
+.DS_Store
+._*
+Thumbs.db
+*.swp
+*.swo
+*~
+*.log
+*.tmp
+
+# Local agent state
+.agents/
+.codex/

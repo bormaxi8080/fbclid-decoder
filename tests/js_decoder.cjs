@@ -1,0 +1,20 @@
+// Exercise the HTML file's actual parser, without a browser or DOM emulation.
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const html = fs.readFileSync(path.join(__dirname, '..', 'fbclid_decoder_en.html'), 'utf8');
+const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const boundary = script.indexOf('const $=');
+if (boundary < 0) throw new Error('Cannot locate the parser/UI boundary');
+const context = vm.createContext({ URL, atob });
+vm.runInContext(script.slice(0, boundary), context);
+const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
+const results = cases.map(({ kind, value }) => {
+  context.input = value;
+  try {
+    return vm.runInContext(kind === 'url' ? 'decodeUrl(input)' : 'decodeToken(input)', context);
+  } catch (error) {
+    return { error: error.message };
+  }
+});
+process.stdout.write(JSON.stringify(results));

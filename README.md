@@ -1,0 +1,522 @@
+# FBCLID Decoder
+
+Offline Facebook and Instagram click identifier inspection toolkit for OSINT, digital forensics and incident response (DFIR), URL provenance analysis, and privacy research.
+
+Two standalone implementations are provided: a browser-based HTML/JavaScript interface and a Python command-line utility with an importable decoding API. Neither implementation requires a Meta account, API credentials, a remote service, or third-party runtime dependencies.
+
+> **Research software:** the binary format is reverse-engineered, not an official Meta specification. Decoding a token does not authenticate it, identify a person, or prove that a particular user clicked a link.
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Background](#background)
+- [Technical format](#technical-format)
+- [Timestamp reconstruction](#timestamp-reconstruction)
+- [Supported fields](#supported-fields)
+- [Application IDs](#application-ids)
+- [HTML implementation](#html-implementation)
+- [Python implementation](#python-implementation)
+- [Output schema](#output-schema)
+- [Worked example](#worked-example)
+- [Validation and error handling](#validation-and-error-handling)
+- [OSINT and DFIR workflows](#osint-and-dfir-workflows)
+- [Privacy and limitations](#privacy-and-limitations)
+- [Testing and development](#testing-and-development)
+- [Sources and attribution](#sources-and-attribution)
+- [License](#license)
+
+## Quick start
+
+```text
+fbclid-decoder/
+├── .gitignore
+├── LICENSE
+├── NOTICE
+├── README.md
+├── fbclid_decoder_en.html
+├── fbclid_decoder_en.py
+└── tests/
+    ├── js_decoder.cjs
+    └── test_decoders.py
+```
+
+| Implementation | Requirements | Usage |
+| --- | --- | --- |
+| HTML + JavaScript | Modern browser with JavaScript, BigInt and standard Web APIs | Open the HTML file locally |
+| Python | Python 3.10 or newer | `python3 fbclid_decoder_en.py --example --json` |
+
+No package installation is required. The HTML file contains its own CSS and JavaScript. Python uses only the standard library. Both implementations provide English-language interfaces, output, warnings and error messages.
+
+## Background
+
+`fbclid` is a query parameter associated with outbound links from Facebook and Instagram. A destination URL may look like this:
+
+```text
+https://example.com/article?fbclid=TOKEN
+```
+
+Click identifiers support attribution between interactions on Meta platforms and downstream website events. Meta's documented Conversions API also defines `fbc` and `fbp` customer-information parameters. These should not be assumed to be identical to the binary fields discussed here: the documented advertising interface and the reverse-engineered token serialization are separate layers.
+
+The underlying research is Ryan Benson's [Decoding Facebook's fbclid](https://hindsig.ht/blog/decoding-facebook-fbclid/) (October 8, 2026), implemented upstream in [Unfurl](https://github.com/RyanDFIR/unfurl). Benson investigated approximately 50,000 captured URLs, including web archive material, and distinguished older opaque identifiers from newer identifiers carrying readable metadata.
+
+This toolkit implements a bounded subset of that reverse-engineered format. It does not contact Meta, retrieve the destination webpage, follow redirects, or perform identity resolution.
+
+## Technical format
+
+### Generations
+
+| Generation | Approximate observed period | Typical token length | Information available |
+| --- | --- | --- | --- |
+| Legacy | 2018–early 2024 | 61 characters | Platform marker; opaque binary data |
+| Modern | From April 2024 | 100–190 characters | Optional named fields and opaque data |
+
+These are observations from the research dataset, not mandatory length or date constraints. Old URLs can remain in circulation indefinitely. The implementation classifies tokens using recognized binary structure, not length alone.
+
+### Container layout
+
+```text
+Token (text)
++--------+----------------------+-----------------------+
+| Header | Base64URL payload    | Optional _aem_ suffix  |
++--------+----------------------+-----------------------+
+   2 chars           |
+                     v
+Decoded payload (bytes)
++--------------------------+-----------------------------+
+| Zero or more named fields| Marker, version, opaque data|
++--------------------------+-----------------------------+
+```
+
+Header mapping used by both parsers:
+
+| Header | Platform inference |
+| --- | --- |
+| `Iw` | Facebook |
+| `PA` | Instagram |
+
+The header is excluded from Base64 decoding. Unknown headers are rejected by this implementation. The platform label is an inference about token generation, not necessarily the source of the particular URL copy under examination.
+
+### Base64URL
+
+The payload uses the URL-safe alphabet defined in RFC 4648, with omitted padding. The parser restores padding before decoding. The current implementation accepts unpadded tokens only, checks the alphabet and rejects impossible encoded lengths. Base64 is an encoding mechanism, not encryption.
+
+Conceptually:
+
+```python
+import base64
+
+header = token[:2]
+payload, separator, suffix = token[2:].partition('_aem_')
+raw = base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4))
+```
+
+This snippet illustrates the transformation only; use the provided decoder for input validation and bounded binary parsing.
+
+### Field encoding
+
+Each supported field begins with a four-byte ASCII name. Its name determines how subsequent bytes are interpreted. This is not a generic self-describing TLV format: there is no universal length field that would allow an unknown field to be safely skipped.
+
+| Type | Representation in this toolkit |
+| --- | --- |
+| `timestamp` | Four-byte unsigned big-endian integer, interpreted using the experimental epoch |
+| `u8` | One unsigned byte |
+| `u32` | Four-byte unsigned big-endian integer |
+| `u64` | Eight-byte unsigned big-endian integer; exported as a decimal string |
+| `string` | One-byte length followed by that many bytes |
+| `map` | Repeated length-prefixed key/value pairs, terminated by a zero-length key |
+
+Printable ASCII is displayed as text; other byte sequences are represented with a `0x` hexadecimal prefix. Maps are represented as arrays of entries to preserve order and duplicate keys. The parser preserves raw field bytes and zero-based offsets into the decoded payload.
+
+### Trailer
+
+The parser recognizes the following marker/version and length combinations:
+
+| Platform | Marker | Version (hex) | Total trailer bytes |
+| --- | --- | --- | ---: |
+| Facebook | `01` | `1d` | 44 |
+| Facebook | `01` | `1e` | 46 |
+| Instagram | `01` | `a6` | 44 |
+| Instagram | `01` | `a7` | 46 |
+
+The length includes the marker and version bytes. The remaining bytes are opaque. Their purpose and any cryptographic validation mechanism have not been established by this toolkit. Matching a known layout does not imply that the opaque bytes are authentic.
+
+### AEM suffix
+
+An optional `_aem_` delimiter separates another Base64URL string from the main payload. The decoder exposes the suffix, decoded byte length and hexadecimal representation. It recognizes 16- and 66-byte lengths without a length warning; other lengths are retained but flagged. A 22-character unpadded suffix decodes to 16 bytes.
+
+The suffix is associated with Meta's event-measurement ecosystem, but its internal semantics and generation algorithm are not established here. A 16-byte length alone is not evidence of any particular hash or cipher. The `aem` map entry within `extn` is distinct from the suffix.
+
+## Timestamp reconstruction
+
+The implementation uses the experimentally derived epoch from Benson's research:
+
+```text
+Epoch (UTC): 2024-01-01T20:29:36Z
+Unix epoch offset: 1704140976 seconds
+```
+
+For a recognized timestamp field:
+
+```text
+unix_timestamp = 1704140976 + unsigned_32_bit_field_value
+```
+
+```python
+from datetime import datetime, timezone
+
+raw = int.from_bytes(bytes.fromhex('04 47 20 28'), 'big')
+result = datetime.fromtimestamp(1704140976 + raw, timezone.utc)
+print(result.isoformat())
+# 2026-04-11T12:38:48+00:00
+```
+
+The research methodology uses archival capture times to constrain the epoch and controlled clicks to refine the estimate. Archive time is not equivalent to click time: a capture can occur long after the token is generated. The decoder treats `clck` as an estimated click-related timestamp and leaves the event semantics of other timestamp-like fields unresolved. The output is expressed in UTC to avoid timezone ambiguity. A displayed precision of one second does not establish one-second forensic accuracy.
+
+## Supported fields
+
+The following registry documents the actual shipped implementations. It is not a complete specification of all possible Meta tokens.
+
+| Field(s) | Parser type | Interpretation |
+| --- | --- | --- |
+| `clck` | timestamp | Estimated click-related time |
+| `tdcp`, `tdex`, `tdsv`, `tdsh`, `omcp`, `omex`, `ftsh`, `igrd`, `aoex`, `aosb`, `sscp`, `bocl`, `igdl`, `ioex` | timestamp | Timestamp-like fields; exact events unresolved |
+| `tsaf` | u32 | Unknown semantics; not converted to a date |
+| `adid` | u64 | Possible advertising-related identifier; no confirmed ad lookup |
+| `usrm` | u64 | Unknown semantics; not established as a user ID |
+| `pdof` | u8 | Unknown semantics |
+| `brid` | string | Candidate browser-related identifier; scope and persistence unresolved |
+| `afdk`, `fdid` | string | Unknown semantics |
+| `extn` | map | Additional metadata, potentially including `aem` |
+| `srtc` | map | Source-related metadata, potentially including `app_id` |
+
+All 15 timestamp names are matched case-insensitively while their original spelling is retained. Other registered field names are case-sensitive. The token itself is case-sensitive.
+
+`brid` must be treated as a potentially sensitive technical artifact, not as a personal identifier. Its relationship to a browser installation, cookie, account, or session has not been independently established. Do not use it alone to attribute activity to a person.
+
+## Application IDs
+
+Both decoders ship a static lookup table for `app_id` entries. The names are research-derived mappings, not live Graph API results. Unknown IDs are retained with a null application name.
+
+| App ID | Application label |
+| --- | --- |
+| `2220391788200892` | WWW (Comet) |
+| `256281040558` | WWW |
+| `350685531728` | Facebook for Android |
+| `6628568379` | Facebook for iPhone |
+| `124024574287414` | Instagram |
+| `567067343352427` | Instagram for Android (Analytics Only) |
+| `905593853150754` | Instagram Carbon |
+| `936619743392459` | Instagram Web |
+| `275254692598279` | Facebook Lite |
+| `409962623085609` | Facebook Lite for Web (WebLite) |
+| `173847642670370` | Facebook for iPad |
+| `437626316973788` | Messenger for iOS |
+| `514771569228061` | BizWeb |
+| `119211728144504` | Power editor |
+| `412378670482` | Msite |
+| `436761779744620` | Business Manager |
+| `2094176354154603` | Ads Events Manager |
+
+An application ID identifies a category of client software, not an individual installation, device, account, or operator. Labels may change or become outdated. The tools do not query Graph API.
+
+## HTML implementation
+
+### Launch
+
+Open `fbclid_decoder_en.html` in Safari, Firefox, Chrome, Edge or another modern browser. A local web server is optional, not required.
+
+On macOS:
+
+```bash
+open fbclid_decoder_en.html
+```
+
+On Linux:
+
+```bash
+xdg-open fbclid_decoder_en.html
+```
+
+On Windows, double-click the file or open it from the browser's File menu.
+
+### Interface
+
+1. Paste a complete `http://` or `https://` URL containing `fbclid` into the text area.
+2. Click **Decode**, or press Ctrl+Enter / Cmd+Enter.
+3. Inspect the platform, format, field offsets, extracted values and warnings.
+4. Expand the AEM, trailer, payload HEX and full JSON sections as needed.
+5. Use **Copy JSON** or **Download JSON** to export the result as `fbclid-result.json`.
+6. Use **Example** to load a published sample, or **Clear** to reset the interface.
+
+The page supports the system light/dark color scheme. It does not submit forms to a server or load external scripts. Clipboard permissions vary by browser and local-file security policy; use JSON download if copying fails.
+
+### JavaScript API and design
+
+The inline script defines `decodeUrl(url)` and `decodeToken(token)`. These functions can be extracted for reuse in a JavaScript environment with compatible standard APIs. The page itself is not packaged as an ES module or npm library.
+
+It uses `URL`/`URLSearchParams` for query extraction, `atob` for decoding, typed arrays for binary parsing, and `BigInt` for exact 64-bit arithmetic. Values are converted to strings before JSON serialization. Output is rendered as text rather than interpreted HTML. The JSON download uses a local Blob URL, not a remote endpoint.
+
+## Python implementation
+
+### Requirements and launch
+
+Python 3.10+ is supported by design. There is no `requirements.txt`, `pip install` step or virtual environment requirement.
+
+```bash
+python3 --version
+python3 fbclid_decoder_en.py --help
+```
+
+Interactive input:
+
+```bash
+python3 fbclid_decoder_en.py
+# Full URL: https://example.com/?fbclid=TOKEN
+```
+
+Direct URL input (replace `TOKEN` with a genuine value):
+
+```bash
+python3 fbclid_decoder_en.py 'https://example.com/?fbclid=TOKEN'
+```
+
+Always quote URL arguments, especially when they contain `&`, `?` or other shell metacharacters.
+
+### JSON and file output
+
+```bash
+python3 fbclid_decoder_en.py --example
+python3 fbclid_decoder_en.py --example --json
+python3 fbclid_decoder_en.py --example --json -o result.json
+python3 fbclid_decoder_en.py 'https://example.com/?fbclid=TOKEN' --json
+```
+
+| Argument | Function |
+| --- | --- |
+| `url` | Optional positional full URL; prompt if omitted |
+| `--example` | Use the embedded research sample instead of supplied input |
+| `--json` | Emit indented JSON instead of human-readable text |
+| `--output`, `-o` | Write output to the selected file instead of stdout (overwrites existing file) |
+| `--help`, `-h` | Display CLI help |
+
+Exit status `0` means all tokens have recognized structures and no warnings. Exit status `2` indicates an input/output error, a token error, an unrecognized structure, or warnings. Partial JSON may still have been produced with exit status `2`. URL-level failures are written to stderr; individual token errors are included in the output records.
+
+### Import as a module
+
+Keep `fbclid_decoder_en.py` beside your script or on the Python import path:
+
+```python
+from fbclid_decoder_en import decode_url, decode_token, EXAMPLE
+
+report = decode_url(EXAMPLE)
+for result in report['results']:
+    if 'error' in result:
+        print(result['error'])
+        continue
+    print(result['platform'], result['format'])
+    for field in result['fields']:
+        print(field['name'], field['value'])
+
+# A raw token can be decoded through the lower-level API.
+raw_token = report['results'][0]['token']
+record = decode_token(raw_token)
+```
+
+`decode_url` returns one result per occurrence of the case-sensitive `fbclid` query key. It requires a full HTTP(S) URL and does not fetch that URL. `decode_token` accepts only the token value and raises `ValueError` for fatal decoding errors. Neither function recursively examines nested redirect URLs or URL fragments.
+
+### Batch integration
+
+The CLI is a single-URL tool. For authorized offline datasets, call the importable function in a loop rather than starting a process for every URL. This example produces JSON Lines while retaining URL-level failures:
+
+```python
+import json
+from fbclid_decoder_en import decode_url
+
+with open('urls.txt', encoding='utf-8') as src, \
+     open('results.jsonl', 'w', encoding='utf-8') as dst:
+    for line in src:
+        url = line.strip()
+        if not url:
+            continue
+        try:
+            record = decode_url(url)
+        except ValueError as exc:
+            record = {'url': url, 'error': str(exc)}
+        dst.write(json.dumps(record, ensure_ascii=False) + '\n')
+```
+
+The sample batch workflow is illustrative, not a separate shipped program. Protect input and output datasets appropriately.
+
+## Output schema
+
+Both implementations use the same conceptual JSON structure:
+
+| Key | Meaning |
+| --- | --- |
+| `url` | Original input URL after trimming surrounding whitespace |
+| `results` | Array of token-level records |
+| `token` | Extracted query parameter value |
+| `platform`, `header` | Inferred platform and original two-character header |
+| `format` | `legacy`, `modern`, or `unknown/partial` |
+| `epoch` | Numeric epoch used in timestamp conversion |
+| `fields` | Ordered decoded field records |
+| `payload_hex` | Entire decoded main payload |
+| `trailer` | Offset, byte count, raw hex and recognized version (decimal or null) |
+| `aem` | Null or suffix details; malformed suffix may have token only |
+| `structure_valid` | Known main payload structure recognized |
+| `authenticity_verified` | Always false |
+| `warnings` | Array of warning messages |
+| `error` | Fatal token-specific failure, when applicable |
+
+Each field has `name`, `type`, `offset`, `value` and `hex`. Offsets count bytes from the beginning of the decoded payload, not positions in the URL string. Timestamp values contain `raw`, `unix`, `utc` and `meaning`. The `u64` values are decimal strings to preserve precision across JavaScript and Python. Map entries have `key` and `value`, with `app_name` added to `app_id` entries.
+
+JSON is an output format, not a signed evidence container. Preserve the original acquisition separately.
+
+## Worked example
+
+The built-in sample is the public example from Benson's article, placed on the reserved example domain `example.com`. Running `--example` or selecting the example in the browser does not visit the destination.
+
+```text
+https://example.com/?fbclid=IwY2xjawRHIChleHRuA2FlbQIxMQBzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEeSrOIwedpPOsVFYx6K_0LJNBn9kgA89IDYJ4VuJh0BY0MG1HG9gKq1gjYbuU_aem_LrxkLDAS8wyPt0OpHXlIqw
+```
+
+| Result | Value |
+| --- | --- |
+| Platform | Facebook |
+| Format | modern |
+| `clck` | 71,770,152 |
+| Unix timestamp | 1,775,911,128 |
+| UTC | 2026-04-11T12:38:48Z |
+| `extn.aem` | `11` (string) |
+| `srtc.app_id` | `2220391788200892` |
+| Application | WWW (Comet) |
+| Trailer offset | 49 |
+| Trailer length | 46 bytes |
+| Trailer version | 30 (`0x1e`) |
+| AEM length | 16 bytes |
+| Structural validation | true |
+| Authenticity verification | false |
+
+The first field starts at byte zero:
+
+```text
+63 6c 63 6b 04 47 20 28
+|---------| |---------|
+   clck       uint32
+```
+
+Example extracted field object:
+
+```json
+{
+  "name": "clck",
+  "type": "timestamp",
+  "offset": 0,
+  "value": {
+    "raw": 71770152,
+    "unix": 1775911128,
+    "utc": "2026-04-11T12:38:48Z",
+    "meaning": "estimated click time"
+  },
+  "hex": "636c636b04472028"
+}
+```
+
+## Validation and error handling
+
+```mermaid
+flowchart TD
+    A[Full URL] --> B[Extract fbclid query values]
+    B --> C[Validate header and Base64URL]
+    C --> D[Decode main payload]
+    D --> E[Read registered fields sequentially]
+    E --> F[Check marker, version and trailer length]
+    F --> G[Decode optional AEM suffix]
+    G --> H[Return fields, raw bytes and warnings]
+    C -->|Fatal input error| I[Error record]
+    E -->|Unknown or truncated field| J[Preserve unparsed remainder]
+    J --> F
+```
+
+The parser bounds reads by available bytes and limits token length to 65,536 characters. On an unknown or truncated field, it rewinds to the start of that field and retains the remaining bytes rather than guessing how to skip it. In this situation the `trailer` object represents the unparsed remainder, not necessarily a genuine trailer. AEM problems are reported separately; `structure_valid` only concerns the main payload. The CLI also checks warnings when determining its exit status.
+
+A syntactically correct token may be fabricated or altered. No cryptographic signature, MAC or server-side verification is implemented. Structural success must never be reported as authenticity success.
+
+## OSINT and DFIR workflows
+
+Useful research applications include validating the plausibility of a timeline, examining URL artifacts from browser histories and authorized logs, comparing archive capture times with token timestamps, and studying tracking-related metadata in public web material.
+
+For reproducible evidence handling:
+
+1. Record where and when the original artifact was acquired, in UTC.
+2. Preserve the original URL or acquisition file before decoding or normalization.
+3. Record a cryptographic digest of the acquisition and the exact decoder version or source digest.
+4. Decode locally and retain complete output including warnings and opaque bytes.
+5. Compare timestamp interpretations with independent records such as authorized server logs or archive captures.
+6. Document alternative explanations, including copied, replayed or modified URLs.
+7. Separate directly observed bytes from derived values and inferred semantics in any published report.
+
+Potential extensions include a versioned field registry, dataset-level statistics, additional URL artifact parsers, and evidence export to analytical storage such as Parquet or DuckDB. These are proposed extensions, not currently implemented features.
+
+## Privacy and limitations
+
+- Tokens and URLs can contain sensitive metadata. Local analysis avoids transmitting them to an online decoder, but command-line arguments may persist in shell history or be visible to local processes. Exported JSON retains the complete URL and token.
+- The tools do not recover a person's name, account ID, IP address, physical location, or device identity. Unknown fields are not evidence that such data exists or can be recovered.
+- A timestamp is not necessarily the publication time of a post, the time a particular recipient opened a copied link, or the capture time of an archive.
+- Format evolution, incomplete tokens, unrecognized headers and fields, and alternative encodings may cause partial results or rejection.
+- The epoch and field interpretations are based on external research, not an official Meta contract or an independent replication of the complete dataset.
+- App labels are static and may become stale. No advertisement or account lookup is provided.
+- The URL parsers in Python and browsers use different standard libraries; unusual or malformed URLs need not behave identically.
+- Neither implementation is certified forensic software. Use only with appropriate authorization, data minimization and independent corroboration.
+
+## Testing and development
+
+Run the offline regression suite from the project root:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Python 3.10+ and Node.js 18+ are required for the complete suite; no packages need to be installed. Without Node.js, JavaScript parity tests are reported as skipped. Node.js is only a development requirement, not a requirement for using either decoder.
+
+The suite checks the published example, agreement between Python and the actual inline HTML parser, every field type, unsigned 64-bit precision, both platforms and trailer versions, AEM lengths, duplicate query parameters, malformed input, truncation at every byte offset in a synthetic payload, and CLI file output and exit statuses. The JavaScript test adapter evaluates the parser portion of the HTML script in Node.js; browser UI behavior is checked separately.
+
+Additional manual CLI checks:
+
+```bash
+python3 -m py_compile fbclid_decoder_en.py
+python3 fbclid_decoder_en.py --example --json
+python3 fbclid_decoder_en.py 'https://example.com/'
+python3 fbclid_decoder_en.py 'https://example.com/?fbclid=invalid' --json
+```
+
+The last two commands deliberately use invalid input and should return exit status `2`.
+
+For browser smoke testing, open the HTML file, load the embedded example, compare the results with the worked example, export JSON, and try an empty or malformed URL. Check that **Clear** removes the output and disables export, and that Ctrl+Enter / Cmd+Enter triggers decoding.
+
+Validation performed with Python 3.12.10, Node.js 22.22.3 and the Chromium-based Ego browser: all nine automated tests passed; the browser example, clear/error handling, keyboard shortcut and JSON download were checked, and downloaded JSON matched Python output. Independent corpus-level validation, testing on Python 3.10, and full cross-browser compatibility testing remain outstanding. No upstream commit is pinned.
+
+The `.gitignore` excludes credentials, local environments, caches, editor files and common decoder exports. Keep private datasets in `exports/` or outside the repository; arbitrary filenames are not automatically excluded.
+
+## Sources and attribution
+
+Primary research and reference implementation:
+
+- Ryan Benson, [Decoding Facebook's fbclid](https://hindsig.ht/blog/decoding-facebook-fbclid/), October 8, 2026.
+- [RyanDFIR/Unfurl](https://github.com/RyanDFIR/unfurl) — upstream URL analysis project.
+- [Unfurl Facebook parser](https://github.com/RyanDFIR/unfurl/blob/main/unfurl/parsers/parse_facebook.py) — implementation reference; the `main` branch can change.
+- [Unfurl project documentation](https://hindsig.ht/tools/unfurl/) and [online Unfurl](https://unfurl.link/).
+
+Additional technical references:
+
+- [RFC 4648, section 5 — Base64 URL and filename safe alphabet](https://www.rfc-editor.org/rfc/rfc4648#section-5).
+- [Meta Conversions API customer information parameters](https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/customer-information-parameters/).
+- [Common Crawl](https://commoncrawl.org/) and [Internet Archive Wayback Machine](https://web.archive.org/) — archive research sources.
+- [Python base64](https://docs.python.org/3/library/base64.html), [urllib.parse](https://docs.python.org/3/library/urllib.parse.html), and [datetime](https://docs.python.org/3/library/datetime.html).
+- [MDN URLSearchParams](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams), [atob](https://developer.mozilla.org/en-US/docs/Web/API/Window/atob), and [BigInt](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt).
+
+The decoding approach and field registry are based on Benson's research and the upstream Unfurl implementation. These standalone tools are not official Meta or Unfurl products. Unfurl is distributed under Apache-2.0; upstream attribution is retained in [NOTICE](NOTICE).
+
+## License
+
+Copyright 2026 bormaxi8080. Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for research and upstream attribution.

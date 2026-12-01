@@ -1,0 +1,11 @@
+FBCLID Decoder
+Copyright 2026 bormaxi8080
+
+The decoding approach, field registry and application ID mappings are based
+on research by Ryan Benson and the Unfurl Facebook parser:
+https://hindsig.ht/blog/decoding-facebook-fbclid/
+https://github.com/RyanDFIR/unfurl/blob/main/unfurl/parsers/parse_facebook.py
+
+Upstream parser: Copyright 2026 Ryan Benson, licensed under Apache-2.0.
+These standalone implementations are independent of and are not endorsed by
+Meta or the Unfurl project.
