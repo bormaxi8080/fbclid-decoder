@@ -123,6 +123,91 @@ class DecoderTests(unittest.TestCase):
         for result in js([{'kind': 'url', 'value': v} for v in values]):
             self.assertIn('error', result)
 
+    def test_every_timestamp_name_and_case(self):
+        names = 'clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split()
+        spellings = [variant for name in names for variant in (name, name.upper(), name.title())]
+        values = [token(name.encode('ascii') + bytes(4) + trailer()) for name in spellings]
+        expected = [decode_token(value) for value in values]
+        for name, result in zip(spellings, expected):
+            with self.subTest(name=name):
+                self.assertTrue(result['structure_valid'])
+                self.assertEqual(result['warnings'], [])
+                field = result['fields'][0]
+                self.assertEqual(field['name'], name)
+                self.assertEqual(field['type'], 'timestamp')
+                self.assertEqual(field['value']['raw'], 0)
+                self.assertEqual(field['value']['unix'], 1704140976)
+                self.assertEqual(field['value']['utc'], '2024-01-01T20:29:36Z')
+                self.assertEqual(field['value']['meaning'], 'estimated click time' if name.lower() == 'clck' else 'event meaning unknown')
+        self.assertEqual(js([{'kind': 'token', 'value': v} for v in values]), expected)
+
+    def test_non_timestamp_names_are_case_sensitive(self):
+        values = [token(name + bytes(12) + trailer()) for name in (b'ADID', b'TSAF', b'BRID', b'EXTN')]
+        for result in [decode_token(v) for v in values] + js([{'kind': 'token', 'value': v} for v in values]):
+            self.assertFalse(result['structure_valid'])
+            self.assertEqual(result['fields'], [])
+            self.assertEqual(result['trailer']['offset'], 0)
+            self.assertTrue(result['warnings'][0].startswith('Unknown field:'))
+
+    def test_wrong_platform_versions_and_trailer_sizes(self):
+        tails = [trailer('PA'), b'\x01\xff' + bytes(44), trailer()[:-1], trailer() + b'\x00', b'\x02' + trailer()[1:]]
+        prefix = b'clck\x00\x00\x00\x01'
+        values = [token(prefix + tail) for tail in tails]
+        expected = [decode_token(v) for v in values]
+        for tail, result in zip(tails, expected):
+            self.assertFalse(result['structure_valid'])
+            self.assertFalse(result['authenticity_verified'])
+            self.assertEqual(result['format'], 'unknown/partial')
+            self.assertEqual(result['fields'][0]['value']['raw'], 1)
+            self.assertEqual(result['trailer']['offset'], len(prefix))
+            self.assertEqual(result['trailer']['hex'], tail.hex())
+            self.assertIsNone(result['trailer']['version'])
+        actual = js([{'kind': 'token', 'value': v} for v in values])
+        for python_result, html_result in zip(expected, actual):
+            # Field-name quoting is intentionally language-specific.
+            self.assertEqual(len(python_result.pop('warnings')), len(html_result.pop('warnings')))
+            self.assertEqual(python_result, html_result)
+
+    def test_empty_and_maximum_length_strings_and_binary_maps(self):
+        data = b'brid\xff' + b'x' * 255 + b'afdk\x00extn\x00srtc\x01\xff\x02\x00\x80\x00'
+        value = token(data + trailer())
+        result = decode_token(value)
+        self.assertTrue(result['structure_valid'])
+        self.assertEqual(result['fields'][0]['value'], 'x' * 255)
+        self.assertEqual(result['fields'][1]['value'], '')
+        self.assertEqual(result['fields'][2]['value'], [])
+        self.assertEqual(result['fields'][3]['value'], [{'key': '0xff', 'value': '0x0080'}])
+        self.assertEqual(js([{'kind': 'token', 'value': value}])[0], result)
+
+    def test_query_percent_decoding_and_fragment_exclusion(self):
+        good = token(trailer())
+        url = f'  https://example.com/?%66bclid={good}&other=ignored#fbclid=invalid  '
+        result = decode_url(url)
+        self.assertEqual(result['url'], url.strip())
+        self.assertEqual(len(result['results']), 1)
+        self.assertEqual(result['results'][0]['token'], good)
+        self.assertTrue(result['results'][0]['structure_valid'])
+        self.assertEqual(js([{'kind': 'url', 'value': url}])[0], result)
+        invalid = [f'https://example.com/?FBCLID={good}', f'https://example.com/#fbclid={good}']
+        for value in invalid:
+            with self.assertRaisesRegex(ValueError, 'No fbclid query parameter'):
+                decode_url(value)
+        for entry in js([{'kind': 'url', 'value': v} for v in invalid]):
+            self.assertEqual(entry, {'error': 'No fbclid query parameter'})
+
+    def test_empty_and_padded_aem_suffixes_preserve_payload(self):
+        good = token(trailer())
+        values = [good + '_aem_' + suffix for suffix in ('', 'AA==', 'A', '!')]
+        expected = [decode_token(v) for v in values]
+        for result in expected:
+            self.assertTrue(result['structure_valid'])
+            self.assertEqual(result['format'], 'legacy')
+            self.assertEqual(result['payload_hex'], trailer().hex())
+            self.assertEqual(len(result['warnings']), 1)
+            self.assertTrue(result['warnings'][0].startswith('AEM:'))
+            self.assertEqual(set(result['aem']), {'token'})
+        self.assertEqual(js([{'kind': 'token', 'value': v} for v in values]), expected)
+
     def test_cli_output_and_exit_codes(self):
         command = [sys.executable, str(ROOT / 'fbclid_decoder_en.py')]
         with tempfile.TemporaryDirectory() as tmp:

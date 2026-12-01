@@ -36,7 +36,9 @@ fbclid-decoder/
 ├── fbclid_decoder_en.html
 ├── fbclid_decoder_en.py
 └── tests/
+    ├── __init__.py
     ├── js_decoder.cjs
+    ├── test_cli.py
     └── test_decoders.py
 ```
 
@@ -477,9 +479,13 @@ Run the offline regression suite from the project root:
 python3 -m unittest discover -s tests -v
 ```
 
+Default discovery also works: `python3 -m unittest discover -v`. Run only the CLI tests with `python3 -m unittest tests.test_cli -v`.
+
 Python 3.10+ and Node.js 18+ are required for the complete suite; no packages need to be installed. Without Node.js, JavaScript parity tests are reported as skipped. Node.js is only a development requirement, not a requirement for using either decoder.
 
 The suite checks the published example, agreement between Python and the actual inline HTML parser, every field type, unsigned 64-bit precision, both platforms and trailer versions, AEM lengths, duplicate query parameters, malformed input, truncation at every byte offset in a synthetic payload, and CLI file output and exit statuses. The JavaScript test adapter evaluates the parser portion of the HTML script in Node.js; browser UI behavior is checked separately.
+
+Additional cases cover all 15 timestamp names in lower, upper and mixed case; case-sensitive non-timestamp names; wrong-platform trailers and invalid trailer sizes; empty and maximum-length strings; binary map entries; percent-encoded query keys and fragment exclusion; and malformed AEM suffixes. CLI tests cover help, text output, interactive input, end-of-input handling, filesystem errors, warnings and saving mixed successful/error results. These CLI tests require only Python.
 
 Additional manual CLI checks:
 
@@ -494,7 +500,7 @@ The last two commands deliberately use invalid input and should return exit stat
 
 For browser smoke testing, open the HTML file, load the embedded example, compare the results with the worked example, export JSON, and try an empty or malformed URL. Check that **Clear** removes the output and disables export, and that Ctrl+Enter / Cmd+Enter triggers decoding.
 
-Validation performed with Python 3.12.10, Node.js 22.22.3 and the Chromium-based Ego browser: all nine automated tests passed; the browser example, clear/error handling, keyboard shortcut and JSON download were checked, and downloaded JSON matched Python output. Independent corpus-level validation, testing on Python 3.10, and full cross-browser compatibility testing remain outstanding. No upstream commit is pinned.
+Validation performed with Python 3.12.10 and Node.js 22.22.3: all 22 automated tests passed. Separate manual validation in the Chromium-based Ego browser checked the example, clear/error handling, keyboard shortcut and JSON download; downloaded JSON matched Python output. Independent corpus-level validation, testing on Python 3.10, and full cross-browser compatibility testing remain outstanding. No upstream commit is pinned.
 
 The `.gitignore` excludes credentials, local environments, caches, editor files and common decoder exports. Keep private datasets in `exports/` or outside the repository; arbitrary filenames are not automatically excluded.
 
