@@ -296,6 +296,7 @@ python3 fbclid_decoder_en.py 'https://example.com/?fbclid=TOKEN' --json
 | Argument | Function |
 | --- | --- |
 | `url` | Optional positional full URL; prompt if omitted |
+| `--license` | Print the bundled notice and full Apache 2.0 license offline |
 | `--example` | Use the embedded research sample instead of supplied input |
 | `--json` | Emit indented JSON instead of human-readable text |
 | `--output`, `-o` | Write output to the selected file instead of stdout (overwrites existing file) |
@@ -510,7 +511,7 @@ Primary research and reference implementation:
 
 - Ryan Benson, [Decoding Facebook's fbclid](https://hindsig.ht/blog/decoding-facebook-fbclid/), October 8, 2026.
 - [RyanDFIR/Unfurl](https://github.com/RyanDFIR/unfurl) — upstream URL analysis project.
-- [Unfurl Facebook parser](https://github.com/RyanDFIR/unfurl/blob/main/unfurl/parsers/parse_facebook.py) — implementation reference; the `main` branch can change.
+- [Unfurl Facebook parser](https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py) — pinned implementation reference.
 - [Unfurl project documentation](https://hindsig.ht/tools/unfurl/) and [online Unfurl](https://unfurl.link/).
 
 Additional technical references:
@@ -524,6 +525,8 @@ Additional technical references:
 The decoding approach and field registry are based on Benson's research and the upstream Unfurl implementation. These standalone tools are not official Meta or Unfurl products. Unfurl is distributed under Apache-2.0; upstream attribution is retained in [NOTICE](NOTICE).
 
 ## License
+
+Each standalone download includes the full notice and license. Open **About / Licenses** in the HTML file or run `python3 fbclid_decoder_en.py --license`. Keep these notices with redistributed copies.
 
 [Release history](CHANGELOG.md) · [Versioning](VERSIONING.md)
 

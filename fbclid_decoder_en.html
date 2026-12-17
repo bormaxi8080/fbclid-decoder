@@ -1,6 +1,227 @@
 <!doctype html><!-- Copyright 2026 bormaxi8080; SPDX-License-Identifier: Apache-2.0 -->
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FBCLID Decoder</title><style>
-:root{color-scheme:light dark;--accent:#3975db}*{box-sizing:border-box}body{font:15px/1.6 system-ui,sans-serif;max-width:1000px;margin:40px auto;padding:0 20px}h1{font-size:32px;margin-bottom:0}small{opacity:.75}textarea{width:100%;min-height:120px;padding:12px;font:14px monospace;border:1px solid #8888;border-radius:8px;resize:vertical}button{padding:9px 14px;border:1px solid #8888;border-radius:7px;cursor:pointer;font:inherit}button.primary{background:var(--accent);color:white;border:0}nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}section{border:1px solid #8886;border-radius:10px;padding:18px;margin:18px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#8881;padding:12px;border-radius:6px;font-size:12px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{text-align:left;padding:8px;border-bottom:1px solid #8884;vertical-align:top;overflow-wrap:anywhere}th:first-child{width:25%}summary{cursor:pointer}a{color:var(--accent)}.warn{color:#c18124}h2{font-size:20px}label{display:block;margin:20px 0 6px;font-weight:600}</style><body><h1>FBCLID Decoder</h1><small>Offline URL forensics · v1.0.0 · Facebook / Instagram</small><p>Decode binary metadata. The format was reverse-engineered experimentally; token authenticity is not verified. No network requests.</p><label for="url">Full URL containing the fbclid parameter</label><textarea id="url" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea><nav><button class="primary" id="decode">Decode</button><button id="example">Example</button><button id="clear">Clear</button><button id="save" disabled>Download JSON</button><button id="copy" disabled>Copy JSON</button></nav><div id="out" aria-live="polite"></div><footer><small>Sources: <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer">Ryan Benson, October 8, 2026</a> · <a href="https://github.com/RyanDFIR/unfurl" rel="noreferrer">Unfurl</a>. Independent implementation.</small></footer><script>
+:root{color-scheme:light dark;--accent:#3975db}*{box-sizing:border-box}body{font:15px/1.6 system-ui,sans-serif;max-width:1000px;margin:40px auto;padding:0 20px}h1{font-size:32px;margin-bottom:0}small{opacity:.75}textarea{width:100%;min-height:120px;padding:12px;font:14px monospace;border:1px solid #8888;border-radius:8px;resize:vertical}button{padding:9px 14px;border:1px solid #8888;border-radius:7px;cursor:pointer;font:inherit}button.primary{background:var(--accent);color:white;border:0}nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}section{border:1px solid #8886;border-radius:10px;padding:18px;margin:18px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#8881;padding:12px;border-radius:6px;font-size:12px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{text-align:left;padding:8px;border-bottom:1px solid #8884;vertical-align:top;overflow-wrap:anywhere}th:first-child{width:25%}summary{cursor:pointer}a{color:var(--accent)}.warn{color:#c18124}h2{font-size:20px}label{display:block;margin:20px 0 6px;font-weight:600}</style><body><h1>FBCLID Decoder</h1><small>Offline URL forensics · v1.0.1 · Facebook / Instagram</small><p>Decode binary metadata. The format was reverse-engineered experimentally; token authenticity is not verified. No network requests.</p><label for="url">Full URL containing the fbclid parameter</label><textarea id="url" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea><nav><button class="primary" id="decode">Decode</button><button id="example">Example</button><button id="clear">Clear</button><button id="save" disabled>Download JSON</button><button id="copy" disabled>Copy JSON</button></nav><div id="out" aria-live="polite"></div><footer><small>Sources: <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer">Ryan Benson, October 8, 2026</a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. Independent implementation.</small>
+<details id="licenses">
+<summary>About / Licenses</summary>
+<p>This independent offline decoder draws on
+<a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer">Ryan Benson’s research</a>
+and the <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl Facebook parser</a>.
+The complete notice and license below are available without a network connection.</p>
+<pre id="license-text" style="white-space:pre-wrap;overflow-wrap:anywhere">FBCLID Decoder
+Copyright 2026 bormaxi8080
+
+The decoding approach, field registry and application ID mappings are based
+on research by Ryan Benson and the Unfurl Facebook parser:
+https://hindsig.ht/blog/decoding-facebook-fbclid/
+https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py
+
+Upstream parser: Copyright 2026 Ryan Benson, licensed under Apache-2.0.
+These standalone implementations are independent of and are not endorsed by
+Meta or the Unfurl project.
+
+Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      &quot;License&quot; shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      &quot;Licensor&quot; shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      &quot;Legal Entity&quot; shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      &quot;control&quot; means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      &quot;You&quot; (or &quot;Your&quot;) shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      &quot;Source&quot; form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      &quot;Object&quot; form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      &quot;Work&quot; shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      &quot;Derivative Works&quot; shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      &quot;Contribution&quot; shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, &quot;submitted&quot;
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as &quot;Not a Contribution.&quot;
+
+      &quot;Contributor&quot; shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a &quot;NOTICE&quot; text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an &quot;AS IS&quot; BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets &quot;[]&quot;
+      replaced with your own identifying information. (Don&#x27;t include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same &quot;printed page&quot; as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+</pre>
+</details></footer><script>
 const EPOCH=1704140976;
 const TYPES={"tdsh": "timestamp", "aoex": "timestamp", "sscp": "timestamp", "tdcp": "timestamp", "ftsh": "timestamp", "bocl": "timestamp", "clck": "timestamp", "igdl": "timestamp", "omcp": "timestamp", "igrd": "timestamp", "tdsv": "timestamp", "omex": "timestamp", "aosb": "timestamp", "ioex": "timestamp", "tdex": "timestamp", "tsaf": "u32", "adid": "u64", "usrm": "u64", "pdof": "u8", "brid": "string", "afdk": "string", "fdid": "string", "extn": "map", "srtc": "map"};
 const APPS={"2220391788200892": "WWW (Comet)", "256281040558": "WWW", "350685531728": "Facebook for Android", "6628568379": "Facebook for iPhone", "124024574287414": "Instagram", "567067343352427": "Instagram for Android (Analytics Only)", "905593853150754": "Instagram Carbon", "936619743392459": "Instagram Web", "275254692598279": "Facebook Lite", "409962623085609": "Facebook Lite for Web (WebLite)", "173847642670370": "Facebook for iPad", "437626316973788": "Messenger for iOS", "514771569228061": "BizWeb", "119211728144504": "Power editor", "412378670482": "Msite", "436761779744620": "Business Manager", "2094176354154603": "Ads Events Manager"};
