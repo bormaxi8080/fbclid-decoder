@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 — 2026-12-17
+
+- Replace the published click sample with synthetic bytes in the CLI, HTML and worked example. Update timestamp and placeholder expectations.
+
 ## 1.0.1 — 2026-12-17
 
 - Bundle Apache 2.0 and NOTICE in both downloads, pin the Unfurl reference and add offline license display.

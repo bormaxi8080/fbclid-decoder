@@ -166,10 +166,10 @@ unix_timestamp = 1704140976 + unsigned_32_bit_field_value
 ```python
 from datetime import datetime, timezone
 
-raw = int.from_bytes(bytes.fromhex('04 47 20 28'), 'big')
+raw = int.from_bytes(bytes.fromhex('00 01 51 80'), 'big')
 result = datetime.fromtimestamp(1704140976 + raw, timezone.utc)
 print(result.isoformat())
-# 2026-04-11T12:38:48+00:00
+# 2024-01-02T20:29:36+00:00
 ```
 
 The research methodology uses archival capture times to constrain the epoch and controlled clicks to refine the estimate. Archive time is not equivalent to click time: a capture can occur long after the token is generated. The decoder treats `clck` as an estimated click-related timestamp and leaves the event semantics of other timestamp-like fields unresolved. The output is expressed in UTC to avoid timezone ambiguity. A displayed precision of one second does not establish one-second forensic accuracy.
@@ -248,7 +248,7 @@ On Windows, double-click the file or open it from the browser's File menu.
 3. Inspect the platform, format, field offsets, extracted values and warnings.
 4. Expand the AEM, trailer, payload HEX and full JSON sections as needed.
 5. Use **Copy JSON** or **Download JSON** to export the result as `fbclid-result.json`.
-6. Use **Example** to load a published sample, or **Clear** to reset the interface.
+6. Use **Example** to load a synthetic example, or **Clear** to reset the interface.
 
 The page supports the system light/dark color scheme. It does not submit forms to a server or load external scripts. Clipboard permissions vary by browser and local-file security policy; use JSON download if copying fails.
 
@@ -297,7 +297,7 @@ python3 fbclid_decoder_en.py 'https://example.com/?fbclid=TOKEN' --json
 | --- | --- |
 | `url` | Optional positional full URL; prompt if omitted |
 | `--license` | Print the bundled notice and full Apache 2.0 license offline |
-| `--example` | Use the embedded research sample instead of supplied input |
+| `--example` | Use the synthetic example instead of supplied input |
 | `--json` | Emit indented JSON instead of human-readable text |
 | `--output`, `-o` | Write output to the selected file instead of stdout (overwrites existing file) |
 | `--help`, `-h` | Display CLI help |
@@ -377,22 +377,22 @@ JSON is an output format, not a signed evidence container. Preserve the original
 
 ## Worked example
 
-The built-in sample is the public example from Benson's article, placed on the reserved example domain `example.com`. Running `--example` or selecting the example in the browser does not visit the destination.
+The built-in sample is synthetic. The timestamp is exactly one day after the format epoch. The app ID is a placeholder of sixteen zeros. The trailer body and AEM bytes are zero-filled. No captured click or account data is used. Running `--example` or selecting the example in the browser does not visit the destination.
 
 ```text
-https://example.com/?fbclid=IwY2xjawRHIChleHRuA2FlbQIxMQBzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEeSrOIwedpPOsVFYx6K_0LJNBn9kgA89IDYJ4VuJh0BY0MG1HG9gKq1gjYbuU_aem_LrxkLDAS8wyPt0OpHXlIqw
+https://example.com/?fbclid=IwY2xjawABUYBleHRuA2FlbQIwMABzcnRjBmFwcF9pZBAwMDAwMDAwMDAwMDAwMDAwAAEeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_aem_AAAAAAAAAAAAAAAAAAAAAA
 ```
 
 | Result | Value |
 | --- | --- |
 | Platform | Facebook |
 | Format | modern |
-| `clck` | 71,770,152 |
-| Unix timestamp | 1,775,911,128 |
-| UTC | 2026-04-11T12:38:48Z |
-| `extn.aem` | `11` (string) |
-| `srtc.app_id` | `2220391788200892` |
-| Application | WWW (Comet) |
+| `clck` | 86,400 |
+| Unix timestamp | 1,704,227,376 |
+| UTC | 2024-01-02T20:29:36Z |
+| `extn.aem` | `00` (string) |
+| `srtc.app_id` | `0000000000000000` |
+| Application | Unknown (placeholder) |
 | Trailer offset | 49 |
 | Trailer length | 46 bytes |
 | Trailer version | 30 (`0x1e`) |
@@ -403,7 +403,7 @@ https://example.com/?fbclid=IwY2xjawRHIChleHRuA2FlbQIxMQBzcnRjBmFwcF9pZBAyMjIwMz
 The first field starts at byte zero:
 
 ```text
-63 6c 63 6b 04 47 20 28
+63 6c 63 6b 00 01 51 80
 |---------| |---------|
    clck       uint32
 ```
@@ -416,12 +416,12 @@ Example extracted field object:
   "type": "timestamp",
   "offset": 0,
   "value": {
-    "raw": 71770152,
-    "unix": 1775911128,
-    "utc": "2026-04-11T12:38:48Z",
+    "raw": 86400,
+    "unix": 1704227376,
+    "utc": "2024-01-02T20:29:36Z",
     "meaning": "estimated click time"
   },
-  "hex": "636c636b04472028"
+  "hex": "636c636b00015180"
 }
 ```
 
@@ -484,7 +484,7 @@ Default discovery also works: `python3 -m unittest discover -v`. Run only the CL
 
 Python 3.10+ and Node.js 18+ are required for the complete suite; no packages need to be installed. Without Node.js, JavaScript parity tests are reported as skipped. Node.js is only a development requirement, not a requirement for using either decoder.
 
-The suite checks the published example, agreement between Python and the actual inline HTML parser, every field type, unsigned 64-bit precision, both platforms and trailer versions, AEM lengths, duplicate query parameters, malformed input, truncation at every byte offset in a synthetic payload, and CLI file output and exit statuses. The JavaScript test adapter evaluates the parser portion of the HTML script in Node.js; browser UI behavior is checked separately.
+The suite checks the synthetic example, agreement between Python and the actual inline HTML parser, every field type, unsigned 64-bit precision, both platforms and trailer versions, AEM lengths, duplicate query parameters, malformed input, truncation at every byte offset in a synthetic payload, and CLI file output and exit statuses. The JavaScript test adapter evaluates the parser portion of the HTML script in Node.js; browser UI behavior is checked separately.
 
 Additional cases cover all 15 timestamp names in lower, upper and mixed case; case-sensitive non-timestamp names; wrong-platform trailers and invalid trailer sizes; empty and maximum-length strings; binary map entries; percent-encoded query keys and fragment exclusion; and malformed AEM suffixes. CLI tests cover help, text output, interactive input, end-of-input handling, filesystem errors, warnings and saving mixed successful/error results. These CLI tests require only Python.
 
@@ -501,7 +501,7 @@ The last two commands deliberately use invalid input and should return exit stat
 
 For browser smoke testing, open the HTML file, load the embedded example, compare the results with the worked example, export JSON, and try an empty or malformed URL. Check that **Clear** removes the output and disables export, and that Ctrl+Enter / Cmd+Enter triggers decoding.
 
-Validation performed with Python 3.12.10 and Node.js 22.22.3: all 22 automated tests passed. Separate manual validation in the Chromium-based Ego browser checked the example, clear/error handling, keyboard shortcut and JSON download; downloaded JSON matched Python output. Independent corpus-level validation, testing on Python 3.10, and full cross-browser compatibility testing remain outstanding. No upstream commit is pinned.
+The regression suite checks Python and JavaScript results offline. Corpus-level validation and full cross-browser testing remain outstanding.
 
 The `.gitignore` excludes credentials, local environments, caches, editor files and common decoder exports. Keep private datasets in `exports/` or outside the repository; arbitrary filenames are not automatically excluded.
 

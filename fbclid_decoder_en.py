@@ -18,7 +18,7 @@ EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
 APPS = dict(zip('2220391788200892 256281040558 350685531728 6628568379 124024574287414 567067343352427 905593853150754 936619743392459 275254692598279 409962623085609 173847642670370 437626316973788 514771569228061 119211728144504 412378670482 436761779744620 2094176354154603'.split(), ['WWW (Comet)','WWW','Facebook for Android','Facebook for iPhone','Instagram','Instagram for Android (Analytics Only)','Instagram Carbon','Instagram Web','Facebook Lite','Facebook Lite for Web (WebLite)','Facebook for iPad','Messenger for iOS','BizWeb','Power editor','Msite','Business Manager','Ads Events Manager']))
-EXAMPLE = 'https://example.com/?fbclid=IwY2xjawRHIChleHRuA2FlbQIxMQBzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEeSrOIwedpPOsVFYx6K_0LJNBn9kgA89IDYJ4VuJh0BY0MG1HG9gKq1gjYbuU_aem_LrxkLDAS8wyPt0OpHXlIqw'
+EXAMPLE = 'https://example.com/?fbclid=IwY2xjawABUYBleHRuA2FlbQIwMABzcnRjBmFwcF9pZBAwMDAwMDAwMDAwMDAwMDAwAAEeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_aem_AAAAAAAAAAAAAAAAAAAAAA'
 
 def b64(s):
     if not re.fullmatch(r'[A-Za-z0-9_-]+', s) or len(s)%4 == 1:
@@ -299,7 +299,7 @@ Apache License
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('url',nargs='?'); p.add_argument('--example',action='store_true'); p.add_argument('--json',action='store_true',help='Machine-readable JSON'); p.add_argument('--output','-o',help='Save output to file')
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('url',nargs='?'); p.add_argument('--example',action='store_true',help='Use a synthetic example URL'); p.add_argument('--json',action='store_true',help='Machine-readable JSON'); p.add_argument('--output','-o',help='Save output to file')
     p.add_argument('--license', action='store_true', help='Show attribution and Apache 2.0 terms offline')
     args=p.parse_args()
     if args.license:

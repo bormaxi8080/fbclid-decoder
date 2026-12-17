@@ -30,7 +30,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('--- FBCLID ---', result.stdout)
         self.assertIn('@0000 clck (timestamp)', result.stdout)
-        self.assertIn('2026-04-11T12:38:48Z', result.stdout)
+        self.assertIn('2024-01-02T20:29:36Z', result.stdout)
         self.assertEqual(result.stderr, '')
 
     def test_interactive_input(self):
