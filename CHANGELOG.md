@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 — 2026-12-17
+
+- Describe authorized use, limits on identity and account attribution, and independence from Meta in the guide and both standalone tools.
+
 ## 1.0.3 — 2026-12-17
 
 - Record six deferred privacy and publication tasks in [TODO.md](TODO.md). Export and storage behavior is unchanged.

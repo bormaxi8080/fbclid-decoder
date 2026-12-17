@@ -4,7 +4,11 @@
 """Offline FBCLID inspector. Python 3.10+. Format research: Ryan Benson,
 https://hindsig.ht/blog/decoding-facebook-fbclid/ (2026-10-08).
 Field registry cross-checked against RyanDFIR/unfurl (Apache-2.0).
-Independent implementation; no network requests or authenticity verification.
+No network requests or authenticity verification.
+
+Use this offline tool for research, education or authorized digital forensics. Analyze only your own data or material you lawfully obtained and have permission to examine. Stay within the scope of your authorization and follow applicable law and platform terms.
+
+Decoded fields cannot establish a person’s identity, account ownership or who clicked a link. This independent project has no affiliation with or endorsement from Meta, Facebook or Instagram.
 """
 import argparse
 import base64

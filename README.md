@@ -8,6 +8,7 @@ Two standalone implementations are provided: a browser-based HTML/JavaScript int
 
 ## Contents
 
+- [Intended use](#intended-use)
 - [Quick start](#quick-start)
 - [Background](#background)
 - [Technical format](#technical-format)
@@ -25,21 +26,34 @@ Two standalone implementations are provided: a browser-based HTML/JavaScript int
 - [Sources and attribution](#sources-and-attribution)
 - [License](#license)
 
+## Intended use
+
+Use this offline tool for research, education or authorized digital forensics. Analyze only your own data or material you lawfully obtained and have permission to examine. Stay within the scope of your authorization and follow applicable law and platform terms.
+
+Decoded fields cannot establish a person’s identity, account ownership or who clicked a link. This independent project has no affiliation with or endorsement from Meta, Facebook or Instagram.
+
+Decoding runs locally on the supplied URL. It does not log in, call private APIs or retrieve account records. The software license does not authorize access to third-party data. See the [privacy backlog](TODO.md) for proposed safeguards.
+
 ## Quick start
 
 ```text
 fbclid-decoder/
 ├── .gitignore
+├── CHANGELOG.md
 ├── LICENSE
 ├── NOTICE
 ├── README.md
+├── TODO.md
+├── VERSION
+├── VERSIONING.md
 ├── fbclid_decoder_en.html
 ├── fbclid_decoder_en.py
 └── tests/
     ├── __init__.py
     ├── js_decoder.cjs
     ├── test_cli.py
-    └── test_decoders.py
+    ├── test_decoders.py
+    └── test_licenses.py
 ```
 
 | Implementation | Requirements | Usage |
