@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3 — 2026-12-17
+
+- Record six deferred privacy and publication tasks in [TODO.md](TODO.md). Export and storage behavior is unchanged.
+
 ## 1.0.2 — 2026-12-17
 
 - Replace the published click sample with synthetic bytes in the CLI, HTML and worked example. Update timestamp and placeholder expectations.
