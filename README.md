@@ -525,4 +525,6 @@ The decoding approach and field registry are based on Benson's research and the 
 
 ## License
 
+[Release history](CHANGELOG.md) · [Versioning](VERSIONING.md)
+
 Copyright 2026 bormaxi8080. Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for research and upstream attribution.
