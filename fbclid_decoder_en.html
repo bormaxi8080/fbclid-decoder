@@ -4,7 +4,7 @@
 header{justify-content:space-between}#exports label{margin:0 auto 0 0}
 button,select,summary{min-height:44px}select{font:inherit}
 button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
-.batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.75rem 0}</style><body><header><small id="version">Offline URL forensics · v1.9.0 · Facebook / Instagram</small>
+.batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.75rem 0}</style><body><header><small id="version">Offline URL forensics · v1.10.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1>FBCLID Decoder</h1>
@@ -18,6 +18,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
 <div id="exports"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<select id="format"><option value="json">JSON</option><option value="csv">CSV</option><option value="md">Markdown</option></select>
 <button id="save" disabled></button> <button id="copy" disabled></button></div>
 <div id="out" aria-live="polite"></div></main>
 <footer><small>Sources: <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer">Ryan Benson, October 8, 2026</a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. Independent implementation.</small>
@@ -287,11 +288,11 @@ const messages = {
   rows:['Records','Записей'], errors:['With errors','С ошибками'], row:['Record','Запись'],
   tokens:['Tokens','Токенов'], status:['Status','Статус'], ok:['OK','Готово'], error:['Error','Ошибка'],
   decode:['Decode','Разобрать'], example:['Synthetic example','Учебный пример'], clear:['Clear','Очистить'],
-  privacy:['Redact exports','Обезличить экспорт'], save:['Download JSON','Скачать JSON'], copy:['Copy JSON','Копировать JSON'],
+  privacy:['Redact exports','Обезличить экспорт'], save:['Download','Скачать'], copy:['Copy','Копировать'], output:['Export format','Формат экспорта'],
   copied:['Copied','Скопировано'], licenses:['About / Licenses','О проекте и лицензиях (EN)'],
   confirm:['Full exports include sensitive URLs and tokens. Continue?',
     'Полный отчёт содержит исходные ссылки и токены. Продолжить?'],
-  unavailable:['Clipboard unavailable. Download JSON instead.','Буфер обмена недоступен. Скачайте JSON.'],
+  unavailable:['Clipboard unavailable. Download the file instead.','Буфер обмена недоступен. Скачайте файл.'],
   invalid:['Invalid token. Check header and Base64URL encoding.','Ошибка токена. Проверьте заголовок и кодировку Base64URL.'],
   badUrl:['Enter a full HTTP(S) URL with fbclid.','Введите полную HTTP(S)-ссылку с параметром fbclid.'],
   recognized:['Recognized structure · authenticity unknown','Структура распознана · подлинность не установлена'],
@@ -313,6 +314,7 @@ function translate() {
   document.documentElement.lang=$('language').value;
   for (const key of ['intro','prompt','load','decode','example','clear','privacy','save','copy'])
     $(key).textContent=tr(key);
+  $('format').setAttribute('aria-label',tr('output'));
   $('source').setAttribute('aria-label',tr('source'));
   $('hint').textContent=tr($('source').value || 'txt');
   $('licenses').querySelector('summary').textContent=tr('licenses');
@@ -418,10 +420,56 @@ function safeReport(report) {
     row:r.row,status:r.status,results:redact(r).results
   }))};
 }
+const formats={
+  json:{mime:'application/json'},csv:{mime:'text/csv'},md:{mime:'text/markdown'}
+};
+function tableRows(report) {
+  const records=report.records || [report];
+  return records.flatMap((record,i)=>record.results.map((item,j)=>{
+    const row={
+      row:i+1, token_index:j+1,
+      status:item.error?'error':(item.warning_count || item.warnings?.length)?'partial':'ok',
+      platform:item.platform, format:item.format, structure_valid:item.structure_valid,
+      field_count:item.field_count ?? item.fields?.length,
+      warning_count:item.warning_count ?? item.warnings?.length,
+      error:item.error
+    };
+    if(!report.redacted) Object.assign(row,{
+      url:record.url, token:item.token, fields:item.fields, warnings:item.warnings,
+      trailer:item.trailer, aem:item.aem, payload_hex:item.payload_hex
+    });
+    return row;
+  }));
+}
+function exportTable(report,format) {
+  const rows=tableRows(report);
+  const keys=Object.keys(rows[0]);
+  function value(cell) {
+    if(cell==null) return '';
+    return typeof cell==='string' ? cell : JSON.stringify(cell);
+  }
+  function csv(cell) {
+    let text=value(cell);
+    // Quoting alone does not prevent spreadsheet formulas.
+    if(/^(?:[\t\r\n]|\s*[=+@-])/.test(text)) text="'"+text;
+    return '"'+text.replaceAll('"','""')+'"';
+  }
+  function markdown(cell) {
+    return value(cell).replace(/[&<>|\\\x60*_[\]~:@\r\n]/g,c=>'&#'+c.charCodeAt(0)+';');
+  }
+  if(format==='csv') return [keys.join(','),...rows.map(row=>
+    keys.map(key=>csv(row[key])).join(','))].join('\r\n')+'\r\n';
+  const line=cells=>'| '+cells.join(' | ')+' |';
+  return [line(keys),line(keys.map(()=>'---')),...rows.map(row=>
+    line(keys.map(key=>markdown(row[key]))))].join('\n')+'\n';
+}
 function exportText() {
   if(!current) return;
-  if($('redact').checked) return JSON.stringify(safeReport(current),null,2);
-  if(confirm(tr('confirm'))) return JSON.stringify(current,null,2);
+  const safe=$('redact').checked;
+  if(!safe && !confirm(tr('confirm'))) return;
+  const report=safe?safeReport(current):current;
+  const format=$('format').value || 'json';
+  return format==='json' ? JSON.stringify(report,null,2) : exportTable(report,format);
 }
 let revision=0;
 function invalidate() {
@@ -459,10 +507,12 @@ $('file').onchange=async()=>{
 $('save').onclick=()=>{
   const text=exportText();
   if(!text) return;
-  const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+  const ext=$('format').value;
+  const parts=ext==='csv'?['\uFEFF',text]:[text];
+  const url=URL.createObjectURL(new Blob(parts,{type:formats[ext].mime+';charset=utf-8'}));
   const a=el('a',null);
   a.href=url;
-  a.download='fbclid-result.json';
+  a.download='fbclid-result.'+ext;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };

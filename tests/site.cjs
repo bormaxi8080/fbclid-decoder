@@ -60,6 +60,17 @@ async function test(browser,url,width,scale) {
     assert.equal(await page.locator('#out > details').count(),2);
     await page.click('#out > details:first-of-type summary');
     await page.waitForSelector('#out section');
+    for(const ext of ['csv','md']){
+      await page.selectOption('#format',ext);
+      const ready=page.waitForEvent('download');
+      await page.click('#save');
+      const file=await ready;
+      assert.equal(file.suggestedFilename(),'fbclid-result.'+ext);
+      const table=fs.readFileSync(await file.path(),'utf8');
+      assert.ok(table.includes('Facebook') && table.includes('error'));
+      assert.ok(!table.includes(sample.split('=')[1]));
+    }
+    await page.selectOption('#format','json');
     await page.click('#clear');
     await page.fill('#url','invalid');
     await page.click('#decode');

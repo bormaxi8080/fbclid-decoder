@@ -76,5 +76,5 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 ## Web batches and bilingual documentation
 
 - [x] 1.9.0 — Parse pasted lists and local UTF-8 TXT/CSV, preserving record order and row errors.
-- [ ] Offer CSV and Markdown alongside JSON for full and redacted web exports.
-- [ ] Localize the full website and documentation in English and Russian.
+- [x] 1.10.0 — Offer CSV and Markdown alongside JSON for full and redacted web exports.
+- [x] Localize the full website and documentation in English and Russian.

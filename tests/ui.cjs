@@ -58,3 +58,26 @@ get('source').value='txt';
 get('url').value=sample+'\n\nbad\n'+sample;
 get('decode').onclick();
 assert.equal(JSON.parse(run('exportText()')).records.length,3);
+
+for(const format of ['csv','md']) {
+  get('format').value=format;
+  for(const input of [sample,sample+'\nbad\n'+sample+'&fbclid=bad']) {
+    get('url').value=input;
+    get('decode').onclick();
+    get('redact').checked=true;
+    const safe=run('exportText()');
+    assert.ok(safe.includes('Facebook') && !safe.includes(sample.split('=')[1]));
+    assert.ok(!safe.includes('payload_hex') && !safe.includes('https'));
+    assert.equal(safe.trim().split('\n').length,(input===sample?1:4)+(format==='csv'?1:2));
+    get('redact').checked=false;
+    context.confirm=()=>false;
+    assert.equal(run('exportText()'),undefined);
+    context.confirm=()=>true;
+    assert.ok(run('exportText()').includes('payload_hex'));
+  }
+}
+get('url').value='https://example.com/?fbclid=%3D1%2B2%7C%22%3Ctag%3E';
+get('decode').onclick();
+assert.match(run('exportText()'),/&#124;.*&#60;tag&#62;/);
+get('format').value='csv';
+assert.ok(run('exportText()').includes('"\'=1+2|""<tag>"'));
