@@ -76,3 +76,6 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 #screenNote {font-size:.94rem;flex:1 1 20rem}
 #url[data-private="true"] {min-height:5rem;color:transparent;caret-color:transparent}
 #url[data-private="true"]::placeholder {color:var(--os-muted,GrayText);opacity:1}
+.png-export {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;margin:1rem 0}
+.png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
+#png {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.15.0] — 2026-12-21
+
+- Save a redacted OSINTech PNG locally from the site or standalone HTML. Export a single result card or choose a batch page of up to 20 rows. Both languages are supported.
+
 ## [1.14.0] — 2026-12-21
 
 - Add Screenshot mode to the website and standalone HTML in English and Russian. Hide input, show structural summaries only, enforce redacted exports and ask before revealing original data.
@@ -109,7 +113,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.14.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.15.0...main
+[1.15.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.11.0...v1.12.0

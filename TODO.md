@@ -83,3 +83,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 1.12.0 — Localize the Python CLI in English and Russian and verify that language selection preserves machine-readable output.
 - [x] 1.13.0 — Add field selection to online and offline exports and verify redaction, both languages and parity with Python CLI rows.
 - [x] 1.14.0 — Hide sensitive on-screen input and results for screenshots, including batch rows, errors and language changes.
+- [x] 1.15.0 — Add bilingual OSINTech PNG summaries for single results and batches. Check that private input and text export options cannot affect the image.

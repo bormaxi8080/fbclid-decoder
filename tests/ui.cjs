@@ -223,3 +223,32 @@ assert.equal(run('readInput()'),'');
 assert.equal(run('exportText()'),undefined);
 screen(false);
 assert.equal(get('url').value,'');
+
+// Check every text string passed to the renderer, including error rows.
+// The browser suite also compares real PNG bytes for different private inputs.
+const labels=[];
+const drawing=new Proxy({fillText(value){labels.push(value)}},{
+  get(target,key){return target[key] || (()=>{});}
+});
+context.Path2D=class {};
+context.canvas={getContext:()=>drawing};
+get('language').value='ru';
+get('url').value=sample+'&secret=private-marker\ninvalid\n'+sample+'!';
+get('decode').onclick();
+assert.equal(get('png').disabled,false);
+get('redact').checked=false;
+get('redact').onchange();
+run("drawSummary(canvas,pngSummary(current,0),true,'test')");
+assert.ok(labels.includes('ОБЕЗЛИЧЕНО') && labels.includes('Ошибка'));
+assert.ok(labels.includes('Facebook') && labels.includes('Предупр.'));
+assert.doesNotMatch(labels.join(' '),/private-marker|invalid|https:|IwY2x|AEM|app_id|2024-|payload_hex/);
+const privateRows=JSON.stringify(run('pngSummary(current,0)'));
+get('redact').checked=true;
+assert.equal(JSON.stringify(run('pngSummary(current,0)')),privateRows);
+get('url').value=Array(21).fill(sample).join('\n');
+get('decode').onclick();
+assert.equal(run('pngSummary(current,0).rows.length'),20);
+assert.equal(run('pngSummary(current,1).rows[0].index'),'21 / 1');
+assert.equal(get('pngPage').hidden,false);
+get('clear').onclick();
+assert.ok(get('png').disabled && get('pngPage').hidden);

@@ -53,6 +53,7 @@ Thumbs.db
 exports/
 reports/
 fbclid-result*
+fbclid-redacted*.png
 *.report.*
 report.json
 urls.csv

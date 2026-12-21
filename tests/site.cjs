@@ -35,6 +35,19 @@ async function test(browser,url,width,scale) {
   assert.ok(await page.evaluate(()=>document.activeElement.matches(':focus-visible')));
   await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
   const initial=page.url();
+  async function png(height,name='fbclid-redacted.png') {
+    const ready=page.waitForEvent('download');
+    await page.click('#png');
+    const file=await ready;
+    assert.equal(file.suggestedFilename(),name);
+    const bytes=fs.readFileSync(await file.path());
+    assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+    assert.equal(bytes.readUInt32BE(16),1440);
+    assert.equal(bytes.readUInt32BE(20),height);
+    assert.ok(bytes.length>5000);
+    return bytes;
+  }
+  assert.ok(await page.isDisabled('#png'));
   requests.length=0;
   await ctx.setOffline(true);
   for(const theme of ['light','dark']){
@@ -62,6 +75,8 @@ async function test(browser,url,width,scale) {
     };
     await checkScreen();
     assert.match(await page.innerText('#out'),/Field count: 3/);
+    const checkPng=width===1280 && scale===100 && theme==='light';
+    const single=checkPng ? await png(810) : null;
     const pending=page.waitForEvent('download');
     await page.click('#save');
     const download=await pending;
@@ -81,6 +96,8 @@ async function test(browser,url,width,scale) {
     await page.waitForSelector('#out section');
     await checkScreen();
     assert.match(await page.innerText('#out'),/Число полей: 3/);
+    assert.equal(await page.innerText('#png'),'Скачать обезличенный PNG');
+    if(checkPng) await png(656);
     await page.locator('#out > details:nth-of-type(2) summary').click();
     await page.waitForSelector('#out .warn');
     await checkScreen();
@@ -138,8 +155,27 @@ async function test(browser,url,width,scale) {
     assert.match(await page.getAttribute('#manual','href'),/README.md$/);
     await page.waitForSelector('#out section');
     assert.match(await page.innerText('#out'),/Estimated click time/);
+    if(checkPng) {
+      await page.uncheck('#redact');
+      await page.click('#allColumns');
+      await page.selectOption('#source','txt');
+      const replacement=sample.replace('example.com','other.example').replace('UYB','UAB');
+      assert.notEqual(sample.split('=')[1],replacement.split('=')[1]);
+      await page.fill('#url',replacement);
+      await page.click('#decode');
+      assert.deepEqual(await png(810),single);
+      await page.fill('#url',Array(21).fill(sample).join('\n'));
+      await page.click('#decode');
+      assert.equal(await page.locator('#pngPage option').count(),2);
+      await page.selectOption('#pngPage','1');
+      await page.selectOption('#language','ru');
+      assert.equal(await page.inputValue('#pngPage'),'1');
+      await png(580,'fbclid-redacted-2-of-2.png');
+      await page.selectOption('#language','en');
+    }
     await page.selectOption('#format','json');
     await page.click('#clear');
+    assert.ok(await page.isDisabled('#png'));
     await page.fill('#url','invalid');
     await page.click('#decode');
     assert.ok(await page.isDisabled('#save'));
