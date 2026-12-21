@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.6.1] — 2026-12-21
+
+- Check offline decoder parity. Verify shared code and restrict network access. Clear local data when leaving the page.
+
 ## [1.6.0] — 2026-12-21
 
 - Put the decoder on the OSINTech homepage. Add a responsive workspace, synthetic example, navigation and versioned downloads.
@@ -58,7 +62,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.6.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.6.1...main
+[1.6.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.4.0...v1.5.0

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; worker-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <title>FBCLID Decoder · OSINTech</title>
 <link rel="icon" href="./assets/favicon.png">
 <link rel="stylesheet" href="./assets/tokens.css">
@@ -29,6 +29,7 @@
   <button id="theme" aria-label="Dark theme" aria-pressed="true">Light</button>
 </header>
 <main id="decoder">
+  <noscript>Enable JavaScript locally or use the offline Python download.</noscript>
   <div class="eyebrow">URL FORENSICS &nbsp; / &nbsp; v@VERSION@</div>
   <!-- decoder -->
   <nav class="downloads" aria-label="Offline downloads">

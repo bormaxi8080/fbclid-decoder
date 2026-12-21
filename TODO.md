@@ -54,8 +54,8 @@ Proposed URL: https://bormaxi8080.github.io/fbclid-decoder/
 
 ### 3. Local decoding
 
-- [ ] Share decoding logic with the standalone HTML file. Verify identical results on the same synthetic inputs and preserve single-file offline use.
-- [ ] Keep input and results in memory. Do not put them in page URLs, browser storage or network requests. Avoid analytics, external fonts and third-party CDNs.
+- [x] Share decoding logic with the standalone HTML file. Verify identical results on the same synthetic inputs and preserve single-file offline use.
+- [x] Keep input and results in memory. Do not put them in page URLs, browser storage or network requests. Avoid analytics, external fonts and third-party CDNs.
 
 ### 4. Documentation and downloads
 
