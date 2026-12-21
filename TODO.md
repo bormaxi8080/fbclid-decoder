@@ -59,8 +59,8 @@ Proposed URL: https://bormaxi8080.github.io/fbclid-decoder/
 
 ### 4. Documentation and downloads
 
-- [ ] Explain the format, timestamps and limitations using interactive synthetic examples. Cover CLI usage, authorized use, report privacy, OSINTech attribution, sources and licensing.
-- [ ] Generate version and history from VERSION and CHANGELOG.md. Link both standalone files at the matching tag until automated release assets are available.
+- [x] Explain the format, timestamps and limitations using interactive synthetic examples. Cover CLI usage, authorized use, report privacy, OSINTech attribution, sources and licensing.
+- [x] Generate version and history from VERSION and CHANGELOG.md. Link both standalone release assets and checksums at the matching tag.
 
 ### 5. Pre-launch checks
 

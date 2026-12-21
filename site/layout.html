@@ -21,9 +21,9 @@
     <img class="dark" src="./assets/lockup-on-dark.svg" alt="OSINTech" width="168" height="35">
   </a>
   <nav aria-label="Resources">
-    <a href="https://github.com/bormaxi8080/fbclid-decoder#technical-format">Guide</a>
-    <a href="https://github.com/bormaxi8080/fbclid-decoder#privacy-and-limitations">Privacy</a>
-    <a href="https://github.com/bormaxi8080/fbclid-decoder/releases">Releases</a>
+    <a href="#guide">Guide</a>
+    <a href="#privacy-guide">Privacy</a>
+    <a href="#history">Releases</a>
   </nav>
   <!-- language -->
   <button id="theme" aria-label="Dark theme" aria-pressed="true">Light</button>
@@ -39,8 +39,33 @@
     <a href="@DOWNLOAD@/SHA256SUMS">SHA-256</a>
   </nav>
 </main>
-<!-- licenses -->
-<!-- guide -->
+<article id="guide">
+  <h2>Reading a result</h2>
+  <p>Choose <strong>Synthetic example</strong> above. The first eight bytes are
+  the four-letter field <code>clck</code> and a four-byte integer. The sample
+  contains 86,400 seconds. Adding the experimental epoch of 1,704,140,976
+  gives 2024-01-02 20:29:36 UTC. This is a possible click time, not proof of a visit.</p>
+  <p>The two-character header suggests a platform. The decoder reads the Base64URL
+  payload in order and stops at the first unknown field. Byte ranges start at zero
+  and include both endpoints. The optional AEM suffix is shown separately.</p>
+  <h2 id="privacy-guide">Before sharing</h2>
+  <p>Use only your own data or material you have permission to inspect.
+  Decoding stays in this tab. Redacted export keeps structural summaries only.
+  The inspector and full JSON can expose the original URL, tokens and identifiers.
+  Clear the form after use. Check your clipboard and downloaded files separately.</p>
+  <h2>Offline and command line</h2>
+  <p>Download the self-contained HTML for offline use or run Python 3.10+
+  without dependencies. Keep real URLs out of shell history. For CSV input,
+  supply a column named <code>url</code>.</p>
+  <pre><code>python3 fbclid_decoder_en.py --example --redacted
+python3 fbclid_decoder_en.py --input urls.csv --redacted --format csv -o summary.report.csv</code></pre>
+  <p>Compare both downloads against SHA256SUMS with <code>shasum -a 256 -c SHA256SUMS</code>.</p>
+  <nav><a href="https://github.com/bormaxi8080/fbclid-decoder">Source and field reference</a>
+  <a href="https://github.com/bormaxi8080/fbclid-decoder/releases">All downloads</a></nav>
+  <!-- licenses -->
+  <h2 id="history">Release history</h2>
+  <!-- history -->
+</article>
 <footer>OSINTech · Independent research tool · Apache 2.0</footer>
 </div>
 </body>

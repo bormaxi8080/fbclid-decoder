@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 import re
+from html import escape
 import tempfile
 
 source = Path('site')
@@ -26,6 +27,17 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
             .replace('<!-- language -->', extract(r'(<select id="language".*?</select>)'))
             .replace('<!-- decoder -->', extract(r'<main id="decoder">(.*?)</main>'))
             .replace('<!-- licenses -->', extract(r'(<details id="licenses".*?</details>)')))
+    history = []
+    for line in Path('CHANGELOG.md').read_text().splitlines():
+        heading = re.fullmatch(r'## \[([0-9.]+)\] — ([0-9-]+)', line)
+        if heading:
+            number, date = heading.groups()
+            url = 'https://github.com/bormaxi8080/fbclid-decoder/tree/v' + number
+            history.append(f'<h3><a href="{url}">v{number}</a> · {date}</h3>')
+        elif history and line.startswith('- '):
+            label = re.sub(r'\[([^]]+)\]\([^)]+\)', r'\1', line[2:])
+            history.append(f'<p>{escape(label)}</p>')
+    page = page.replace('<!-- history -->', '\n'.join(history))
     (root/'index.html').write_text(page)
     if target.is_symlink():
         raise SystemExit('Unexpected build symlink')
