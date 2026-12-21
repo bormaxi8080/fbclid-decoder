@@ -247,8 +247,18 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await page.click('#currentPage');
       assert.equal(await page.locator('#pageChoices input:checked').count(),1);
       await page.check('#pageChoices input[value="1"]');
+      assert.equal(await page.inputValue('#pageRanges'),'1, 3');
+      await page.fill('#pageRanges','1–4');
+      assert.match(await page.innerText('#rangeError'),/1 to 3/);
+      assert.ok(await page.isDisabled('#pdf') && await page.isDisabled('#zip'));
+      await page.fill('#pageRanges','2–3, 3');
+      assert.ok(!await page.isChecked('#pageChoices input[value="1"]'));
+      assert.ok(await page.isChecked('#pageChoices input[value="2"]'));
+      await page.fill('#pageRanges','3, 1-1');
+      await page.locator('#pageRanges').blur();
       await page.selectOption('#language','ru');
       assert.equal(await page.inputValue('#pngPage'),'2');
+      assert.equal(await page.inputValue('#pageRanges'),'1, 3');
       assert.equal(await page.innerText('#zip'),'Скачать ZIP (2 / 3)');
       assert.match(await page.innerText('#reportChoices'),/Формат токена/);
       assert.equal(await page.locator('#reportChoices input:checked').count(),1);

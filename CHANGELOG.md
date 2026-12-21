@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.22.0] — 2026-12-21
+
+- Choose PDF and ZIP pages by entering ranges such as 1–3, 5, 7–10. Ranges and checkboxes stay in sync. Invalid entries prevent downloads and repeated pages appear only once.
+
 ## [1.21.0] — 2026-12-21
 
 - Select batch pages in the preview for searchable PDF and PNG ZIP downloads. Original page numbers and order are preserved. Individual PNG downloads still use the displayed page.
@@ -137,7 +141,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.21.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.22.0...main
+[1.22.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.18.0...v1.19.0

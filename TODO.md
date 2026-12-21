@@ -90,3 +90,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 1.19.0 — Add bilingual field selection for PNG, PDF and ZIP. Check all field combinations, redaction and the PDF text layer.
 - [x] 1.20.0 — Preview the selected fields in PNG and PDF before downloading. Verify redaction, page navigation, zoom and both languages.
 - [x] 1.21.0 — Add bilingual PDF and ZIP page selection. Verify nonconsecutive pages, redaction, filenames and cancellation.
+- [x] 1.22.0 — Support page ranges in the preview. Verify overlaps, invalid input, redaction and the order of PDF and ZIP pages in both languages.

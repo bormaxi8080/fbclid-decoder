@@ -264,6 +264,32 @@ assert.equal(run('pngSummary(current,1).rows[0].index'),'21 / 1');
 assert.equal(get('pngPage').hidden,false);
 assert.equal(preview.height,2024);
 assert.equal(get('pagePicker').hidden,false);
+const ranges=get('pageRanges');
+function enterRanges(value) {
+  ranges.value=value;
+  ranges.oninput();
+}
+assert.equal(ranges.value,'1–2');
+assert.deepEqual(Array.from(run("parsePageRanges('1–3, 5, 7–10',10).pages")),[0,1,2,4,6,7,8,9]);
+assert.deepEqual(Array.from(run("parsePageRanges('10, 7—9, 5, 1 - 3, 2−3, 7',10).pages")),[0,1,2,4,6,7,8,9]);
+assert.equal(run("formatPageRanges([0,1,2,4,6,7,8,9])"),'1–3, 5, 7–10');
+for(const invalid of ['0','3','1–3','2–1','1-','1,,2','1.5','1,secret','1-999999999999999999999']) {
+  enterRanges(invalid);
+  assert.ok(get('pdf').disabled && get('zip').disabled && !get('png').disabled);
+  assert.match(get('rangeError').textContent,/[А-Яа-я]/);
+  assert.equal(run('exportPages.length'),0);
+}
+get('allReport').onclick();
+assert.ok(get('pdf').disabled);
+get('allPages').onclick();
+assert.equal(get('rangeError').textContent,'');
+assert.equal(ranges.value,'1–2');
+enterRanges(' 2, 2 ');
+ranges.onblur();
+assert.equal(ranges.value,'2');
+assert.deepEqual(Array.from(run('exportPages')),[1]);
+enterRanges('');
+assert.ok(get('pdf').disabled && get('zip').disabled);
 get('noPages').onclick();
 assert.ok(get('pdf').disabled && get('zip').disabled && !get('png').disabled);
 assert.match(get('pageCount').textContent,/Выберите хотя бы одну страницу/);
@@ -339,6 +365,9 @@ async function checkArchive() {
   const middle=run('pageInputs[1].input');
   middle.checked=false;
   middle.onchange();
+  assert.equal(ranges.value,'1, 3');
+  enterRanges('3, 1-1, 3');
+  assert.deepEqual(Array.from(run('exportPages')),[0,2]);
   const create=document.createElement;
   document.createElement=()=>context.canvas;
   const originalDownload=run('download');
@@ -369,7 +398,7 @@ async function checkArchive() {
     assert.doesNotMatch(strings.join(' '),/private-marker|invalid|https:|IwY2x|AEM|app_id|payload_hex/);
   }
   const exporting=get('zip').onclick();
-  get('allPages').onclick();
+  enterRanges('1–3');
   context.saved=null;
   await exporting;
   assert.equal(context.saved,null);

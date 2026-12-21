@@ -282,6 +282,8 @@ Open **PNG, PDF and ZIP fields** to choose the platform, token format, recogniti
 
 Choose **Preview PNG and PDF** to see the redacted page before downloading. Change the fields, language or page to update the preview. Use **Actual size** to inspect small text. PNG saves the displayed page.
 
+Enter page numbers and ranges in “Page ranges”, for example 1–3, 5, 7–10. You can also use a hyphen. The checkboxes update as you type. Overlaps and duplicates count once. Clear the field to deselect all pages. Invalid ranges block PDF and ZIP downloads until corrected.
+
 In a multi-page preview, check the pages to include in PDF and ZIP. All pages start selected. Use “Current page only” to keep just the page on screen. Browsing, switching languages or changing fields keeps your selection. A new input selects all pages again. The files preserve the original order and page numbers.
 
 **Download redacted PNG** creates an OSINTech image locally in the current language, even when Screenshot mode and export redaction are off. One result produces a 1440 × 810 card. For multiple results, choose a page and download it separately (up to 20 rows per PNG). By default the image shows platform, format, structural validity, field and warning counts or a generic error. Batch images include record and token numbers. URLs, tokens, timestamps, raw bytes and warning text are excluded. Text export field selection does not affect PNG.

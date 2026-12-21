@@ -28,6 +28,11 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #preview label {display:flex;align-items:center;gap:.45rem;min-height:44px;cursor:pointer;margin-inline-start:auto}
 #pagePicker {min-width:0;margin:0 0 .75rem;padding:.75rem;border:1px solid var(--os-border,#8888);border-radius:8px}
 #pagePicker legend {font-weight:700}
+#preview .range-entry {flex-wrap:wrap;margin:.25rem 0 .5rem;font-weight:600}
+#pageRanges {min-width:0;flex:1 1 15rem;min-height:44px;padding:.5rem .75rem;border:1px solid var(--os-border,#8888);border-radius:8px;background:var(--os-bg,Canvas);color:inherit;font:inherit;font-weight:400}
+#pageRanges:focus {border-color:var(--os-accent,currentColor)}
+#pageRanges[aria-invalid=true] {border:2px solid currentColor}
+#rangeError:not(:empty) {display:block;margin-bottom:.5rem;font-weight:600}
 #pageChoices {display:flex;flex-wrap:wrap;gap:.5rem;max-height:12rem;overflow:auto;padding:.25rem}
 #pageChoices label {margin:0;padding:.4rem .75rem;border:1px solid var(--os-border,#8888);border-radius:8px;cursor:pointer}
 #pageChoices label:has(:checked) {color:var(--os-accent,currentColor);border-color:currentColor}
@@ -39,7 +44,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.21.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.22.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -57,7 +62,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
-<div id="exports" data-version="1.21.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<div id="exports" data-version="1.22.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option value="standard" data-ru="Стандартный отчёт">Standard report</option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -96,6 +101,10 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </figcaption>
 <fieldset id="pagePicker" hidden>
 <legend data-ru="Страницы для PDF и ZIP">Pages for PDF and ZIP</legend>
+<label class="range-entry"><span data-ru="Диапазоны страниц">Page ranges</span>
+<input id="pageRanges" type="text" dir="ltr" placeholder="1–3, 5, 7–10" autocomplete="off" spellcheck="false" aria-describedby="rangeHint rangeError"></label>
+<small id="rangeHint" data-ru="Пример: 1–3, 5, 7–10. Флажки обновляются при вводе.">Example: 1–3, 5, 7–10. Checkboxes update as you type.</small>
+<span id="rangeError" role="status"></span>
 <div id="pageChoices"></div>
 <div class="selection">
 <button id="allPages" data-ru="Выбрать все">Select all</button>
@@ -401,6 +410,9 @@ const messages = {
     'Не удалось создать ZIP. Попробуйте скачать страницы по отдельности.'],
   zipLimit:['Report too large for a standard ZIP. Split the batch and retry.',
     'Отчёт слишком велик для обычного ZIP. Разделите пакет и повторите попытку.'],
+  rangeSyntax:['Separate pages or ranges with commas, e.g. 1–3, 5.','Разделяйте номера и диапазоны запятыми, например 1–3, 5.'],
+  rangeOrder:['Start each range with the smaller number.','Начните диапазон с меньшего номера.'],
+  rangeBounds:['Enter page numbers from 1 to ','Введите номера страниц от 1 до '],
   noPages:['Select at least one page','Выберите хотя бы одну страницу'],
   zipAll:['Download all pages as ZIP','Скачать все страницы в ZIP'],
   pdfAll:['Download all pages as PDF','Скачать все страницы в PDF'],
@@ -473,7 +485,7 @@ function syncReportFields() {
     title.textContent=summaryFields[key][$('language').value==='ru'?1:0];
   }
   $('png').disabled=!current || !n;
-  syncPageSelection();
+  syncPageSelection(true);
   updatePreview();
 }
 function changeReportFields() {
@@ -770,6 +782,9 @@ function invalidate() {
   previewOpen=false;
   pageInputs=[];
   exportPages=[];
+  rangeError='';
+  $('pageRanges').value='';
+  $('rangeError').textContent='';
   $('pageChoices').replaceChildren();
   $('previewZoom').checked=false;
   reset();
@@ -893,11 +908,60 @@ function selectedPage() {
 // Page selection is independent of the page being viewed. A new array
 // invalidates an in-flight export even if a user reverts a checkbox.
 let pageInputs=[], exportPages=[];
-function syncPageSelection() {
-  exportPages=pageInputs.flatMap(({input},i)=>input.checked?[i]:[]);
+let rangeError='';
+function parsePageRanges(text,total) {
+  // Count interval starts and ends so overlapping ranges cost one pass
+  // over the pages, regardless of how many times each page is included.
+  const changes=new Int32Array(total+1);
+  if(!text.trim()) return {pages:[]};
+  for(const part of text.split(',')) {
+    const match=/^(\d+)(?:\s*[-–—−]\s*(\d+))?$/.exec(part.trim());
+    if(!match) return {error:'rangeSyntax'};
+    const first=Number(match[1]), last=Number(match[2]??match[1]);
+    if(first<1 || first>total || last<1 || last>total) return {error:'rangeBounds'};
+    if(last<first) return {error:'rangeOrder'};
+    changes[first-1]++;
+    changes[last]--;
+  }
+  const pages=[];
+  for(let i=0,depth=0;i<total;i++) {
+    depth+=changes[i];
+    if(depth) pages.push(i);
+  }
+  return {pages};
+}
+function formatPageRanges(pages) {
+  const parts=[];
+  for(let i=0;i<pages.length;i++) {
+    const start=pages[i]+1;
+    while(pages[i+1]===pages[i]+1) i++;
+    const end=pages[i]+1;
+    parts.push(start===end?String(start):start+'–'+end);
+  }
+  return parts.join(', ');
+}
+$('pageRanges').oninput=()=>{
+  const {pages,error}=parsePageRanges($('pageRanges').value,pageInputs.length);
+  rangeError=error || '';
+  if(pages) {
+    const selected=new Set(pages);
+    pageInputs.forEach(({input},i)=>input.checked=selected.has(i));
+  }
+  syncPageSelection(true);
+};
+$('pageRanges').onblur=()=>{
+  if(!rangeError) $('pageRanges').value=formatPageRanges(exportPages);
+};
+function syncPageSelection(keepDraft=false) {
+  if(!keepDraft) rangeError='';
+  exportPages=rangeError?[]:pageInputs.flatMap(({input},i)=>input.checked?[i]:[]);
+  if(!rangeError && !keepDraft) $('pageRanges').value=formatPageRanges(exportPages);
+  $('pageRanges').setAttribute('aria-invalid',String(!!rangeError));
+  $('rangeError').textContent=rangeError
+    ? tr(rangeError)+(rangeError==='rangeBounds'?pageInputs.length+'.':'') : '';
   const total=pageInputs.length, count=exportPages.length;
   const fraction=count+' / '+total;
-  $('pageCount').textContent=count?tr('selected')+' '+fraction:tr('noPages');
+  $('pageCount').textContent=rangeError?'':count?tr('selected')+' '+fraction:tr('noPages');
   for(const kind of ['pdf','zip']) {
     $(kind).disabled=!current || !reportKeys.length || !count;
     $(kind).textContent=count===total?tr(kind+'All'):tr(kind+'Selected')+' ('+fraction+')';
@@ -920,6 +984,8 @@ function updatePngPages(page) {
   select.replaceChildren();
   const rebuild=pageInputs.length!==pages;
   if(rebuild) {
+    rangeError='';
+    $('pageRanges').value=pages===1?'1':'1–'+pages;
     $('pageChoices').replaceChildren();
     pageInputs=[];
   }
@@ -930,7 +996,7 @@ function updatePngPages(page) {
       input.type='checkbox';
       input.checked=true;
       input.value=String(i+1);
-      input.onchange=syncPageSelection;
+      input.onchange=()=>syncPageSelection();
       pageInputs.push({label,input,caption:el('span',null,label)});
     }
     pageInputs[i].caption.textContent=tr('page')+' '+(i+1);
