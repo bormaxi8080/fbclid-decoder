@@ -364,6 +364,18 @@ with open('urls.txt', encoding='utf-8') as src, \
 
 The sample batch workflow is illustrative, not a separate shipped program. Protect input and output datasets appropriately.
 
+### Analysis reports
+
+    python3 fbclid_decoder_en.py --example --format markdown --fields platform,field_count
+    python3 fbclid_decoder_en.py --input urls.csv --redacted --format csv -o summary.report.csv
+
+Use UTF-8 TXT (one URL per line) or CSV (a case-sensitive url column). Input,
+format or field selection activates analysis rows, one per token or rejected URL.
+Rows retain input order, status, UTC analysis time, version and interpretation
+basis. Exit 2 signals errors or warnings. JSON is the default. Use --help for
+column names. Redacted exports permit only platform, format, structure_valid,
+field_count and warning_count. Plain --json keeps the original schema.
+
 ## Output schema
 
 Both implementations use the same conceptual JSON structure:

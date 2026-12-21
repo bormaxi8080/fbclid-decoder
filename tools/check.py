@@ -21,6 +21,8 @@ def check(text):
 if __name__ == '__main__':
     version = Path('VERSION').read_text().strip()
     tag = 'v' + version
+    if f"VERSION = '{version}'" not in Path('fbclid_decoder_en.py').read_text():
+        sys.exit('CLI version mismatch')
     html = Path('fbclid_decoder_en.html').read_text()
     latest = re.search(r'^## \[([0-9.]+)\]', Path('CHANGELOG.md').read_text(), re.M)
     if not latest or latest[1] != version or f' · {tag} · ' not in html:

@@ -23,9 +23,9 @@ Version targets are provisional. The website can be developed alongside the deco
 
 ## 1.2.0 — Batch analysis and exports
 
-- [ ] Accept TXT and CSV input. Preserve input order and report errors per row so a malformed URL does not stop the batch.
-- [ ] Offer field selection for JSON, CSV and Markdown. Apply the 1.1.0 privacy rules to every format and test single and batch exports.
-- [ ] Include decoder version, analysis time in UTC and the basis for each interpretation in reports. Distinguish parsed values from inferences. Preserve the existing CLI output by default.
+- [x] Accept TXT and CSV input. Preserve input order and report errors per row so a malformed URL does not stop the batch.
+- [x] Offer field selection for JSON, CSV and Markdown. Apply the 1.1.0 privacy rules to every format and test single and batch exports.
+- [x] Include decoder version, analysis time in UTC and the basis for each interpretation in reports. Distinguish parsed values from inferences. Preserve the existing CLI output by default.
 
 ## 1.3.0 — Interpretation and localization
 

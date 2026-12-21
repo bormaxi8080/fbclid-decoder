@@ -11,6 +11,8 @@ Use this offline tool for research, education or authorized digital forensics. A
 Decoded fields cannot establish a person’s identity, account ownership or who clicked a link. This independent project has no affiliation with or endorsement from Meta, Facebook or Instagram.
 """
 import argparse
+import csv
+import io
 import os
 import tempfile
 import base64
@@ -20,6 +22,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
+VERSION = '1.2.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -326,36 +329,123 @@ def save_report(path, text):
                 os.unlink(temp.name)
 
 
+SUMMARY = ('platform', 'format', 'structure_valid', 'field_count', 'warning_count')
+FULL = SUMMARY + ('url', 'token', 'fields', 'warnings', 'trailer', 'aem')
+BASIS = ('Parsed: fields and offsets. Derived: UTC = 1704140976 + raw seconds. '
+         'Inferred: platform from header, app from static registry, clck as possible click. '
+         'Authenticity and identity are unverified.')
+
+
+def batch_urls(path):
+    with open(path, encoding='utf-8-sig', newline='') as source:
+        if path.lower().endswith('.csv'):
+            reader = csv.DictReader(source)
+            if 'url' not in (reader.fieldnames or []):
+                raise ValueError('CSV requires a url column')
+            for row in reader:
+                yield row['url'] or ''
+        else:
+            for line in source:
+                yield line.strip()
+
+
+def analysis(urls, columns, redacted):
+    stamp = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    rows = []
+    ok = True
+    for number, url in enumerate(urls, 1):
+        try:
+            report = decode_url(url)
+        except ValueError:
+            report = {'results': [{'error': 'Invalid URL'}]}
+        safe = redact(report)
+        for index, (item, summary) in enumerate(zip(report['results'], safe['results']), 1):
+            status = 'error' if 'error' in item else 'partial' if item['warnings'] else 'ok'
+            ok &= status == 'ok'
+            source = summary if redacted else {**item, **summary, 'url': url}
+            rows.append(dict(row=number, token_index=index, status=status,
+                             error=summary.get('error'), version=VERSION, utc=stamp,
+                             redacted=redacted, basis=BASIS,
+                             **{key: source.get(key) for key in columns}))
+    if not rows:
+        raise ValueError('Empty input')
+    return rows, ok
+
+
+def serialize(rows, fmt):
+    if fmt == 'json':
+        return json.dumps(rows, ensure_ascii=False, indent=2)
+    keys = list(rows[0])
+    def cell(value):
+        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    if fmt == 'csv':
+        out = io.StringIO(newline='')
+        writer = csv.writer(out, lineterminator='\r\n')
+        writer.writerow(keys)
+        for row in rows:
+            values = [cell(row[k]) for k in keys]
+            writer.writerow(["'" + v if v.lstrip().startswith(('=', '+', '-', '@')) else v
+                             for v in values])
+        return out.getvalue().removesuffix('\r\n')
+
+    def markdown(value):
+        return ''.join(c if c.isalnum() or c in ' .,' else f'&#{ord(c)};' for c in cell(value))
+    lines = [' | '.join(keys), ' | '.join(['---'] * len(keys))]
+    lines.extend(' | '.join(markdown(row[k]) for k in keys) for row in rows)
+    return '\n'.join(lines)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('url',nargs='?'); p.add_argument('--example',action='store_true',help='Use a synthetic example URL'); p.add_argument('--json',action='store_true',help='Machine-readable JSON'); p.add_argument('--output','-o',help='Save output to file')
     p.add_argument('--license', action='store_true', help='Show attribution and Apache 2.0 terms offline')
     p.add_argument('--redacted', action='store_true', help='Export structural summaries only')
+    p.add_argument('--input', help='TXT with one URL per line or CSV with a url column')
+    p.add_argument('--format', choices=['json', 'csv', 'markdown'], help='Use analysis rows')
+    p.add_argument('--fields', help='Comma-separated report columns: ' + ', '.join(FULL))
     args=p.parse_args()
+    if sum(map(bool, (args.input, args.example, args.url))) > 1:
+        p.error('Choose one input source')
+    if args.json and args.format not in (None, 'json'):
+        p.error('Conflicting formats')
+    allowed = SUMMARY if args.redacted else FULL
+    columns = [k.strip() for k in args.fields.split(',')] if args.fields is not None else allowed
+    if not set(columns).issubset(allowed):
+        p.error('Unsupported field for this export mode')
     if args.license:
         print(BUNDLED_LICENSE, end='')
         return 0
     try:
-        url=EXAMPLE if args.example else args.url or input('Full URL: ')
-        result=decode_url(url)
-        if args.redacted:
-            text=json.dumps(redact(result), indent=2)
-        elif args.json: text=json.dumps(result,ensure_ascii=False,indent=2)
+        detailed = args.input or args.format or args.fields
+        if detailed:
+            urls = batch_urls(args.input) if args.input else [
+                EXAMPLE if args.example else args.url or input()]
+            rows, ok = analysis(urls, columns, args.redacted)
+            text = serialize(rows, args.format or 'json')
         else:
-            lines=['URL: '+result['url']]
-            for r in result['results']:
-                lines.append('\n--- FBCLID ---')
-                for k,v in r.items():
-                    if k=='fields':
-                        for f in v: lines.append(f"  @{f['offset']:04x} {f['name']} ({f['type']}): {json.dumps(f['value'],ensure_ascii=False)}")
-                    else: lines.append(f'{k}: {json.dumps(v,ensure_ascii=False)}')
-            text='\n'.join(lines)
+            url=EXAMPLE if args.example else args.url or input('Full URL: ')
+            result=decode_url(url)
+            if args.redacted:
+                text=json.dumps(redact(result), indent=2)
+            elif args.json: text=json.dumps(result,ensure_ascii=False,indent=2)
+            else:
+                lines=['URL: '+result['url']]
+                for r in result['results']:
+                    lines.append('\n--- FBCLID ---')
+                    for k,v in r.items():
+                        if k=='fields':
+                            for f in v: lines.append(f"  @{f['offset']:04x} {f['name']} ({f['type']}): {json.dumps(f['value'],ensure_ascii=False)}")
+                        else: lines.append(f'{k}: {json.dumps(v,ensure_ascii=False)}')
+                text='\n'.join(lines)
+            ok = all(r.get('structure_valid') and not r.get('warnings') for r in result['results'])
+        if detailed and not args.redacted and not args.output:
+            print('Warning: report may contain sensitive data.', file=sys.stderr)
         if args.output:
             if not args.redacted:
                 print('Warning: full reports can contain sensitive URLs and tokens.', file=sys.stderr)
             save_report(args.output, text)
         else: print(text)
-        return 0 if all(r.get('structure_valid') and not r.get('warnings') for r in result['results']) else 2
-    except (ValueError, OSError, EOFError) as exc:
+        return 0 if ok else 2
+    except (ValueError, OSError, EOFError, csv.Error) as exc:
         print('Invalid input or output' if args.redacted else str(exc),file=sys.stderr)
         return 2
 
