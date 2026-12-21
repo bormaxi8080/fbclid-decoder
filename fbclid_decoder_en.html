@@ -1,6 +1,21 @@
 <!doctype html><!-- Copyright 2026 bormaxi8080; SPDX-License-Identifier: Apache-2.0 -->
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FBCLID Decoder</title><style>
-:root{color-scheme:light dark;--accent:#3975db}*{box-sizing:border-box}body{font:15px/1.6 system-ui,sans-serif;max-width:1000px;margin:40px auto;padding:0 20px}h1{font-size:32px;margin-bottom:0}small{opacity:.75}textarea{width:100%;min-height:120px;padding:12px;font:14px monospace;border:1px solid #8888;border-radius:8px;resize:vertical}button{padding:9px 14px;border:1px solid #8888;border-radius:7px;cursor:pointer;font:inherit}button.primary{background:var(--accent);color:white;border:0}nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}section{border:1px solid #8886;border-radius:10px;padding:18px;margin:18px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#8881;padding:12px;border-radius:6px;font-size:12px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{text-align:left;padding:8px;border-bottom:1px solid #8884;vertical-align:top;overflow-wrap:anywhere}th:first-child{width:25%}summary{cursor:pointer}a{color:var(--accent)}.warn{color:#c18124}h2{font-size:20px}label{display:block;margin:20px 0 6px;font-weight:600}</style><body><h1>FBCLID Decoder</h1><small>Offline URL forensics · v1.2.0 · Facebook / Instagram</small><p>Decode binary metadata. The format was reverse-engineered experimentally; token authenticity is not verified. No network requests.</p><label for="url">Full URL containing the fbclid parameter</label><textarea id="url" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea><nav><button class="primary" id="decode">Decode</button><button id="example">Example (synthetic)</button><button id="clear">Clear</button><label><input id="redact" type="checkbox" checked>Redact exports</label><button id="save" disabled>Download JSON</button><button id="copy" disabled>Copy JSON</button></nav><div id="out" aria-live="polite"></div><footer><small>Sources: <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer">Ryan Benson, October 8, 2026</a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. Independent implementation.</small>
+:root{color-scheme:light dark;--accent:#3975db}*{box-sizing:border-box}body{font:15px/1.6 system-ui,sans-serif;max-width:1000px;margin:40px auto;padding:0 20px}h1{font-size:32px;margin-bottom:0}small{opacity:.75}textarea{width:100%;min-height:120px;padding:12px;font:14px monospace;border:1px solid #8888;border-radius:8px;resize:vertical}button{padding:9px 14px;border:1px solid #8888;border-radius:7px;cursor:pointer;font:inherit}button.primary{background:var(--accent);color:white;border:0}nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}section{border:1px solid #8886;border-radius:10px;padding:18px;margin:18px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#8881;padding:12px;border-radius:6px;font-size:12px}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{text-align:left;padding:8px;border-bottom:1px solid #8884;vertical-align:top;overflow-wrap:anywhere}th:first-child{width:25%}summary{cursor:pointer}a{color:var(--accent)}.warn{color:#c18124}h2{font-size:20px}label{display:block;margin:20px 0 6px;font-weight:600}header,#exports{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}#exports label{margin:0 auto 0 0}
+button,select,summary{min-height:44px}select{font:inherit}
+button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
+</style><body><header><small id="version">Offline URL forensics · v1.3.0 · Facebook / Instagram</small>
+<select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
+<main id="decoder">
+<h1>FBCLID Decoder</h1>
+<p id="intro"></p>
+<label id="prompt" for="url"></label>
+<textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
+<nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
+<div id="exports"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<button id="save" disabled></button> <button id="copy" disabled></button></div>
+<div id="out" aria-live="polite"></div></main>
+<footer><small>Sources: <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer">Ryan Benson, October 8, 2026</a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. Independent implementation.</small>
 <details id="licenses">
 <summary>About / Licenses</summary>
 <h2>Intended use</h2>
@@ -254,12 +269,108 @@ function redact(report) {
 const $=id=>document.getElementById(id);let current=null;
 function el(tag,text,parent){const n=document.createElement(tag);if(text!==null)n.textContent=text;if(parent)parent.append(n);return n}
 function details(parent,title,value){const d=el('details',null,parent);el('summary',title,d);el('pre',value,d)}
-function render(){const out=$('out');out.replaceChildren();current=null;$('save').disabled=$('copy').disabled=true;try{current=decodeUrl($('url').value);for(const r of current.results){const s=el('section',null,out);if(r.error){el('h2','Error',s);el('p',r.error,s);continue}el('h2',r.platform+' · '+r.format,s);el('p',r.structure_valid?'Known structure recognized. Authenticity has not been verified.':'Incomplete or unknown structure.',s);for(const w of r.warnings)el('p',w,s).className='warn';const t=el('table',null,s),h=el('tr',null,t);el('th','Field / offset',h);el('th','Value',h);for(const f of r.fields){const tr=el('tr',null,t);el('td',f.name+' @0x'+f.offset.toString(16),tr);el('td',JSON.stringify(f.value,null,2),tr)}if(r.aem)details(s,'AEM',JSON.stringify(r.aem,null,2));details(s,'Trailer / unknown remainder',JSON.stringify(r.trailer,null,2));details(s,'Payload HEX',r.payload_hex.match(/.{1,32}/g)?.join('\n')||'');}details(out,'Full JSON',JSON.stringify(current,null,2));$('save').disabled=$('copy').disabled=false}catch(e){el('p','Error: '+e.message,out).className='warn'}}
-$('decode').onclick=render;$('example').onclick=()=>{$('url').value=EXAMPLE;render()};$('clear').onclick=()=>{$('url').value='';$('out').replaceChildren();current=null;$('save').disabled=$('copy').disabled=true};function exportText() {
-  if (!current) return;
-  if ($('redact').checked) return JSON.stringify(redact(current),null,2);
-  if (confirm('Full reports may include sensitive URLs and tokens. Continue?'))
-    return JSON.stringify(current,null,2);
+const messages = {
+  intro:['Decode locally. The format is experimental. A token cannot prove identity, authenticity or who clicked.',
+    'Разбор выполняется на устройстве. Формат экспериментальный. Токен не подтверждает подлинность, личность или факт клика конкретного человека.'],
+  prompt:['Full URL containing fbclid','Полная ссылка с параметром fbclid'],
+  decode:['Decode','Разобрать'], example:['Synthetic example','Учебный пример'], clear:['Clear','Очистить'],
+  privacy:['Redact exports','Обезличить экспорт'], save:['Download JSON','Скачать JSON'], copy:['Copy JSON','Копировать JSON'],
+  copied:['Copied','Скопировано'], licenses:['About / Licenses','О проекте и лицензиях (EN)'],
+  confirm:['Full exports include sensitive URLs and tokens. Continue?',
+    'Полный отчёт содержит исходные ссылки и токены. Продолжить?'],
+  unavailable:['Clipboard unavailable. Download JSON instead.','Буфер обмена недоступен. Скачайте JSON.'],
+  invalid:['Invalid token. Check header and Base64URL encoding.','Ошибка токена. Проверьте заголовок и кодировку Base64URL.'],
+  badUrl:['Enter a full HTTP(S) URL with fbclid.','Введите полную HTTP(S)-ссылку с параметром fbclid.'],
+  recognized:['Recognized structure · authenticity unknown','Структура распознана · подлинность не установлена'],
+  partial:['Partial result. Unknown or truncated data.','Частичный результат. Неизвестные или неполные данные.'],
+  suffix:['Check the AEM suffix.','Проверьте суффикс AEM.'],
+  bytes:['Payload bytes (inclusive)','Байты данных (включительно)'],
+  field:['Field and interpretation','Поле и интерпретация'], value:['Value','Значение'],
+  timestamp:['Seconds since epoch','Секунды от начала отсчёта'],
+  click:['Estimated click time','Предполагаемое время клика'],
+  event:['Unknown event','Неизвестное событие'],
+  map:['Key/value pairs','Пары ключей и значений'], string:['Length-prefixed string','Строка с указанием длины'],
+  number:['Unsigned integer','Беззнаковое целое'],
+  trailer:['Trailer','Завершающий блок'], unknown:['Unparsed bytes','Неразобранные байты'],
+  raw:['Payload HEX','Данные HEX'], full:['Full local JSON (sensitive)','Полный локальный JSON (чувствительные данные)'],
+  modern:['modern','современный формат'], legacy:['legacy','старый формат'], 'unknown/partial':['partial','частичный разбор']
+};
+const tr=key=>messages[key][$('language').value==='ru'?1:0];
+function translate() {
+  document.documentElement.lang=$('language').value;
+  for (const key of ['intro','prompt','decode','example','clear','privacy','save','copy'])
+    $(key).textContent=tr(key);
+  $('licenses').querySelector('summary').textContent=tr('licenses');
+  if ($('out').childElementCount) render();
 }
-$('save').onclick=()=>{const text=exportText();if(!text)return;const u=URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='fbclid-result.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('copy').onclick=async()=>{const text=exportText();if(!text)return;try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy JSON',1500)}catch(e){alert('Clipboard unavailable. Use Download JSON instead.')}};$('url').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))render()});
+function reset() {
+  $('out').replaceChildren();
+  current=null;
+  $('save').disabled=$('copy').disabled=true;
+}
+function inspectToken(r,out) {
+  const section=el('section',null,out);
+  if(r.error) { el('p',tr('invalid'),section).className='warn'; return; }
+  el('h2',r.platform+' · '+tr(r.format),section);
+  el('p',tr(r.structure_valid?'recognized':'partial'),section);
+  if(r.warnings.some(w=>w.includes('AEM'))) el('p',tr('suffix'),section).className='warn';
+  const table=el('table',null,section);
+  const header=el('tr',null,table);
+  for(const key of ['bytes','field','value']) el('th',tr(key),header);
+  function row(start,length,label,value) {
+    const line=el('tr',null,table);
+    el('td',length ? start+'–'+(start+length-1) : '—',line);
+    el('td',label,line);
+    el('td',value,line);
+  }
+  for(const f of r.fields) {
+    const label=f.name+' · '+tr(f.type.startsWith('u')?'number':f.type);
+    const value=f.type==='timestamp'
+      ? tr(f.name.toLowerCase()==='clck'?'click':'event')+' · '+EPOCH+' + '+f.value.raw+' = '+f.value.unix+' → '+f.value.utc
+      : JSON.stringify(f.value);
+    row(f.offset,f.hex.length/2,label,value);
+  }
+  row(r.trailer.offset,r.trailer.length,tr(r.structure_valid?'trailer':'unknown'),r.trailer.hex);
+  if(r.aem) details(section,'AEM',JSON.stringify(r.aem,null,2));
+  details(section,tr('raw'),r.payload_hex.match(/.{1,32}/g)?.join('\n')||'');
+}
+function render() {
+  reset();
+  try { current=decodeUrl($('url').value); }
+  catch { el('p',tr('badUrl'),$('out')).className='warn'; return; }
+  current.results.forEach(r=>inspectToken(r,$('out')));
+  details($('out'),tr('full'),JSON.stringify(current,null,2));
+  $('save').disabled=$('copy').disabled=false;
+}
+function exportText() {
+  if(!current) return;
+  if($('redact').checked) return JSON.stringify(redact(current),null,2);
+  if(confirm(tr('confirm'))) return JSON.stringify(current,null,2);
+}
+$('language').onchange=translate;
+$('decode').onclick=render;
+$('example').onclick=()=>{$('url').value=EXAMPLE;render()};
+$('clear').onclick=()=>{$('url').value='';reset();$('redact').checked=true};
+$('url').oninput=reset;
+$('save').onclick=()=>{
+  const text=exportText();
+  if(!text) return;
+  const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+  const a=el('a',null);
+  a.href=url;
+  a.download='fbclid-result.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('copy').onclick=async()=>{
+  const text=exportText();
+  if(!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copy').textContent=tr('copied');
+    setTimeout(()=>$('copy').textContent=tr('copy'),1500);
+  } catch { alert(tr('unavailable')); }
+};
+$('url').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))render()});
+translate();
 </script></body></html>

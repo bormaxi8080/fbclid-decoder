@@ -29,8 +29,8 @@ Version targets are provisional. The website can be developed alongside the deco
 
 ## 1.3.0 — Interpretation and localization
 
-- [ ] Show the token structure with byte ranges, field descriptions, timestamp reconstruction and unknown data. Explain why decoded fields cannot establish identity or prove a click.
-- [ ] Provide English and Russian interface text, including errors and privacy warnings. Keep machine-readable field names stable.
+- [x] Show the token structure with byte ranges, field descriptions, timestamp reconstruction and unknown data. Explain why decoded fields cannot establish identity or prove a click.
+- [x] Provide English and Russian interface text, including errors and privacy warnings. Keep machine-readable field names stable.
 
 ## 1.4.0 — Release automation
 

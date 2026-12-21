@@ -264,6 +264,8 @@ On Windows, double-click the file or open it from the browser's File menu.
 5. Use **Copy JSON** or **Download JSON** to export the result as `fbclid-result.json`.
 6. Use **Example** to load a synthetic example, or **Clear** to reset the interface.
 
+Switch between English and Russian in the header. Byte ranges start at zero in the decoded payload and include both endpoints. Raw JSON keys and licenses stay in English. Editing the URL clears the previous result.
+
 The page supports the system light/dark color scheme. It does not submit forms to a server or load external scripts. Clipboard permissions vary by browser and local-file security policy; use JSON download if copying fails.
 
 ### JavaScript API and design
