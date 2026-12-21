@@ -1,0 +1,33 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: ./.github/workflows/check.yml
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check annotation and prepare standalone files
+        run: |
+          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
+          python3 -B tools/release.py
+          cd dist
+          sha256sum -c SHA256SUMS
+          python3 -I fbclid_decoder_en.py --example --redacted
+          node ../tests/ui.cjs fbclid_decoder_en.html
+      - name: Publish verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file dist/notes.md \
+            --title "FBCLID Decoder $GITHUB_REF_NAME" dist/fbclid_decoder_en.{html,py} dist/SHA256SUMS

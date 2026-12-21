@@ -34,8 +34,8 @@ Version targets are provisional. The website can be developed alongside the deco
 
 ## 1.4.0 — Release automation
 
-- [ ] Build GitHub Releases from annotated version tags after the test and privacy checks pass. Use the matching CHANGELOG entry for release notes.
-- [ ] Attach standalone HTML and Python files with SHA-256 checksums. Verify both downloads offline and link the matching release from the site.
+- [x] Build GitHub Releases from annotated version tags after the test and privacy checks pass. Use the matching CHANGELOG entry for release notes.
+- [x] Attach standalone HTML and Python files with SHA-256 checksums. Verify both downloads offline. Site links are tracked in step 4 below.
 
 ## GitHub Pages — OSINTech / FBCLID Decoder
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-21
+
+- Automate GitHub Releases. Verify annotated tags and publish standalone downloads, release notes and SHA-256 checksums.
+
 ## [1.3.0] — 2026-12-21
 
 - Explain decoded byte ranges. Add English and Russian HTML controls, localized warnings and timestamp calculations.
@@ -42,7 +46,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.3.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.4.0...main
+[1.4.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.6...v1.1.0
