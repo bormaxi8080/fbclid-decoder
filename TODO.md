@@ -50,7 +50,7 @@ Proposed URL: https://bormaxi8080.github.io/fbclid-decoder/
 
 ### 2. Home and navigation
 
-- [ ] Put the decoder on the home page with a short purpose statement, current version, offline downloads and a synthetic example. Provide direct links to documentation, privacy and release history.
+- [x] Put the decoder on the home page with a short purpose statement, current version, offline downloads and a synthetic example. Provide direct links to documentation, privacy and release history.
 
 ### 3. Local decoding
 

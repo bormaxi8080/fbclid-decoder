@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="./assets/responsive.css">
 <link rel="stylesheet" href="./assets/site.css">
 <script defer src="./assets/theme.js"></script>
+<script defer src="./assets/decoder.js"></script>
 </head>
 <body class="os-kit" data-theme="dark">
 <div class="shell">
@@ -19,12 +20,25 @@
     <img class="light" src="./assets/lockup-on-light.svg" alt="OSINTech" width="168" height="35">
     <img class="dark" src="./assets/lockup-on-dark.svg" alt="OSINTech" width="168" height="35">
   </a>
-  <!-- navigation -->
+  <nav aria-label="Resources">
+    <a href="https://github.com/bormaxi8080/fbclid-decoder#technical-format">Guide</a>
+    <a href="https://github.com/bormaxi8080/fbclid-decoder#privacy-and-limitations">Privacy</a>
+    <a href="https://github.com/bormaxi8080/fbclid-decoder/releases">Releases</a>
+  </nav>
+  <!-- language -->
   <button id="theme" aria-label="Dark theme" aria-pressed="true">Light</button>
 </header>
 <main id="decoder">
-  <!-- workspace -->
+  <div class="eyebrow">URL FORENSICS &nbsp; / &nbsp; v@VERSION@</div>
+  <!-- decoder -->
+  <nav class="downloads" aria-label="Offline downloads">
+    <strong>Offline · v@VERSION@</strong>
+    <a href="@DOWNLOAD@/fbclid_decoder_en.html">HTML ↓</a>
+    <a href="@DOWNLOAD@/fbclid_decoder_en.py">Python ↓</a>
+    <a href="@DOWNLOAD@/SHA256SUMS">SHA-256</a>
+  </nav>
 </main>
+<!-- licenses -->
 <!-- guide -->
 <footer>OSINTech · Independent research tool · Apache 2.0</footer>
 </div>
