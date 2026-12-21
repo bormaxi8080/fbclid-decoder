@@ -63,7 +63,9 @@
   <p data-ru="Для автономной работы скачайте HTML или используйте Python 3.10 и новее без сторонних зависимостей. Не оставляйте реальные ссылки в истории команд. Для CSV укажите столбец url.">Download the self-contained HTML for offline use or run Python 3.10+
   without dependencies. Keep real URLs out of shell history. For CSV input,
   supply a column named url.</p>
-  <pre><code>python3 fbclid_decoder_en.py --example --redacted
+  <p data-ru="Для русской справки и текстовых отчётов укажите --lang ru. По умолчанию используется английский. Язык не влияет на JSON, CSV и Markdown.">Use --lang ru for Russian help and text reports or --lang en for English (default). Language selection leaves JSON, CSV and Markdown unchanged.</p>
+  <pre><code><span data-ru="python3 fbclid_decoder_en.py --lang ru --help">python3 fbclid_decoder_en.py --lang en --help</span>
+python3 fbclid_decoder_en.py --example --redacted
 python3 fbclid_decoder_en.py --input urls.csv --redacted --format csv -o summary.report.csv</code></pre>
   <p data-ru="Сверьте оба файла с SHA256SUMS командой shasum -a 256 -c SHA256SUMS.">Compare both downloads against SHA256SUMS with shasum -a 256 -c SHA256SUMS.</p>
   <nav><a id="manual" data-base="https://github.com/bormaxi8080/fbclid-decoder/blob/main/" href="https://github.com/bormaxi8080/fbclid-decoder/blob/main/README.md"><span data-ru="Полная документация">Full documentation</span></a>

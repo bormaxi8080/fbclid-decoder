@@ -22,7 +22,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '1.11.0'
+VERSION = '1.12.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -395,22 +395,191 @@ def serialize(rows, fmt):
     return '\n'.join(lines)
 
 
+RU_DESCRIPTION = """Автономный анализ FBCLID для Python 3.10 и новее. Основан на исследовании
+Райана Бенсона и справочнике RyanDFIR/Unfurl (Apache-2.0). Сетевые запросы не выполняются.
+Используйте только свои данные или материалы, которые вы вправе исследовать.
+Разбор не подтверждает подлинность токена, личность или факт перехода.
+Проект не связан с Meta, Facebook и Instagram."""
+
+RU_ERRORS = {
+    'Expected a full HTTP(S) URL': 'Введите полную ссылку HTTP или HTTPS',
+    'No fbclid query parameter': 'В ссылке нет параметра fbclid',
+    'Invalid unpadded Base64URL': 'Некорректная строка Base64URL без дополнения',
+    'Token too long': 'Токен слишком длинный',
+    'Unknown header; Base64 is case-sensitive': 'Неизвестный заголовок. Проверьте регистр символов Base64',
+    'Truncated field': 'Неполное поле',
+    'Unknown or truncated trailer; partial results only':
+        'Неизвестный или неполный завершающий блок. Результат частичный',
+    'Unusual AEM length': 'Необычная длина AEM',
+    'CSV requires a url column': 'В CSV нужен столбец url',
+    'Empty input': 'Во входном файле нет записей',
+}
+
+RU_LABELS = {
+    'token': 'Токен', 'platform': 'Платформа', 'header': 'Заголовок',
+    'format': 'Формат', 'epoch': 'Начало отсчёта', 'payload_hex': 'Данные HEX',
+    'trailer': 'Завершающий блок', 'aem': 'AEM', 'structure_valid': 'Структура распознана',
+    'authenticity_verified': 'Подлинность подтверждена', 'warnings': 'Предупреждения',
+    'error': 'Ошибка', 'raw': 'Исходное значение', 'unix': 'Unix', 'utc': 'UTC',
+    'meaning': 'Интерпретация', 'key': 'Ключ', 'value': 'Значение', 'app_name': 'Приложение',
+    'offset': 'Смещение', 'length': 'Длина', 'hex': 'HEX', 'version': 'Версия',
+    'timestamp': 'Время', 'map': 'Пары ключей и значений', 'string': 'Строка',
+}
+
+
+def ru_diagnostic(message):
+    if message.startswith('AEM: '):
+        return 'AEM: ' + ru_diagnostic(message[5:])
+    if message.startswith('Unknown field: '):
+        return 'Неизвестное поле: ' + message.removeprefix('Unknown field: ')
+    if message.startswith("'ascii' codec"):
+        return 'Имя поля содержит символы вне ASCII'
+    return RU_ERRORS.get(message, 'Некорректные входные данные')
+
+
+def ru_failure(exc):
+    if isinstance(exc, EOFError):
+        return 'Ввод завершён до получения ссылки'
+    if isinstance(exc, UnicodeDecodeError):
+        return 'Проверьте кодировку входных данных. Требуется UTF-8'
+    if isinstance(exc, csv.Error):
+        return 'Не удалось прочитать CSV. Проверьте формат и размер полей'
+    if isinstance(exc, OSError):
+        reason = {FileNotFoundError: 'Файл или каталог не найден',
+                  PermissionError: 'Доступ к файлу запрещён',
+                  IsADirectoryError: 'Вместо файла указан каталог',
+                  NotADirectoryError: 'Неверный путь к каталогу'}
+        return reason.get(type(exc), 'Ошибка чтения или записи файла') + f' ({exc.errno})'
+    return ru_diagnostic(str(exc))
+
+
+def ru_value(key, value):
+    """Render only known metadata. Never translate user-supplied field values."""
+    if key == 'error':
+        return ru_diagnostic(value)
+    if key == 'warnings':
+        return ' • '.join(map(ru_diagnostic, value)) or 'нет'
+    if key == 'format':
+        return {'modern': 'современный', 'legacy': 'старый',
+                'unknown/partial': 'неизвестный или неполный'}[value]
+    if key == 'meaning':
+        return 'предполагаемое время перехода' if value == 'estimated click time' else 'событие неизвестно'
+    if isinstance(value, dict):
+        return ', '.join(f'{RU_LABELS.get(k, k)}: {ru_value(k, v)}' for k, v in value.items())
+    if isinstance(value, list):
+        return ' • '.join(ru_value('', entry) for entry in value) or '—'
+    if isinstance(value, bool):
+        return 'да' if value else 'нет'
+    if value is None:
+        return '—'
+    return json.dumps(value, ensure_ascii=False)
+
+
+def human_report(result, ru):
+    def display_value(key, value):
+        return ru_value(key, value) if ru else json.dumps(value, ensure_ascii=False)
+
+    labels = RU_LABELS if ru else {}
+    lines = ['URL: ' + result['url']]
+    for record in result['results']:
+        lines.append('\n--- FBCLID ---')
+        for key, value in record.items():
+            if key == 'fields':
+                for field in value:
+                    kind = labels.get(field['type'], field['type'])
+                    text = display_value('', field['value'])
+                    lines.append(f"  @{field['offset']:04x} {field['name']} ({kind}): {text}")
+            else:
+                lines.append(f'{labels.get(key, key)}: {display_value(key, value)}')
+    return '\n'.join(lines)
+
+
+class RussianFormatter(argparse.HelpFormatter):
+    def add_usage(self, usage, actions, groups, prefix=None):
+        super().add_usage(usage, actions, groups, prefix='Использование: ')
+
+
+class RussianParser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse produces its own diagnostics before application validation.
+        # Keep the option name, without echoing potentially sensitive arguments.
+        if not re.match('[А-ЯЁ]', message):
+            option = re.search(r'(?<!\S)(--?[a-zA-Z][\w-]*)', message)
+            name = option[1] if option else ''
+            if 'expected one argument' in message:
+                message = f'Укажите значение параметра {name}'
+            elif name == '--format':
+                message = 'Для --format выберите json, csv или markdown'
+            elif name == '--lang':
+                message = 'Для --lang выберите en или ru'
+            else:
+                message = f'Неизвестный или неверный аргумент {name}'.rstrip()
+        self.print_usage(sys.stderr)
+        self.exit(2, f'{self.prog}: ошибка: {message}\n')
+
+
+def language_hint(argv):
+    # Select the help language even for "--help --lang ru" and syntax errors.
+    language = 'en'
+    for i, arg in enumerate(argv):
+        if arg == '--':
+            break
+        if arg == '--lang' and i+1 < len(argv):
+            language = argv[i+1]
+        elif arg.startswith('--lang='):
+            language = arg.partition('=')[2]
+    return language
+
+
+def cli_parser(ru):
+    if ru:
+        parser = RussianParser(description=RU_DESCRIPTION, add_help=False,
+                               formatter_class=RussianFormatter)
+    else:
+        parser = argparse.ArgumentParser(description=__doc__, add_help=False)
+    positional = parser.add_argument_group('Позиционные аргументы' if ru else 'positional arguments')
+    options = parser.add_argument_group('Параметры' if ru else 'options')
+    positional.add_argument('url', nargs='?', metavar='URL',
+                            help='Полная ссылка с fbclid' if ru else 'Full URL containing fbclid')
+    options.add_argument('-h', '--help', action='help',
+                         help='Показать справку и выйти' if ru else 'Show this help message and exit')
+    options.add_argument('--lang', choices=('en', 'ru'),
+                         help='Язык интерфейса (по умолчанию en). Форматы данных не меняются'
+                         if ru else 'Interface language (default: en). Data formats stay unchanged')
+    options.add_argument('--example', action='store_true',
+                         help='Использовать учебный пример' if ru else 'Use a synthetic example URL')
+    options.add_argument('--json', action='store_true',
+                         help='Вывести машиночитаемый JSON' if ru else 'Machine-readable JSON')
+    options.add_argument('--output', '-o', metavar='ФАЙЛ' if ru else 'FILE',
+                         help='Записать отчёт в файл' if ru else 'Save output to file')
+    options.add_argument('--license', action='store_true',
+                         help='Показать оригинал уведомления и лицензии Apache 2.0 на английском'
+                         if ru else 'Show attribution and Apache 2.0 terms offline')
+    options.add_argument('--redacted', action='store_true',
+                         help='Вывести только обезличенную сводку' if ru else 'Export structural summaries only')
+    options.add_argument('--input', metavar='ФАЙЛ' if ru else 'FILE',
+                         help='TXT с одной ссылкой на строку или CSV со столбцом url'
+                         if ru else 'TXT with one URL per line or CSV with a url column')
+    options.add_argument('--format', choices=['json', 'csv', 'markdown'],
+                         help='Формат построчного отчёта' if ru else 'Use analysis rows')
+    options.add_argument('--fields', metavar='ПОЛЯ' if ru else 'FIELDS',
+                         help=('Столбцы отчёта через запятую: ' if ru else 'Comma-separated report columns: ')
+                         + ', '.join(FULL))
+    return parser
+
+
 def main():
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('url',nargs='?'); p.add_argument('--example',action='store_true',help='Use a synthetic example URL'); p.add_argument('--json',action='store_true',help='Machine-readable JSON'); p.add_argument('--output','-o',help='Save output to file')
-    p.add_argument('--license', action='store_true', help='Show attribution and Apache 2.0 terms offline')
-    p.add_argument('--redacted', action='store_true', help='Export structural summaries only')
-    p.add_argument('--input', help='TXT with one URL per line or CSV with a url column')
-    p.add_argument('--format', choices=['json', 'csv', 'markdown'], help='Use analysis rows')
-    p.add_argument('--fields', help='Comma-separated report columns: ' + ', '.join(FULL))
-    args=p.parse_args()
+    ru = language_hint(sys.argv[1:]) == 'ru'
+    p = cli_parser(ru)
+    args = p.parse_args()
     if sum(map(bool, (args.input, args.example, args.url))) > 1:
-        p.error('Choose one input source')
+        p.error('Выберите один источник данных' if ru else 'Choose one input source')
     if args.json and args.format not in (None, 'json'):
-        p.error('Conflicting formats')
+        p.error('Несовместимые форматы вывода' if ru else 'Conflicting formats')
     allowed = SUMMARY if args.redacted else FULL
     columns = [k.strip() for k in args.fields.split(',')] if args.fields is not None else allowed
     if not set(columns).issubset(allowed):
-        p.error('Unsupported field for this export mode')
+        p.error('Недопустимое поле для этого режима экспорта' if ru else 'Unsupported field for this export mode')
     if args.license:
         print(BUNDLED_LICENSE, end='')
         return 0
@@ -422,31 +591,36 @@ def main():
             rows, ok = analysis(urls, columns, args.redacted)
             text = serialize(rows, args.format or 'json')
         else:
-            url=EXAMPLE if args.example else args.url or input('Full URL: ')
+            prompt = 'Полная ссылка: ' if ru else 'Full URL: '
+            if args.lang and (args.json or args.redacted) and not (args.example or args.url):
+                # Keep stdout clean in explicit language modes, preserving legacy prompts otherwise.
+                if sys.stdin.isatty():
+                    print(prompt, end='', file=sys.stderr, flush=True)
+                prompt = ''
+            url = EXAMPLE if args.example else args.url or input(prompt)
             result=decode_url(url)
             if args.redacted:
                 text=json.dumps(redact(result), indent=2)
             elif args.json: text=json.dumps(result,ensure_ascii=False,indent=2)
             else:
-                lines=['URL: '+result['url']]
-                for r in result['results']:
-                    lines.append('\n--- FBCLID ---')
-                    for k,v in r.items():
-                        if k=='fields':
-                            for f in v: lines.append(f"  @{f['offset']:04x} {f['name']} ({f['type']}): {json.dumps(f['value'],ensure_ascii=False)}")
-                        else: lines.append(f'{k}: {json.dumps(v,ensure_ascii=False)}')
-                text='\n'.join(lines)
+                text = human_report(result, ru)
             ok = all(r.get('structure_valid') and not r.get('warnings') for r in result['results'])
         if detailed and not args.redacted and not args.output:
-            print('Warning: report may contain sensitive data.', file=sys.stderr)
+            print('Предупреждение: отчёт может содержать конфиденциальные данные.'
+                  if ru else 'Warning: report may contain sensitive data.', file=sys.stderr)
         if args.output:
             if not args.redacted:
-                print('Warning: full reports can contain sensitive URLs and tokens.', file=sys.stderr)
+                print('Предупреждение: полный отчёт может содержать конфиденциальные ссылки и токены.'
+                      if ru else 'Warning: full reports can contain sensitive URLs and tokens.', file=sys.stderr)
             save_report(args.output, text)
         else: print(text)
         return 0 if ok else 2
     except (ValueError, OSError, EOFError, csv.Error) as exc:
-        print('Invalid input or output' if args.redacted else str(exc),file=sys.stderr)
+        if args.redacted:
+            message = 'Ошибка ввода или вывода' if ru else 'Invalid input or output'
+        else:
+            message = ru_failure(exc) if ru else str(exc)
+        print(message, file=sys.stderr)
         return 2
 
 if __name__=='__main__': sys.exit(main())

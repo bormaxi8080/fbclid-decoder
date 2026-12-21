@@ -73,7 +73,7 @@ fbclid-decoder/
 | HTML + JavaScript | Modern browser with JavaScript, BigInt and standard Web APIs | Open the HTML file locally |
 | Python | Python 3.10 or newer | `python3 fbclid_decoder_en.py --example --json` |
 
-No package installation is required. The HTML file contains its own CSS and JavaScript. Python uses only the standard library. The browser interface supports English and Russian. CLI diagnostics and machine-readable output remain in English.
+No package installation is required. The HTML file contains its own CSS and JavaScript. Python uses only the standard library. The browser interface supports English and Russian. The Python CLI also supports both languages. English is the default.
 
 ## Background
 
@@ -295,7 +295,11 @@ Python 3.10+ is supported by design. There is no `requirements.txt`, `pip instal
 ```bash
 python3 --version
 python3 fbclid_decoder_en.py --help
+python3 fbclid_decoder_en.py --lang ru --help
+python3 fbclid_decoder_en.py --lang en --example
 ```
+
+Use `--lang ru` for Russian or `--lang en` for English. The language applies to help, prompts, plain text reports and diagnostics. JSON (including `--redacted`), CSV and Markdown keep their keys, values, warnings and errors in the original schema. The Python API, exit codes and license text are unchanged. With an explicit language, machine output on stdout contains only the report. Interactive prompts for these formats go to stderr when needed. Omitting the flag preserves the legacy prompt.
 
 Interactive input:
 
@@ -328,6 +332,7 @@ python3 fbclid_decoder_en.py 'https://example.com/?fbclid=TOKEN' --json
 | `--example` | Use the synthetic example instead of supplied input |
 | `--json` | Emit indented JSON instead of human-readable text |
 | `--output`, `-o` | Write output to the selected file instead of stdout (overwrites existing file) |
+| `--lang en`, `--lang ru` | Set the interface language (default English) |
 | `--help`, `-h` | Display CLI help |
 
 Exit status `0` means all tokens have recognized structures and no warnings. Exit status `2` indicates an input/output error, a token error, an unrecognized structure, or warnings. Partial JSON may still have been produced with exit status `2`. URL-level failures are written to stderr; individual token errors are included in the output records.

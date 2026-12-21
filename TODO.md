@@ -80,3 +80,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 1.9.0 — Parse pasted lists and local UTF-8 TXT/CSV, preserving record order and row errors.
 - [x] 1.10.0 — Offer CSV and Markdown alongside JSON for full and redacted web exports.
 - [x] 1.11.0 — Localize the full website and documentation in English and Russian.
+- [x] 1.12.0 — Localize the Python CLI in English and Russian and verify that language selection preserves machine-readable output.
