@@ -1,4 +1,6 @@
 """CLI contracts: stdin, output channels, partial reports and filesystem errors."""
+import base64
+import csv
 import json
 import re
 from pathlib import Path
@@ -147,6 +149,80 @@ class CliTests(unittest.TestCase):
             self.assertEqual(run.stdout, '')
             self.assertIn('Предупреждение:', run.stderr)
             self.assertEqual(json.loads(path.read_text(encoding='utf-8')), decode_url(url))
+
+    def test_filters_match_web_results_and_keep_positions(self):
+        legacy = 'PA' + base64.urlsafe_b64encode(bytes([1, 166]) + bytes(42)).decode().rstrip('=')
+        inputs = ['invalid', EXAMPLE + '!', EXAMPLE + '&fbclid=bad',
+                  'https://example.com/?fbclid=' + legacy, 'https://example.com/?fbclid=PAAQ']
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'urls.txt'
+            path.write_text('\n'.join(inputs), encoding='utf-8')
+            for options, positions in [
+                    ('--result error', [(1, 1), (3, 2)]),
+                    ('--result warning', [(2, 1), (5, 1)]),
+                    ('--result recognized', [(2, 1), (3, 1), (4, 1)]),
+                    ('--result clean', [(3, 1), (4, 1)]),
+                    ('--platform Instagram', [(4, 1), (5, 1)]),
+                    ('--result warning --platform instagram --token-format partial', [(5, 1)]),
+                    ('--token-format unknown/partial', [(5, 1)]),
+                    ('--result recognized --platform instagram --token-format legacy', [(4, 1)]),
+                    ('--result clean --platform facebook --token-format modern', [(3, 1)]),
+                    ('--result error --platform facebook', [])]:
+                with self.subTest(options=options):
+                    run = self.run_cli('--input', str(path), '--redacted', '--fields', 'field_count',
+                                       *options.split())
+                    self.assertEqual(run.returncode, 2)
+                    self.assertEqual(run.stderr, '')
+                    rows = json.loads(run.stdout)
+                    self.assertEqual([(r['row'], r['token_index']) for r in rows], positions)
+                    self.assertTrue(all(r['redacted'] and 'platform' not in r for r in rows))
+                    self.assertNotRegex(run.stdout, 'https:|IwY2|PAAQ|payload_hex')
+
+    def test_filters_preserve_single_schema_and_hide_excluded_tokens(self):
+        mixed = EXAMPLE + '&fbclid=bad'
+        for lang in ('ru', 'en'):
+            run = self.run_cli('--lang', lang, '--json', '--result', 'clean', mixed)
+            self.assertEqual(run.returncode, 2)
+            self.assertEqual(json.loads(run.stdout), {**decode_url(EXAMPLE), 'url': ''})
+            self.assertEqual(run.stderr, '')
+            safe = self.run_cli('--lang', lang, '--result', 'error', '--redacted', mixed)
+            self.assertEqual(json.loads(safe.stdout),
+                             {'redacted': True, 'results': [{'error': 'Invalid input'}]})
+            self.assertEqual(safe.stderr, '')
+        run = self.run_cli('--json', '--platform', 'facebook', stdin=EXAMPLE+'\n')
+        self.assertEqual(json.loads(run.stdout), decode_url(EXAMPLE))
+        full = self.run_cli(mixed, '--result', 'clean', '--fields', 'url,token')
+        self.assertEqual(json.loads(full.stdout)[0]['url'], '')
+        self.assertNotIn('fbclid=bad', full.stdout)
+
+    def test_filter_help_errors_and_empty_reports(self):
+        for lang, title, empty, diagnostic in [
+                ('ru', 'Фильтры отчёта', 'Нет совпадений.', 'выберите'),
+                ('en', 'Report filters', 'No matches.', 'choose')]:
+            self.assertIn(title, self.run_cli('--help', '--lang', lang).stdout)
+            for flag in ('--result', '--platform', '--token-format'):
+                run = self.run_cli('--lang', lang, '--redacted', flag, 'private-marker')
+                self.assertEqual((run.returncode, run.stdout), (2, ''))
+                self.assertIn(diagnostic, run.stderr)
+                self.assertNotIn('private-marker', run.stderr)
+            args = ('--example', '--lang', lang, '--result', 'warning')
+            self.assertEqual(self.run_cli(*args).stdout.strip(), empty)
+            for fmt, lines in [('json', 1), ('csv', 1), ('markdown', 2)]:
+                run = self.run_cli(*args, '--redacted', '--format', fmt, '--fields', 'platform')
+                self.assertEqual((run.returncode, run.stderr), (0, ''))
+                self.assertEqual(len(run.stdout.splitlines()), lines)
+                if fmt == 'json':
+                    self.assertEqual(json.loads(run.stdout), [])
+                else:
+                    self.assertTrue(run.stdout.splitlines()[0].endswith('platform'))
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp)/'input.csv', Path(tmp)/'filtered.csv'
+            src.write_text('url\ninvalid\n'+EXAMPLE+'\n', encoding='utf-8')
+            run = self.run_cli('--input', str(src), '--result', 'clean', '--redacted',
+                               '--format', 'csv', '-o', str(dst), '--lang', 'ru')
+            self.assertEqual((run.returncode, run.stdout, run.stderr), (2, '', ''))
+            rows = list(csv.DictReader(dst.read_text(encoding='utf-8').splitlines()))
+            self.assertEqual([(r['row'], r['platform']) for r in rows], [('2', 'Facebook')])
 
     def test_batch_language_independence(self):
         with tempfile.TemporaryDirectory() as tmp:

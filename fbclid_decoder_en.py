@@ -22,7 +22,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '1.23.0'
+VERSION = '1.24.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -349,33 +349,72 @@ def batch_urls(path):
                 yield line.strip()
 
 
-def analysis(urls, columns, redacted):
+ROW_METADATA = ('row', 'token_index', 'status', 'error', 'version', 'utc', 'redacted', 'basis')
+
+
+def matches_result(item, result=None, platform=None, token_format=None):
+    # Match the web filters before redaction or column selection.
+    if platform and item.get('platform', '').lower() != platform:
+        return False
+    if token_format and item.get('format') != token_format:
+        return False
+    if result == 'error':
+        return 'error' in item
+    if result == 'warning':
+        return bool(item.get('warnings'))
+    if result == 'recognized':
+        return bool(item.get('structure_valid'))
+    if result == 'clean':
+        return bool(item.get('structure_valid')) and not item.get('warnings')
+    return result is None
+
+
+def select_results(report, filters):
+    # Retain input positions and compute the exit status over the entire input.
+    selected = []
+    ok = True
+    for index, item in enumerate(report['results'], 1):
+        if not item.get('structure_valid') or item.get('warnings'):
+            ok = False
+        if matches_result(item, **filters):
+            selected.append((index, item))
+    return selected, ok
+
+
+def analysis(urls, columns, redacted, *, filters=None):
     stamp = datetime.now(timezone.utc).isoformat(timespec='seconds')
     rows = []
     ok = True
+    number = 0
     for number, url in enumerate(urls, 1):
         try:
             report = decode_url(url)
         except ValueError:
             report = {'results': [{'error': 'Invalid URL'}]}
-        safe = redact(report)
-        for index, (item, summary) in enumerate(zip(report['results'], safe['results']), 1):
+        selected, valid = select_results(report, filters or {})
+        ok &= valid
+        if not selected:
+            continue
+        # A URL with several fbclid parameters could disclose excluded tokens.
+        source_url = url if len(selected) == len(report['results']) else ''
+        safe = redact(report)['results']
+        for index, item in selected:
+            summary = safe[index - 1]
             status = 'error' if 'error' in item else 'partial' if item['warnings'] else 'ok'
-            ok &= status == 'ok'
-            source = summary if redacted else {**item, **summary, 'url': url}
+            source = summary if redacted else {**item, **summary, 'url': source_url}
             rows.append(dict(row=number, token_index=index, status=status,
                              error=summary.get('error'), version=VERSION, utc=stamp,
                              redacted=redacted, basis=BASIS,
                              **{key: source.get(key) for key in columns}))
-    if not rows:
+    if not number:
         raise ValueError('Empty input')
     return rows, ok
 
 
-def serialize(rows, fmt):
+def serialize(rows, fmt, columns=()):
     if fmt == 'json':
         return json.dumps(rows, ensure_ascii=False, indent=2)
-    keys = list(rows[0])
+    keys = list(rows[0]) if rows else list(dict.fromkeys((*ROW_METADATA, *columns)))
     def cell(value):
         return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
     if fmt == 'csv':
@@ -480,7 +519,9 @@ def human_report(result, ru):
         return ru_value(key, value) if ru else json.dumps(value, ensure_ascii=False)
 
     labels = RU_LABELS if ru else {}
-    lines = ['URL: ' + result['url']]
+    if not result['results']:
+        return 'Нет совпадений.' if ru else 'No matches.'
+    lines = ['URL: ' + result['url']] if result['url'] else []
     for record in result['results']:
         lines.append('\n--- FBCLID ---')
         for key, value in record.items():
@@ -565,6 +606,28 @@ def cli_parser(ru):
     options.add_argument('--fields', metavar='ПОЛЯ' if ru else 'FIELDS',
                          help=('Столбцы отчёта через запятую: ' if ru else 'Comma-separated report columns: ')
                          + ', '.join(FULL))
+    filters = parser.add_argument_group('Фильтры отчёта' if ru else 'Report filters',
+        'Все условия применяются вместе. Код завершения учитывает весь ввод.'
+        if ru else 'All conditions must match. Exit status covers the entire input.')
+
+    def add_filter(flag, values, help_text):
+        # Keep invalid values out of diagnostics, including in redacted mode.
+        def validate(value):
+            if value.lower() not in values:
+                choices = ', '.join(values)
+                parser.error(f'Для {flag} выберите {choices}' if ru else
+                             f'For {flag} choose {choices}')
+            return value.lower()
+        filters.add_argument(flag, type=validate, metavar='{'+','.join(values)+'}', help=help_text)
+
+    add_filter('--result', ('error', 'warning', 'recognized', 'clean'),
+               'Ошибка, предупреждения, распознанная структура или распознано без предупреждений'
+               if ru else 'Error, warnings, recognized structure or recognized without warnings')
+    add_filter('--platform', ('facebook', 'instagram'),
+               'Предполагаемая платформа' if ru else 'Inferred platform')
+    add_filter('--token-format', ('modern', 'legacy', 'partial', 'unknown/partial'),
+               'Современный, старый или частичный формат (partial и unknown/partial равнозначны)'
+               if ru else 'Modern, legacy or partial token (partial also accepts unknown/partial)')
     return parser
 
 
@@ -572,6 +635,8 @@ def main():
     ru = language_hint(sys.argv[1:]) == 'ru'
     p = cli_parser(ru)
     args = p.parse_args()
+    filters = dict(result=args.result, platform=args.platform,
+                   token_format='unknown/partial' if args.token_format == 'partial' else args.token_format)
     if sum(map(bool, (args.input, args.example, args.url))) > 1:
         p.error('Выберите один источник данных' if ru else 'Choose one input source')
     if args.json and args.format not in (None, 'json'):
@@ -588,23 +653,25 @@ def main():
         if detailed:
             urls = batch_urls(args.input) if args.input else [
                 EXAMPLE if args.example else args.url or input()]
-            rows, ok = analysis(urls, columns, args.redacted)
-            text = serialize(rows, args.format or 'json')
+            rows, ok = analysis(urls, columns, args.redacted, filters=filters)
+            text = serialize(rows, args.format or 'json', columns)
         else:
             prompt = 'Полная ссылка: ' if ru else 'Full URL: '
-            if args.lang and (args.json or args.redacted) and not (args.example or args.url):
+            if (args.lang or any(filters.values())) and (args.json or args.redacted) and not (args.example or args.url):
                 # Keep stdout clean in explicit language modes, preserving legacy prompts otherwise.
                 if sys.stdin.isatty():
                     print(prompt, end='', file=sys.stderr, flush=True)
                 prompt = ''
             url = EXAMPLE if args.example else args.url or input(prompt)
-            result=decode_url(url)
+            result = decode_url(url)
+            selected, ok = select_results(result, filters)
+            if len(selected) != len(result['results']):
+                result = {'url': '', 'results': [item for _, item in selected]}
             if args.redacted:
                 text=json.dumps(redact(result), indent=2)
             elif args.json: text=json.dumps(result,ensure_ascii=False,indent=2)
             else:
                 text = human_report(result, ru)
-            ok = all(r.get('structure_valid') and not r.get('warnings') for r in result['results'])
         if detailed and not args.redacted and not args.output:
             print('Предупреждение: отчёт может содержать конфиденциальные данные.'
                   if ru else 'Warning: report may contain sensitive data.', file=sys.stderr)

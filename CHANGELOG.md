@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.24.0] — 2026-12-21
+
+- Filter Python CLI reports with `--result`, `--platform` and `--token-format`. Both languages preserve machine-readable schemas, redaction, original row numbers and input-wide exit status.
+
 ## [1.23.0] — 2026-12-21
 
 - Filter web results and exports by errors, warnings, recognition, platform and token format. Select odd or even pages of the filtered report for PDF and ZIP.
@@ -145,7 +149,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.23.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.24.0...main
+[1.24.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.20.0...v1.21.0

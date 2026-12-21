@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [1.24.0] — 2026-12-21
+
+- В Python CLI добавлены фильтры `--result`, `--platform` и `--token-format`. В обеих локализациях сохранены схемы данных, обезличивание, исходная нумерация и код завершения по всему вводу.
+
 ## [1.23.0] — 2026-12-21
 
 - На сайте и в автономном HTML можно фильтровать результаты и экспорт по ошибкам, предупреждениям, распознаванию структуры, платформе и формату токена. Для PDF и ZIP можно выбрать нечётные или чётные страницы отфильтрованного отчёта.
@@ -145,7 +149,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.23.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.24.0...main
+[1.24.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.20.0...v1.21.0

@@ -419,6 +419,24 @@ basis. Exit 2 signals errors or warnings. JSON is the default. Use --help for
 column names. Redacted exports permit only platform, format, structure_valid,
 field_count and warning_count. Plain --json keeps the original schema.
 
+### Filtering CLI reports
+
+    python3 fbclid_decoder_en.py --input urls.csv --result warning --redacted --format csv
+    python3 fbclid_decoder_en.py --input urls.txt --result clean --platform facebook --token-format modern --fields field_count --redacted
+    python3 fbclid_decoder_en.py --example --result recognized --json
+
+Filters work together on each token before redaction or column selection. Values are case-insensitive.
+
+| Option | Values |
+| --- | --- |
+| `--result` | `error` for invalid input, `warning` for any warning, `recognized` for a recognized structure even with warnings, `clean` for a recognized structure without warnings |
+| `--platform` | `facebook`, `instagram` |
+| `--token-format` | `modern`, `legacy`, `partial` (also `unknown/partial`) |
+
+Leave platform and format unrestricted to include errors. A rejected URL becomes an error row in analysis mode. A malformed URL in single-URL mode still produces a diagnostic. Filters keep the original row and token numbers in analysis reports. If only part of a URL's results are retained, the full report uses an empty `url` string to avoid exposing excluded tokens.
+
+No matches produce an empty `results` array for single JSON reports, `[]` for JSON rows or headers only for CSV and Markdown. Exit status covers the entire input, including excluded results. A warning or error still returns `2`. An empty match set alone does not indicate an error. Filters do not enable redaction automatically. Use `--redacted` to share summaries.
+
 ## Output schema
 
 Both implementations use the same conceptual JSON structure:
