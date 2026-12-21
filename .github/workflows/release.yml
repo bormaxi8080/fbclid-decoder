@@ -1,5 +1,12 @@
 name: Release
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Recover an interrupted release
+        required: true
+        type: choice
+        options: [v1.4.0, v1.5.0]
   push:
     tags: ['v*']
 permissions:
@@ -9,17 +16,22 @@ jobs:
     uses: ./.github/workflows/check.yml
   publish:
     needs: verify
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           persist-credentials: false
       - name: Check annotation and prepare standalone files
         run: |
-          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
+          test "$RELEASE_TAG" = "v$(cat VERSION)"
+          test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
+          python3 -B tools/check.py
+          python3 -B -m unittest discover -s tests
           python3 -B tools/release.py
           cd dist
           sha256sum -c SHA256SUMS
@@ -29,5 +41,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file dist/notes.md \
-            --title "FBCLID Decoder $GITHUB_REF_NAME" dist/fbclid_decoder_en.{html,py} dist/SHA256SUMS
+          flags=()
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then flags+=(--latest=false); fi
+          gh release create "${flags[@]}" "$RELEASE_TAG" --verify-tag --notes-file dist/notes.md \
+            --title "FBCLID Decoder $RELEASE_TAG" dist/fbclid_decoder_en.{html,py} dist/SHA256SUMS

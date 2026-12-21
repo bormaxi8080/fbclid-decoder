@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.5.1] — 2026-12-21
+
+- Preserve annotated tag objects in Actions. Check out explicit tag refs and allow recovery of the first two releases.
+
 ## [1.5.0] — 2026-12-21
 
 - Add the OSINTech site layout. Bundle verified light and dark marks and responsive styles for the static build.
@@ -50,7 +54,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.5.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.5.1...main
+[1.5.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.2.0...v1.3.0

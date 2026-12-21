@@ -37,6 +37,8 @@ Version targets are provisional. The website can be developed alongside the deco
 - [x] Build GitHub Releases from annotated version tags after the test and privacy checks pass. Use the matching CHANGELOG entry for release notes.
 - [x] Attach standalone HTML and Python files with SHA-256 checksums. Verify both downloads offline. Site links are tracked in step 4 below.
 
+- [x] Fetch annotated tag objects explicitly for release builds and support recovery of interrupted publications.
+
 ## GitHub Pages — OSINTech / FBCLID Decoder
 
 Proposed URL: https://bormaxi8080.github.io/fbclid-decoder/
