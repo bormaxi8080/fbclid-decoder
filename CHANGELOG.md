@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.6.0] — 2026-12-21
+
+- Compare saved and incoming settings and choose an action per matching profile in the browser and CLI. Use `--compare` for a read-only preview and repeat `--conflict NAME ACTION` to override the default.
+
 ## [2.5.0] — 2026-12-21
 
 - Choose which named profiles to export or import. Preview conflicts in the browser or repeat `--select-profile` in the CLI. Use `--on-conflict` to skip, keep both, replace with confirmation or abort.
@@ -193,7 +197,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.5.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.6.0...main
+[2.6.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.2.0...v2.3.0

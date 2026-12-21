@@ -488,14 +488,20 @@ Open **Export profiles**. **Download all profiles** still saves the entire colle
 
 Repeat `--select-profile` once per name. Without it, all profiles are included. Names are case-insensitive. An unknown name stops the command without writing changes. The `fbclid-profiles/v1` collection contains the actual saved names even in screenshot mode. It excludes input, results and unsaved changes. The single-profile controls remain available.
 
-Choose one policy for all selected matching names. Other stored profiles and active report settings stay unchanged. The entire input file is validated before import, including unselected profiles. Invalid settings or duplicate names within the file cancel the import.
+Expand **Saved → incoming** to see the settings that differ. Choose a default action for matching names and override it under any selected match. Only replacements count toward confirmation.
+
+In the CLI, `--compare` previews the selected import without writing. The example keeps both versions of Daily review, replaces Selected after confirmation and skips other matches. Remove `--compare` to apply it.
+
+    python3 fbclid_decoder_en.py --import-profiles fbclid-profiles.json --compare --on-conflict skip --conflict "Daily review" rename --conflict Selected replace
+
+Use `--conflict NAME ACTION` at most once per selected match. Unknown, nonmatching, unselected or repeated names in overrides stop the import. New names are added automatically. Other stored profiles and active report settings stay unchanged. The entire input file is validated before import, including unselected profiles. Invalid settings or duplicate names within the file cancel the import.
 
 | Matching names | `--on-conflict` | Effect |
 |---|---|---|
 | Replace with confirmation | `replace` (default) | Ask before overwriting. Scripts must add `--yes`. |
 | Skip matches | `skip` | Keep existing settings and add only new names. |
 | Keep both | `rename` | Give incoming copies the first available suffix, starting at ` (2)`. |
-| Cancel entire import | `error` | If any selected name matches, import nothing. |
+| Cancel entire import | `error` | If this action applies to any match, import nothing. |
 
 ### Export multiple formats in one run
 

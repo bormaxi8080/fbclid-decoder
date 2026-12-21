@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.5.0'
+VERSION = '2.6.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -1152,23 +1152,95 @@ def copy_name(name, reserved):
         number += 1
 
 
-def merge_profiles(profiles, incoming, args, ru):
+CONFLICT_ACTIONS = {
+    'skip': ('Skip', 'Пропустить'), 'rename': ('Keep both', 'Сохранить обе версии'),
+    'replace': ('Replace', 'Заменить'), 'error': ('Cancel import', 'Отменить импорт'),
+}
+
+
+def profile_changes(saved, incoming, ru):
+    labels = {
+        'redacted': ('Redaction', 'Обезличивание'), 'format': ('Format', 'Формат'),
+        'layout': ('Layout', 'Состав отчёта'), 'fields': ('Fields', 'Поля'),
+        'reportFields': ('Redacted report fields', 'Поля обезличенного отчёта'),
+        'zipFormats': ('ZIP formats', 'Форматы ZIP'), 'filterResult': ('Result', 'Результат'),
+        'filterPlatform': ('Platform', 'Платформа'), 'filterFormat': ('Token format', 'Формат токена'),
+    }
+    values = {
+        True: ('On', 'Вкл.'), False: ('Off', 'Выкл.'), '': ('Any', 'Любой'),
+        'standard': ('Standard', 'Стандартный'), 'custom': ('Custom', 'Выбранные поля'),
+        'error': ('Errors', 'Ошибки'), 'warning': ('Warnings', 'Предупреждения'),
+        'recognized': ('Recognized', 'Распознано'), 'clean': ('Clean', 'Без предупреждений'),
+        'modern': ('Modern', 'Современный'), 'legacy': ('Legacy', 'Старый'),
+        'unknown/partial': ('Unknown/partial', 'Неизвестный/частичный'),
+    }
+
+    def display(value):
+        if isinstance(value, list):
+            return ', '.join(value) or '—'
+        return values.get(value, (value, value))[ru]
+
+    before = {**saved, **saved['filters']}
+    after = {**incoming, **incoming['filters']}
+    return [f'{label[ru]}: {display(before[key])} → {display(after[key])}'
+            for key, label in labels.items() if before[key] != after[key]]
+
+
+def plan_import(profiles, incoming, args, ru):
     conflicts = profiles.keys() & incoming.keys()
-    if conflicts and args.on_conflict == 'error':
-        raise ReportError('Совпадение имён. Импорт отменён.' if ru else 'Name conflict. Import cancelled.')
-    if conflicts and args.on_conflict in (None, 'replace'):
-        confirm_profile(args, len(conflicts), ru)
+    overrides = {}
+    for name, action in args.conflict or ():
+        key = profile_name(name, ru).lower()
+        if action not in CONFLICT_ACTIONS:
+            raise ReportError('Для --conflict выберите skip, rename, replace или error' if ru else
+                              'Choose skip, rename, replace or error for --conflict')
+        if key not in conflicts or key in overrides:
+            raise ReportError('Укажите --conflict один раз для каждого выбранного совпадения.' if ru else
+                              'Use --conflict only once per selected matching name.')
+        overrides[key] = action
+
     reserved = profiles.keys() | incoming.keys()
+    additions = {}
+    replacements = 0
+    blocked = False
+    output = sys.stdout if args.compare else sys.stderr
     for key, entry in incoming.items():
-        if key in conflicts:
-            if args.on_conflict == 'skip':
+        if key not in conflicts:
+            if args.compare:
+                print(entry['name'], '—', 'Добавить' if ru else 'Add', file=output)
+        else:
+            action = overrides.get(key, args.on_conflict or 'replace')
+            changes = profile_changes(profiles[key]['profile'], entry['profile'], ru)
+            title = 'Сохранено → из файла' if ru else 'Saved → incoming'
+            print(entry['name'], '—', CONFLICT_ACTIONS[action][ru], file=output)
+            if changes:
+                print('  ' + title, file=output)
+                for change in changes:
+                    print('  ' + change, file=output)
+            else:
+                print('  Настройки совпадают' if ru else '  Identical settings', file=output)
+            if action == 'error':
+                blocked = True
                 continue
-            if args.on_conflict == 'rename':
+            if action == 'skip':
+                continue
+            if action == 'rename':
                 name = copy_name(entry['name'], reserved)
+                print('  → ' + name, file=output)
                 entry = dict(entry, name=name)
                 key = name.lower()
                 reserved.add(key)
-        profiles[key] = entry
+            else:
+                replacements += 1
+        additions[key] = entry
+    if blocked:
+        if args.compare:
+            print('Импорт будет отменён целиком.' if ru else 'The entire import would be cancelled.')
+            return {}
+        raise ReportError('Совпадение имён. Импорт отменён.' if ru else 'Name conflict. Import cancelled.')
+    if replacements and not args.compare:
+        confirm_profile(args, replacements, ru)
+    return additions
 
 
 def confirm_profile(args, target, ru):
@@ -1207,10 +1279,11 @@ def update_profiles(args, profile, ru, *, incoming=None):
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             profiles = read_profiles(ru)
             if incoming is not None:
-                if args.on_conflict == 'skip' and incoming.keys() <= profiles.keys():
+                additions = plan_import(profiles, incoming, args, ru)
+                if not additions:
                     yield
                     return
-                merge_profiles(profiles, incoming, args, ru)
+                profiles.update(additions)
             elif args.rename_profile:
                 old, new = args.rename_profile
                 entry = find_profile(profiles, old, ru)
@@ -1246,13 +1319,16 @@ def manage_profiles(args, parser, ru):
     if args.select_profile and args.import_profiles is None and args.export_profiles is None:
         parser.error('Для --select-profile укажите --export-profiles или --import-profiles' if ru else
                      '--select-profile requires --export-profiles or --import-profiles')
+    if (args.compare or args.conflict) and args.import_profiles is None:
+        parser.error('Для --compare и --conflict укажите --import-profiles' if ru else
+                     '--compare and --conflict require --import-profiles')
     if args.on_conflict is not None and args.import_profiles is None:
         parser.error('Для --on-conflict укажите --import-profiles' if ru else
                      '--on-conflict requires --import-profiles')
     if not commands:
         return False
     permitted = {'lang', 'list_profiles', 'rename_profile', 'delete_profile', 'yes',
-                 'export_profiles', 'import_profiles', 'select_profile', 'on_conflict'}
+                 'export_profiles', 'import_profiles', 'select_profile', 'on_conflict', 'compare', 'conflict'}
     if args.list_profiles:
         permitted.add('json')
     if commands > 1 or any(v is not None and v is not False for k, v in vars(args).items() if k not in permitted):
@@ -1275,7 +1351,8 @@ def manage_profiles(args, parser, ru):
         incoming = None
         if args.import_profiles is not None:
             incoming = select_profiles(load_collection(args.import_profiles, ru), args.select_profile, ru)
-            if not incoming:
+            if args.compare or not incoming:
+                plan_import(read_profiles(ru), incoming, args, ru)
                 return True
         with update_profiles(args, None, ru, incoming=incoming):
             pass
@@ -1406,7 +1483,13 @@ def cli_parser(ru):
     manager.add_argument('--select-profile', action='append', metavar=name,
                          help='Выбрать профиль для переноса. Повторите для нескольких. По умолчанию все'
                          if ru else 'Select one profile to transfer. Repeat for more. Default: all')
-    manager.add_argument('--on-conflict', choices=('skip', 'rename', 'replace', 'error'),
+    manager.add_argument('--compare', action='store_true',
+                         help='Сравнить настройки и показать план импорта без записи'
+                         if ru else 'Compare settings and preview the import without writing')
+    manager.add_argument('--conflict', action='append', nargs=2, metavar=(name, 'ДЕЙСТВИЕ' if ru else 'ACTION'),
+                         help='Переопределить --on-conflict для одного имени (skip, rename, replace, error). Можно повторять'
+                         if ru else 'Override --on-conflict for one name (skip, rename, replace, error). Repeatable')
+    manager.add_argument('--on-conflict', choices=tuple(CONFLICT_ACTIONS),
                          help='При совпадении имён пропустить, создать копию, заменить с подтверждением '
                               '(по умолчанию) или отменить импорт'
                          if ru else 'On matching names skip, keep both, replace with confirmation '

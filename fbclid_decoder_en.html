@@ -26,7 +26,12 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #transferChoices {max-height:18rem;overflow:auto;margin:.5rem 0}
 #transferChoices label {display:flex;align-items:center;gap:.6rem;min-height:44px;overflow-wrap:anywhere;cursor:pointer}
 #transferChoices input {flex:none}
-#transferChoices small {display:block;color:var(--os-muted,inherit)}
+#transferChoices .comparison {padding:0 .3rem .8rem;border-bottom:1px solid var(--os-border,#8888);overflow-wrap:anywhere}
+#transferChoices details {margin:0 0 .6rem;padding:.5rem}
+#transferChoices summary {cursor:pointer;font-weight:600}
+#transferChoices .difference {margin-top:.5rem}
+#transferChoices .difference strong {display:block}
+#transferChoices small:not([hidden]) {display:block;color:var(--os-muted,inherit)}
 #transferCount {font-weight:600}
 #localProfiles #conflictLabel[hidden] {display:none}
 #localProfiles .selection {align-items:end}
@@ -66,7 +71,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.5.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.6.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -166,7 +171,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.5.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.6.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -537,6 +542,11 @@ const messages = {
   transferImport:['Profiles to import','Профили для импорта'],
   downloadSelected:['Download selected','Скачать выбранные'],
   importSelected:['Import selected','Импортировать выбранные'],
+  inheritPolicy:['Use default action','По общему правилу'],
+  cancelImport:['Cancel entire import','Отменить весь импорт'],
+  actionFor:['Action for','Действие для профиля'],
+  compareTitle:['Saved → incoming','Сохранено → из файла'],
+  identical:['Identical settings','Настройки совпадают'],
   transferMatches:['Matching names','Совпадений'],
   transferSkip:['Skip','Пропустить'],
   transferReplace:['Replace existing','Заменить существующий'],
@@ -1308,19 +1318,78 @@ function closeTransfer() {
   $('transfer').hidden=true;
   $('transferChoices').replaceChildren();
 }
+function profileChanges(saved,incoming) {
+  const ru=$('language').value==='ru';
+  const settings=p=>[
+    [ru?'Обезличивание':'Redaction',p.redacted!==false?(ru?'Вкл.':'On'):(ru?'Выкл.':'Off')],
+    [ru?'Формат':'Format',zipLabels[p.format]],
+    [ru?'Состав отчёта':'Layout',p.layout==='standard'?(ru?'Стандартный':'Standard'):(ru?'Выбранные поля':'Custom')],
+    [ru?'Поля':'Fields',p.fields.join(', ')],
+    [ru?'Поля обезличенного отчёта':'Redacted report fields',p.reportFields.join(', ')],
+    [ru?'Форматы ZIP':'ZIP formats',p.zipFormats.map(k=>zipLabels[k]).join(', ')],
+    ...Object.keys(profileFiltersAllowed).map((id,i)=>{
+      const value=p.filters[id];
+      const label=(ru?['Результат','Платформа','Формат токена']:['Result','Platform','Token format'])[i];
+      const option=Array.from($(id).options || []).find(o=>o.value===value);
+      return [label,option?.textContent || value];
+    })
+  ];
+  const after=settings(incoming);
+  return settings(saved).flatMap(([label,value],i)=>
+    value===after[i][1]?[]:[[label,value || '—',after[i][1] || '—']]);
+}
+function conflictControls(row) {
+  const panel=el('div',null,row);
+  panel.className='comparison';
+  const identical=el('small',null,panel);
+  const details=el('details',null,panel);
+  const summary=el('summary',null,details);
+  const body=el('div',null,details);
+  const select=el('select',null,panel);
+  const options=['','replace','skip','rename','error'].map(value=>{
+    const option=el('option',null,select);
+    option.value=value;
+    return option;
+  });
+  select.value='';
+  select.onchange=changeTransfer;
+  let renderedLanguage;
+  return {panel,select,render(title,saved,incoming){
+    if(renderedLanguage===($('language').value || 'en')) return;
+    renderedLanguage=$('language').value || 'en';
+    select.setAttribute('aria-label',tr('actionFor')+' '+title);
+    const labels=['inheritPolicy','transferReplace','transferSkip','transferRename','cancelImport'];
+    options.forEach((option,i)=>option.textContent=tr(labels[i]));
+    const changes=profileChanges(saved,incoming);
+    details.hidden=!changes.length;
+    identical.hidden=!!changes.length;
+    identical.textContent=changes.length?'':tr('identical');
+    summary.textContent=tr('compareTitle')+' ('+changes.length+')';
+    body.replaceChildren();
+    for(const [label,before,after] of changes) {
+      const line=el('div',null,body);
+      line.className='difference';
+      el('strong',label,line);
+      el('span',before+' → '+after,line);
+    }
+  }};
+}
 function openTransfer(entries,importing) {
   closeTransfer();
   showProfileStatus('');
   $('conflictLabel').hidden=!importing;
   $('conflictPolicy').value='replace';
+  const existing=new Set(localEntries.map(e=>e.name.toLowerCase()));
   const choices=entries.map(entry=>{
-    const label=el('label',null,$('transferChoices'));
+    const row=el('div',null,$('transferChoices'));
+    const label=el('label',null,row);
     const input=el('input',null,label);
     input.type='checkbox';
     input.checked=true;
     input.onchange=changeTransfer;
     const caption=el('span',null,label);
-    return {entry,input,title:el('span',null,caption),note:el('small',null,caption)};
+    const controls=importing && existing.has(entry.name.toLowerCase())?conflictControls(row):null;
+    return {entry,input,controls,title:el('span',null,caption),note:el('small',null,caption)};
   });
   transfer={choices,importing};
   $('transfer').hidden=false;
@@ -1340,14 +1409,15 @@ function copyName(name,reserved) {
 function updateTransfer() {
   if(!transfer) return;
   const {choices,importing}=transfer;
-  const policy=$('conflictPolicy').value;
+  const fallback=$('conflictPolicy').value;
   const selected=choices.filter(c=>c.input.checked);
   const merged=new Map(localEntries.map(entry=>[entry.name.toLowerCase(),entry]));
   const reserved=new Set([...merged.keys(),...selected.map(c=>c.entry.name.toLowerCase())]);
-  let conflicts=0;
-  choices.forEach(({entry,input,title,note},i)=>{
+  let conflicts=0,replacements=0,skipped=0,blocked=false;
+  choices.forEach(({entry,input,title,note,controls},i)=>{
     title.textContent=screenMode()?tr('localMasked')+' '+(i+1):entry.name;
     note.textContent='';
+    if(controls) controls.panel.hidden=!input.checked;
     if(!importing || !input.checked) return;
     const key=entry.name.toLowerCase();
     if(!merged.has(key)) {
@@ -1355,22 +1425,31 @@ function updateTransfer() {
       return;
     }
     conflicts++;
+    controls.render(title.textContent,merged.get(key).profile,entry.profile);
+    const policy=controls.select.value || fallback;
     if(policy==='rename') {
       const name=copyName(entry.name,reserved);
       reserved.add(name.toLowerCase());
       merged.set(name.toLowerCase(),{name,profile:entry.profile});
       note.textContent=screenMode()?tr('transferRename'):'→ '+name;
     } else if(policy==='replace') {
+      replacements++;
       merged.set(key,entry);
       note.textContent=tr('transferReplace');
-    } else note.textContent=tr(policy==='skip'?'transferSkip':'transferError');
+    } else if(policy==='skip') {
+      skipped++;
+      note.textContent=tr('transferSkip');
+    } else {
+      blocked=true;
+      note.textContent=tr('transferError');
+    }
   });
   $('transferTitle').textContent=tr(importing?'transferImport':'transferExport');
   $('transferCount').textContent=tr('selected')+' '+selected.length+' / '+choices.length+
     (importing?' · '+tr('transferMatches')+' '+conflicts:'');
   $('finishTransfer').disabled=!selected.length;
   $('finishTransfer').textContent=tr(importing?'importSelected':'downloadSelected');
-  return {selected,merged,conflicts,policy};
+  return {selected,merged,replacements,skipped,blocked};
 }
 function changeTransfer() {
   showProfileStatus('');
@@ -1386,16 +1465,16 @@ $('conflictPolicy').onchange=changeTransfer;
 $('cancelTransfer').onclick=()=>{closeTransfer();showProfileStatus('')};
 $('finishTransfer').onclick=()=>{
   if(!transfer || localProblem) return;
-  const {selected,merged,conflicts,policy}=updateTransfer();
+  const {selected,merged,replacements,skipped,blocked}=updateTransfer();
   if(!selected.length) return;
   if(!transfer.importing) {
     downloadCollection(selected.map(c=>c.entry));
     closeTransfer();
     return;
   }
-  if(conflicts && policy==='error') return showProfileStatus('transferBlocked');
-  if(policy==='skip' && selected.length===conflicts) return showProfileStatus('transferSkipped');
-  if(conflicts && policy==='replace' && !confirm(tr('collectionReplace')+' ('+conflicts+')?'))
+  if(blocked) return showProfileStatus('transferBlocked');
+  if(selected.length===skipped) return showProfileStatus('transferSkipped');
+  if(replacements && !confirm(tr('collectionReplace')+' ('+replacements+')?'))
     return showProfileStatus('collectionCancelled');
   commitLocal([...merged.values()],-1,'collectionImported');
 };

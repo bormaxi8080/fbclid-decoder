@@ -82,7 +82,12 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 #transferChoices {max-height:18rem;overflow:auto;margin:.5rem 0}
 #transferChoices label {display:flex;align-items:center;gap:.6rem;min-height:44px;overflow-wrap:anywhere;cursor:pointer}
 #transferChoices input {flex:none}
-#transferChoices small {display:block;color:var(--os-muted,inherit)}
+#transferChoices .comparison {padding:0 .3rem .8rem;border-bottom:1px solid var(--os-border,#8888);overflow-wrap:anywhere}
+#transferChoices details {margin:0 0 .6rem;padding:.5rem}
+#transferChoices summary {cursor:pointer;font-weight:600}
+#transferChoices .difference {margin-top:.5rem}
+#transferChoices .difference strong {display:block}
+#transferChoices small:not([hidden]) {display:block;color:var(--os-muted,inherit)}
 #transferCount {font-weight:600}
 #localProfiles #conflictLabel[hidden] {display:none}
 #localProfiles .selection {align-items:end}

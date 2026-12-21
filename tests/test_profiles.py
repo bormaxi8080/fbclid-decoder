@@ -93,6 +93,41 @@ class Profiles(unittest.TestCase):
         self.cli(*cmd, '--on-conflict', 'replace', '--yes', '--select-profile', 'обзор')
         self.assertTrue(json.loads(self.store.read_bytes())[0]['profile']['redacted'])
 
+    def test_compare_and_override_conflicts(self):
+        for name in ('Сводка', 'B', 'C'):
+            self.cli('--save-named-profile', name, '--format', 'csv')
+        self.cli('--export-profiles', self.profile)
+        original = self.store.read_bytes()
+        data = json.loads(self.profile.read_bytes())
+        a, b, c = data['profiles']
+        a['profile'].update(format='md', redacted=True)
+        a['profile']['filters']['filterResult'] = 'clean'
+        b['profile']['fields'] = []
+        data['profiles'].append(dict(c, name='B (2)'))
+        self.profile.write_text(json.dumps(data))
+        cmd = ['--import-profiles', self.profile, '--on-conflict', 'skip']
+        actions = ['--conflict', 'сводка', 'replace', '--conflict', 'b', 'rename']
+        for lang in ('ru', 'en'):
+            out = self.cli('--lang', lang, *cmd, *actions, '--compare').stdout
+            for expected in ('csv → md', 'B (3)', 'Без предупреждений' if lang == 'ru' else 'Clean',
+                             'Настройки совпадают' if lang == 'ru' else 'Identical settings'):
+                self.assertIn(expected, out)
+            self.assertEqual(self.store.read_bytes(), original)
+        self.cli(*cmd, *actions, code=2)
+        for extra in (['--conflict', 'C', 'error'], ['--conflict', 'B', 'skip'],
+                      ['--conflict', 'B (2)', 'rename'], ['--conflict', 'C', 'invalid'],
+                      ['--select-profile', 'B']):
+            self.cli(*cmd, *actions, '--yes', *extra, code=2)
+            self.assertEqual(self.store.read_bytes(), original)
+        self.cli(*cmd, *actions, '--yes')
+        result = {e['name']: e['profile'] for e in json.loads(self.store.read_bytes())}
+        self.assertEqual(result['Сводка'], a['profile'])
+        self.assertTrue(result['B']['fields'])
+        self.assertEqual(result['B (3)'], b['profile'])
+        self.assertEqual(len(result), 5)
+        self.cli('--compare', code=2)
+        self.cli('--conflict', 'B', 'replace', '--export-profiles', self.profile, code=2)
+
     def test_transfer_options_and_long_names(self):
         name = 'x'*75 + '😀abc'
         self.cli('--save-named-profile', name)

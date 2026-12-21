@@ -402,6 +402,20 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.selectOption('#profileList',{label:'Summary'});
   await page.click('#applyLocal');
   assert.equal(await page.inputValue('#format'),'csv');
+  const changed=JSON.parse(collection);
+  changed.profiles[0].profile.format='md';
+  await page.setInputFiles('#profilesFile',{name:'changed.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(changed))});
+  await page.click('#transferChoices summary');
+  assert.match(await page.innerText('#transferChoices'),/CSV → Markdown/);
+  await page.selectOption('#transferChoices select','skip');
+  await page.selectOption('#language','en');
+  assert.equal(await page.inputValue('#transferChoices select'),'skip');
+  assert.match(await page.innerText('#transferChoices'),/Saved → incoming/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.click('#finishTransfer');
+  assert.match(await page.innerText('#profileStatus'),/skipped/);
+  await page.click('#cancelTransfer');
   page.once('dialog',dialog=>dialog.accept());
   await page.click('#deleteLocal');
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
