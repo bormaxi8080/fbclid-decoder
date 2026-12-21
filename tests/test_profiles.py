@@ -33,6 +33,58 @@ class Profiles(unittest.TestCase):
         self.profile.write_bytes(data)
         return json.loads(data)
 
+    def test_collection_web_round_trip(self):
+        backup = self.root/'backup.json'
+        self.cli('--export-profiles', backup)
+        self.assertEqual(json.loads(backup.read_bytes())['profiles'], [])
+        self.cli('--save-named-profile', 'Сводка', '--redacted', '--format', 'csv', '--fields', 'platform',
+                 '--report-fields', 'format', '--result', 'recognized', '--zip-formats', 'json,markdown,pdf')
+        self.cli(EXAMPLE+'&note=private-marker', '--save-named-profile', 'Full', '--format', 'json')
+        self.cli('--save-named-profile', 'Selected', '--fields', 'token,app_ids')
+        self.cli('--lang', 'ru', '--export-profiles', backup)
+        data = json.loads(backup.read_bytes())
+        self.assertEqual(data['schema'], 'fbclid-profiles/v1')
+        self.assertEqual(data['profiles'], json.loads(self.store.read_bytes()))
+        self.assertNotIn('private-marker', backup.read_text())
+        self.assertNotIn(EXAMPLE.split('=')[1], backup.read_text())
+        web = subprocess.check_output(['node', 'tests/ui.cjs', 'fbclid_decoder_en.html', '--collection-roundtrip'],
+                                      input=backup.read_bytes(), timeout=15)
+        self.assertEqual(json.loads(web), data)
+        backup.write_bytes(web)
+        self.cli('--rename-profile', 'Сводка', 'Original')
+        self.cli('--delete-profile', 'Selected', '--yes')
+        self.cli('--save-named-profile', 'full', '--redacted', '--yes')
+        old = self.store.read_bytes()
+        self.assertIn('--yes', self.cli('--import-profiles', backup, code=2).stderr)
+        self.assertEqual(self.store.read_bytes(), old)
+        self.cli('--lang', 'ru', '--import-profiles', backup, '--yes')
+        self.assertEqual(json.loads(self.cli('--list-profiles', '--json').stdout),
+                         ['Full', 'Original', 'Selected', 'Сводка'])
+        self.assertEqual(json.loads(self.cli('--use-profile', 'full', '--example').stdout)[0]['url'], EXAMPLE)
+        self.assertTrue(self.cli('--use-profile', 'Сводка', '--example').stdout.splitlines()[0].endswith('platform'))
+        self.assertNotIn('url', json.loads(self.cli('--use-profile', 'Selected', '--example').stdout)[0])
+
+    def test_collection_validation_and_storage_protection(self):
+        self.cli('--save-named-profile', 'Original')
+        old = self.store.read_bytes()
+        entry = json.loads(old)[0]
+        other = dict(entry, name='Other')
+        base = dict(schema='fbclid-profiles/v1', profiles=[other])
+        for lang in ('en', 'ru'):
+            for obj in [None, entry, dict(base, schema='bad'), dict(base, extra='private-marker'),
+                        dict(base, profiles=[other, dict(other, name=' other ')]),
+                        dict(base, profiles=[other, dict(entry, name=' ')]),
+                        dict(base, profiles=[other, dict(entry, profile=dict(entry['profile'], url='private-marker'))])]:
+                self.profile.write_text(json.dumps(obj))
+                err = self.cli('--lang', lang, '--import-profiles', self.profile, '--yes', code=2).stderr
+                self.assertIn('набор профилей' if lang == 'ru' else 'profile collection', err)
+                self.assertNotIn('private-marker', err)
+                self.assertEqual(self.store.read_bytes(), old)
+        self.cli('--export-profiles', self.store, code=2)
+        self.cli('--export-profiles', self.profile, '--list-profiles', code=2)
+        self.cli('--import-profiles', self.profile, '--example', code=2)
+        self.assertEqual(self.store.read_bytes(), old)
+
     def test_named_lifecycle(self):
         for lang in ('en', 'ru'):
             flags = ['--lang', lang]

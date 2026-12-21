@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.3.0'
+VERSION = '2.4.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -1078,26 +1078,46 @@ def profile_name(value, ru):
     return name
 
 
+COLLECTION_SCHEMA = 'fbclid-profiles/v1'
+
+
+def validate_profiles(entries, ru):
+    if not isinstance(entries, list):
+        raise ValueError
+    profiles = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.keys() != {'name', 'profile'} or not isinstance(entry['name'], str):
+            raise ValueError
+        name = profile_name(entry['name'], ru)
+        if name.lower() in profiles:
+            raise ValueError
+        profiles[name.lower()] = dict(name=name, profile=validate_profile(entry['profile']))
+    return profiles
+
+
 def read_profiles(ru):
     try:
         with open(profile_store(), encoding='utf-8') as source:
             entries = json.load(source)
-        if not isinstance(entries, list):
-            raise ValueError
-        profiles = {}
-        for entry in entries:
-            if not isinstance(entry, dict) or entry.keys() != {'name', 'profile'} or not isinstance(entry['name'], str):
-                raise ValueError
-            name = profile_name(entry['name'], ru)
-            if name.lower() in profiles:
-                raise ValueError
-            profiles[name.lower()] = dict(name=name, profile=validate_profile(entry['profile']))
-        return profiles
+        return validate_profiles(entries, ru)
     except FileNotFoundError:
         return {}
     except (OSError, ValueError, RecursionError):
         raise ReportError('Не удалось прочитать список профилей. Проверьте файл profiles.json.'
                           if ru else 'Cannot read saved profiles. Check profiles.json.') from None
+
+
+def load_collection(path, ru):
+    try:
+        with open(path, encoding='utf-8-sig') as source:
+            data = json.load(source)
+        if (not isinstance(data, dict) or data.keys() != {'schema', 'profiles'}
+                or data['schema'] != COLLECTION_SCHEMA):
+            raise ValueError
+        return validate_profiles(data['profiles'], ru)
+    except (OSError, ValueError, RecursionError, ReportError):
+        raise ReportError('Не удалось загрузить набор профилей. Проверьте JSON и уникальность имён.'
+                          if ru else 'Cannot load profile collection. Check JSON and unique names.') from None
 
 
 def find_profile(profiles, name, ru):
@@ -1108,22 +1128,26 @@ def find_profile(profiles, name, ru):
     return entry
 
 
-def confirm_profile(args, name, ru):
+def confirm_profile(args, target, ru):
     if args.yes:
         return
     if not sys.stdin.isatty():
         raise ReportError('Для подтверждения добавьте --yes.' if ru else 'Add --yes to confirm.')
-    if args.delete_profile is not None:
-        action = 'Удалить профиль' if ru else 'Delete profile'
+    if args.import_profiles is not None:
+        prompt = f'Заменить профили с совпадающими именами ({target})?' if ru else f'Replace matching profiles ({target})?'
     else:
-        action = 'Заменить профиль' if ru else 'Replace profile'
-    print(f'{action} “{name}”?' + (' [д/Н] ' if ru else ' [y/N] '), end='', file=sys.stderr, flush=True)
+        if args.delete_profile is not None:
+            action = 'Удалить профиль' if ru else 'Delete profile'
+        else:
+            action = 'Заменить профиль' if ru else 'Replace profile'
+        prompt = f'{action} “{target}”?'
+    print(prompt + (' [д/Н] ' if ru else ' [y/N] '), end='', file=sys.stderr, flush=True)
     if sys.stdin.readline().strip().lower() not in ('y', 'yes', 'д', 'да'):
         raise ReportError('Отменено.' if ru else 'Cancelled.')
 
 
 @contextmanager
-def update_profiles(args, profile, ru):
+def update_profiles(args, profile, ru, *, incoming=None):
     """Stage settings alongside reports. A failed export leaves the original store intact."""
     path = profile_store()
     with ExitStack() as files:
@@ -1139,7 +1163,12 @@ def update_profiles(args, profile, ru):
                 import fcntl
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             profiles = read_profiles(ru)
-            if args.rename_profile:
+            if incoming is not None:
+                conflicts = len(profiles.keys() & incoming.keys())
+                if conflicts:
+                    confirm_profile(args, conflicts, ru)
+                profiles.update(incoming)
+            elif args.rename_profile:
                 old, new = args.rename_profile
                 entry = find_profile(profiles, old, ru)
                 name = profile_name(new, ru)
@@ -1166,13 +1195,15 @@ def update_profiles(args, profile, ru):
 
 
 def manage_profiles(args, parser, ru):
-    commands = sum((args.list_profiles, bool(args.rename_profile), args.delete_profile is not None))
-    if args.yes and args.delete_profile is None and args.save_named_profile is None:
-        parser.error('Укажите --delete-profile или --save-named-profile для --yes' if ru else
-                     'Use --yes with --delete-profile or --save-named-profile')
+    commands = sum((args.list_profiles, bool(args.rename_profile), args.delete_profile is not None,
+                    args.export_profiles is not None, args.import_profiles is not None))
+    if args.yes and args.delete_profile is None and args.save_named_profile is None and args.import_profiles is None:
+        parser.error('Флаг --yes подтверждает удаление или замену профилей' if ru else
+                     'Use --yes to confirm profile deletion or replacement')
     if not commands:
         return False
-    permitted = {'lang', 'list_profiles', 'rename_profile', 'delete_profile', 'yes'}
+    permitted = {'lang', 'list_profiles', 'rename_profile', 'delete_profile', 'yes',
+                 'export_profiles', 'import_profiles'}
     if args.list_profiles:
         permitted.add('json')
     if commands > 1 or any(v is not None and v is not False for k, v in vars(args).items() if k not in permitted):
@@ -1186,8 +1217,17 @@ def manage_profiles(args, parser, ru):
             print('\n'.join(names))
         else:
             print('Нет сохранённых профилей.' if ru else 'No saved profiles.')
+    elif args.export_profiles is not None:
+        check_profile_paths(args, ru)
+        collection = dict(schema=COLLECTION_SCHEMA, profiles=list(read_profiles(ru).values()))
+        save_report(args.export_profiles, json.dumps(collection, ensure_ascii=False, indent=2))
     else:
-        with update_profiles(args, None, ru):
+        incoming = None
+        if args.import_profiles is not None:
+            incoming = load_collection(args.import_profiles, ru)
+            if not incoming:
+                return True
+        with update_profiles(args, None, ru, incoming=incoming):
             pass
     return True
 
@@ -1246,8 +1286,6 @@ def profile_settings(args, parser, ru):
 
 
 def check_profile_paths(args, ru):
-    if not (args.profile or args.save_profile or args.output or args.save_named_profile is not None):
-        return
     if args.save_profile and os.path.isdir(args.save_profile):
         raise ReportError('Укажите файл для профиля, а не каталог.' if ru else 'Expected a profile file, got a directory.')
 
@@ -1255,7 +1293,7 @@ def check_profile_paths(args, ru):
         return (os.path.realpath(a).casefold() == os.path.realpath(b).casefold() or
                 (os.path.exists(a) and os.path.exists(b) and os.path.samefile(a, b)))
 
-    reports = output_paths(args).values()
+    reports = [args.export_profiles] if args.export_profiles else output_paths(args).values()
     reserved = profile_store()
     if any(same(path, db) for path in (*reports, args.save_profile, args.input, args.profile) if path
            for db in (reserved, reserved+'.lock')):
@@ -1309,6 +1347,12 @@ def cli_parser(ru):
     manager.add_argument('--list-profiles', action='store_true',
                          help='Показать имена профилей. С --json вывести массив' if ru else
                               'List profile names. Add --json for an array')
+    manager.add_argument('--export-profiles', metavar='ФАЙЛ' if ru else 'FILE',
+                         help='Сохранить все именованные профили в одном JSON-файле'
+                         if ru else 'Export all named profiles to one JSON file')
+    manager.add_argument('--import-profiles', metavar='ФАЙЛ' if ru else 'FILE',
+                         help='Добавить профили из JSON. Для замены совпадений в скриптах укажите --yes'
+                         if ru else 'Merge profiles from JSON. Use --yes in scripts to replace matching names')
     manager.add_argument('--rename-profile', nargs=2, metavar=('СТАРОЕ', 'НОВОЕ') if ru else ('OLD', 'NEW'),
                          help='Переименовать профиль' if ru else 'Rename a saved profile')
     manager.add_argument('--delete-profile', metavar=name,
@@ -1371,13 +1415,16 @@ def main():
     ru = language_hint(sys.argv[1:]) == 'ru'
     p = cli_parser(ru)
     args = p.parse_args()
-    if args.profile == '' or args.save_profile == '':
+    if '' in (args.profile, args.save_profile, args.export_profiles, args.import_profiles):
         p.error('Укажите файл профиля' if ru else 'Specify a profile file')
     try:
         if manage_profiles(args, p, ru):
             return 0
     except ReportError as exc:
         print(exc, file=sys.stderr)
+        return 2
+    except (OSError, ValueError):
+        print('Не удалось записать профили.' if ru else 'Cannot write profiles.', file=sys.stderr)
         return 2
     save_only = bool((args.save_profile or args.save_named_profile is not None)
                      and not (args.input or args.url or args.example or args.output))

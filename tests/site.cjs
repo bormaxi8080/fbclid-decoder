@@ -359,6 +359,13 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.doesNotMatch(saved,/example.com|IwY2|https:|2024/);
   await page.fill('#profileName','Summary');
   await page.click('#renameLocal');
+  const backupReady=page.waitForEvent('download');
+  await page.click('#exportProfiles');
+  const backup=await backupReady;
+  assert.equal(backup.suggestedFilename(),'fbclid-profiles.json');
+  const collection=fs.readFileSync(await backup.path());
+  assert.deepEqual(JSON.parse(collection),{schema:'fbclid-profiles/v1',
+    profiles:[{name:'Summary',profile:JSON.parse(saved)[0].profile}]});
   assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
   await ctx.setOffline(false);
   await page.reload();
@@ -376,6 +383,17 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   page.once('dialog',dialog=>dialog.accept());
   await page.click('#deleteLocal');
   assert.ok(await page.isDisabled('#applyLocal'));
+  assert.ok(await page.isDisabled('#exportProfiles'));
+  await page.selectOption('#format','md');
+  await page.setInputFiles('#profilesFile',{name:'profiles.json',mimeType:'application/json',buffer:collection});
+  await page.waitForSelector('#exportProfiles:enabled');
+  assert.match(await page.innerText('#profileStatus'),/импортированы/);
+  assert.equal(await page.inputValue('#format'),'md');
+  await page.selectOption('#profileList',{label:'Summary'});
+  await page.click('#applyLocal');
+  assert.equal(await page.inputValue('#format'),'csv');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.click('#deleteLocal');
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
   assert.deepEqual(errors,[]);
   await ctx.close();

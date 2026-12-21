@@ -479,6 +479,17 @@ Use `--list-profiles --json` for an array of names. In a terminal, deletion and 
 
 The CLI keeps `fbclid-decoder/profiles.json` under `XDG_CONFIG_HOME`, falling back to `APPDATA` on Windows or `$HOME/.config` elsewhere. Browser and CLI storage are separate. Use the two JSON commands above to transfer a single profile. Paths, page ranges and analysis data are excluded.
 
+### Transfer all named profiles
+
+In **Export profiles**, choose **Download all profiles** to save `fbclid-profiles.json`. Use **Import profiles** in another browser, or use the same file in the CLI.
+
+    python3 fbclid_decoder_en.py --export-profiles fbclid-profiles.json
+    python3 fbclid_decoder_en.py --import-profiles fbclid-profiles.json
+
+The `fbclid-profiles/v1` collection contains the actual saved names, even in screenshot mode, and their settings. It excludes URLs, tokens, results and unsaved changes. Use neutral names. The single-profile JSON controls remain separate.
+
+Import merges profiles without applying them or deleting unrelated entries. Matching names are compared without regard to case. Confirm replacement or cancel the whole import. In scripts, add `--yes` to `--import-profiles` only when replacement is intended. A malformed profile or duplicate name within the file cancels the entire import.
+
 ### Export multiple formats in one run
 
     python3 fbclid_decoder_en.py --input urls.csv --format json,csv,markdown,png,pdf,zip --result clean --fields platform,format,field_count -o summary.report

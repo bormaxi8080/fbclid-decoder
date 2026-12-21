@@ -34,6 +34,20 @@ if (page.includes('./assets/decoder.js')) {
   assert.doesNotMatch(js,/sessionStorage|indexedDB|fetch\(|XMLHttpRequest|sendBeacon|document\.cookie|location\./);
   run(js);
 } else run(inline(page));
+if(process.argv[3]==='--collection-roundtrip') {
+  context.Blob=Blob;
+  let stored=null;
+  context.localStorage={getItem:()=>stored,setItem:(_,data)=>{stored=data}};
+  run('refreshLocalProfiles(); download=(blob,name)=>{globalThis.saved=blob;globalThis.filename=name}');
+  get('profilesFile').files=[new Blob([fs.readFileSync(0)])];
+  get('profilesFile').onchange().then(async()=>{
+    assert.ok(stored && !get('exportProfiles').disabled);
+    get('exportProfiles').onclick();
+    assert.equal(context.filename,'fbclid-profiles.json');
+    process.stdout.write(await context.saved.text());
+  }).catch(error=>{console.error(error);process.exitCode=1});
+  return;
+}
 if(process.argv[3]==='--profile-roundtrip') {
   context.profile=JSON.parse(fs.readFileSync(0,'utf8'));
   assert.ok(run('validProfile(profile)'));
@@ -693,7 +707,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
   screen(false);
   context.download=original;
 }
-function checkLocalProfiles() {
+async function checkLocalProfiles() {
   screen(false);
   const list=get('profileList'), name=get('profileName'), status=get('profileStatus');
   const choose=i=>{list.value=String(i);list.onchange()};
@@ -788,6 +802,42 @@ function checkLocalProfiles() {
   save('Stale');
   assert.match(status.textContent,/изменился/);
   assert.deepEqual(JSON.parse(stored),[first]);
+  const load=async value=>{
+    get('profilesFile').files=[new Blob([JSON.stringify(value)])];
+    await get('profilesFile').onchange();
+  };
+  const incoming={schema:'fbclid-profiles/v1',profiles:[
+    {name:'New',profile:first.profile},
+    {name:'ANALYSTS',profile:{...first.profile,format:'md'}}
+  ]};
+  const original=stored;
+  for(const invalid of [{...incoming,schema:'other'}, {...incoming,input:'private-marker'},
+      {...incoming,profiles:[...incoming.profiles,first]},
+      {...incoming,profiles:[first,{name:'Other',profile:{...first.profile,secret:'bad'}}]}]) {
+    await load(invalid);
+    assert.equal(stored,original);
+    assert.match(status.textContent,/Не удалось импортировать/);
+  }
+  context.confirm=()=>false;
+  await load(incoming);
+  assert.match(status.textContent,/отменён/);
+  assert.equal(stored,original);
+  context.confirm=()=>true;
+  fail=true;
+  await load(incoming);
+  assert.equal(stored,original);
+  assert.equal(list.children.length,2);
+  fail=false;
+  const active=run('JSON.stringify(exportProfile())');
+  await load(incoming);
+  assert.match(status.textContent,/импортированы/);
+  assert.equal(run('JSON.stringify(exportProfile())'),active);
+  assert.deepEqual(JSON.parse(stored).map(e=>e.name),['ANALYSTS','New']);
+  assert.equal(JSON.parse(stored)[0].profile.format,'md');
+  const stale=load({...incoming,profiles:[{name:'stale',profile:first.profile}]});
+  get('clear').onclick();
+  await stale;
+  assert.equal(JSON.parse(stored).length,2);
   stored='[{"name":"X","profile":{"input":"bad"}}]';
   run('refreshLocalProfiles()');
   assert.ok(get('saveLocal').disabled && !get('saveProfile').disabled);
