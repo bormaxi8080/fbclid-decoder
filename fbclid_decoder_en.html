@@ -19,6 +19,13 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .field-grid input {flex:none}
 .field-grid code {display:block;font-size:.85em;color:var(--os-muted,inherit)}
 .selection {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}
+#localProfiles {margin-block:1rem;padding-bottom:1rem;border-bottom:1px solid var(--os-border,#8888)}
+#localProfiles label {display:grid;gap:.3rem;flex:1 1 16rem;min-width:0;margin:0}
+#localProfiles .selection {align-items:end}
+#localProfiles select,#profileName {box-sizing:border-box;min-width:0;width:100%;min-height:44px;text-overflow:ellipsis}
+#profileName {font:inherit;color:inherit;background:var(--os-panel,transparent);padding:.5rem .75rem;border:1px solid var(--os-border,#888);border-radius:10px}
+#profiles button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#profileStatus {display:block;margin-top:.6rem;font-weight:600}
 #zipChoices {display:flex;flex-wrap:wrap;gap:.5rem 1rem}
 #reportFields summary,#zipFormats summary,#profiles summary {cursor:pointer;font-weight:700}
 #reportCount,#zipTypes {display:inline-block;margin-inline-start:.5rem;color:var(--os-muted,inherit);font-size:.92em}
@@ -51,7 +58,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.1.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.2.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -71,13 +78,29 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
 <details id="profiles">
 <summary data-ru="Профили экспорта">Export profiles</summary>
-<p data-ru="Сохраните форматы, поля и фильтры в локальный JSON-файл. В профиль не входят исходные данные, результаты и номера страниц. Проверьте режим обезличивания после загрузки. Выбираются все подходящие страницы.">Save formats, fields and filters in a local JSON file. Profiles exclude input, results and page numbers. Check the redaction setting after loading. All matching pages are selected.</p>
+<div id="localProfiles">
 <div class="selection">
-<button id="saveProfile" data-ru="Сохранить профиль">Save profile</button>
-<input type="file" hidden id="profileFile" accept=".json,application/json">
-<button id="loadProfile" data-ru="Загрузить профиль">Load profile</button>
-<small id="profileStatus" role="status"></small>
+<label><span data-ru="Профили в этом браузере">Profiles in this browser</span>
+<select id="profileList" autocomplete="off"></select></label>
+<button id="applyLocal" data-ru="Применить" disabled>Apply</button>
+<button id="deleteLocal" data-ru="Удалить" disabled>Delete</button>
 </div>
+<div class="selection">
+<label><span data-ru="Имя профиля">Profile name</span>
+<input type="text" id="profileName" autocomplete="off" spellcheck="false" maxlength="80" aria-describedby="profileNote"></label>
+<button id="saveLocal" data-ru="Сохранить настройки">Save settings</button>
+<button id="renameLocal" data-ru="Переименовать" disabled>Rename</button>
+</div>
+<small id="profileNote" data-ru="Сохраняются только имя, форматы, поля, фильтры и режим обезличивания. Не включайте личные данные в имя. Для переименования выберите профиль и измените имя.">Only the name, formats, fields, filters and redaction setting are saved. Keep personal data out of names. To rename a profile, select it and edit its name.</small>
+<small id="localNotice" class="warn" role="status"></small>
+</div>
+<small data-ru="Для переноса настроек между браузерами и Python CLI используйте JSON. Загрузка профиля выбирает все подходящие страницы.">Use JSON to transfer settings between browsers and the Python CLI. Loading a profile selects all matching pages.</small>
+<div class="selection">
+<button id="saveProfile" data-ru="Скачать JSON">Download JSON</button>
+<input type="file" hidden id="profileFile" accept=".json,application/json">
+<button id="loadProfile" data-ru="Загрузить JSON">Load JSON</button>
+</div>
+<small id="profileStatus" role="status"></small>
 </details>
 <details id="filters" hidden>
 <summary><span data-ru="Фильтры отчёта">Report filters</span> <span id="filterCount" role="status"></span></summary>
@@ -108,7 +131,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.1.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.2.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -473,6 +496,21 @@ const messages = {
   rangeBounds:['Enter page numbers from 1 to ','Введите номера страниц от 1 до '],
   matched:['Matches','Совпадений'],
   noMatches:['No matches. Change or reset the filters.','Совпадений нет. Измените или сбросьте фильтры.'],
+  localChoose:['Choose a profile','Выберите профиль'],
+  localEmpty:['No saved profiles','Нет сохранённых профилей'],
+  localName:['Enter a name of up to 80 characters.','Введите имя длиной до 80 символов.'],
+  localDuplicate:['That name is already in use.','Это имя уже занято.'],
+  localReplace:['Replace the saved settings for this profile?','Заменить сохранённые настройки профиля?'],
+  localDelete:['Delete this profile from this browser?','Удалить профиль из этого браузера?'],
+  localSaved:['Settings saved in this browser.','Настройки сохранены в этом браузере.'],
+  localRenamed:['Profile renamed.','Профиль переименован.'],
+  localDeleted:['Profile deleted. Current settings are unchanged.','Профиль удалён. Текущие настройки не изменились.'],
+  localUnavailable:['Browser storage unavailable. Use JSON files instead.','Хранилище браузера недоступно. Используйте JSON-файлы.'],
+  localCorrupt:['Saved profiles could not be read. Storage was left unchanged.','Не удалось прочитать профили. Данные в хранилище не изменены.'],
+  localWrite:['Could not save changes. Check browser permissions and available space.',
+    'Не удалось сохранить изменения. Проверьте разрешения браузера и свободное место.'],
+  localChanged:['The profile list changed. Select a profile again.','Список профилей изменился. Выберите профиль заново.'],
+  localMasked:['Profile','Профиль'],
   profileFull:['Profile applied. Redaction is off.','Профиль применён. Обезличивание отключено.'],
   profileLoaded:['Profile applied. Redaction is on.','Профиль применён. Обезличивание включено.'],
   profileLimited:['Profile applied. Sensitive fields are disabled while redaction is on.',
@@ -662,6 +700,7 @@ function translate() {
   $('licenses').querySelector('summary').textContent=tr('licenses');
   syncScreen();
   showProfileStatus(profileStatus);
+  renderLocalProfiles();
   syncColumns();
   if ($('out').childElementCount) {
     const expanded=Array.from($('out').children,child=>child.open);
@@ -967,6 +1006,7 @@ $('screenMode').onchange=()=>{
     $('screenMode').checked=true;
     return;
   }
+  resetLocalSelection();
   setInput(screenMode()?$('url').value:privateInput);
   translate();
 };
@@ -976,6 +1016,7 @@ $('source').onchange=invalidate;
 $('example').onclick=()=>{$('source').value='txt';invalidate();setInput(EXAMPLE);render()};
 $('clear').onclick=()=>{
   profileTicket++;
+  resetLocalSelection();
   profileFilters=false;
   deferredFields=[];
   showProfileStatus('');
@@ -1069,6 +1110,133 @@ function applyProfile(p) {
   if(!decoded) syncReportFields();
   showProfileStatus(!safe?'profileFull':deferredFields.length?'profileLimited':'profileLoaded');
 }
+// Only explicit manager actions write to this key. Never persist the active report.
+const profileStorageKey='fbclid-decoder:profiles:v1';
+let localEntries=[], localProblem='', localSnapshot=null;
+function cleanProfileName(value) {
+  if(typeof value!=='string') return '';
+  const name=value.trim().normalize('NFC');
+  return name.length<=80 && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name)?name:'';
+}
+function resetLocalSelection() {
+  $('profileList').value='';
+  $('profileName').value='';
+  syncLocalButtons();
+}
+function syncLocalButtons() {
+  const selected=!!$('profileList').value && !localProblem;
+  $('applyLocal').disabled=$('deleteLocal').disabled=$('renameLocal').disabled=!selected;
+  $('saveLocal').disabled=$('profileName').disabled=!!localProblem;
+  $('profileList').disabled=!!localProblem || !localEntries.length;
+}
+function localLabel(index) {
+  return screenMode()?tr('localMasked')+' '+(index+1):localEntries[index].name;
+}
+function renderLocalProfiles() {
+  const list=$('profileList'), selected=list.value || '';
+  list.replaceChildren();
+  el('option',tr(localEntries.length?'localChoose':'localEmpty'),list).value='';
+  localEntries.forEach((_,i)=>{
+    el('option',localLabel(i),list).value=String(i+1);
+  });
+  list.value=selected;
+  $('localNotice').textContent=localProblem?tr(localProblem):'';
+  $('localNotice').hidden=!localProblem;
+  syncLocalButtons();
+}
+function refreshLocalProfiles() {
+  localEntries=[];
+  localProblem='';
+  try {
+    localSnapshot=localStorage.getItem(profileStorageKey);
+    if(localSnapshot!==null) {
+      localProblem='localCorrupt';
+      const entries=JSON.parse(localSnapshot), seen=new Set();
+      if(!Array.isArray(entries)) throw Error();
+      for(const entry of entries) {
+        if(!entry || Object.keys(entry).length!==2 || !entry.name || cleanProfileName(entry.name)!==entry.name ||
+           seen.has(entry.name.toLowerCase()) || !validProfile(entry.profile)) throw Error();
+        seen.add(entry.name.toLowerCase());
+      }
+      localEntries=entries;
+      localProblem='';
+    }
+  } catch {
+    localProblem=localProblem || 'localUnavailable';
+  }
+  resetLocalSelection();
+  renderLocalProfiles();
+}
+function commitLocal(entries,index,status) {
+  try {
+    if(localStorage.getItem(profileStorageKey)!==localSnapshot) {
+      refreshLocalProfiles();
+      showProfileStatus('localChanged');
+      return;
+    }
+    const data=entries.length?JSON.stringify(entries):null;
+    if(data===null) localStorage.removeItem(profileStorageKey);
+    else localStorage.setItem(profileStorageKey,data);
+    localSnapshot=data;
+  } catch {
+    showProfileStatus('localWrite');
+    return;
+  }
+  profileTicket++;
+  localEntries=entries;
+  renderLocalProfiles();
+  $('profileList').value=index<0?'':String(index+1);
+  $('profileList').onchange();
+  showProfileStatus(status);
+}
+$('profileList').onchange=()=>{
+  const entry=localEntries[Number($('profileList').value)-1];
+  $('profileName').value=entry && !screenMode()?entry.name:'';
+  showProfileStatus('');
+  syncLocalButtons();
+};
+$('applyLocal').onclick=()=>{
+  const entry=localEntries[Number($('profileList').value)-1];
+  if(!entry) return;
+  profileTicket++;
+  applyProfile(entry.profile);
+};
+function storeLocal(rename) {
+  if(localProblem) return;
+  const name=cleanProfileName($('profileName').value);
+  if(!name) return showProfileStatus('localName');
+  const entries=localEntries.slice();
+  const match=entries.findIndex(entry=>entry.name.toLowerCase()===name.toLowerCase());
+  let index=Number($('profileList').value)-1;
+  if(rename) {
+    if(!entries[index]) return;
+    if(match>=0 && match!==index) return showProfileStatus('localDuplicate');
+    entries[index]={name,profile:entries[index].profile};
+  } else {
+    if(match>=0 && !confirm(tr('localReplace')+' '+localLabel(match))) return;
+    index=match<0?entries.length:match;
+    const profile=exportProfile();
+    if(!validProfile(profile)) return showProfileStatus('profileError');
+    entries[index]={name,profile};
+  }
+  commitLocal(entries,index,rename?'localRenamed':'localSaved');
+}
+$('saveLocal').onclick=()=>storeLocal(false);
+$('renameLocal').onclick=()=>storeLocal(true);
+$('deleteLocal').onclick=()=>{
+  const index=Number($('profileList').value)-1;
+  if(!localEntries[index] || !confirm(tr('localDelete')+' '+localLabel(index))) return;
+  commitLocal(localEntries.filter((_,i)=>i!==index),-1,'localDeleted');
+};
+globalThis.addEventListener?.('pageshow',event=>{
+  if(event.persisted) refreshLocalProfiles();
+});
+globalThis.addEventListener?.('storage',event=>{
+  if(event.key===profileStorageKey || event.key===null) {
+    refreshLocalProfiles();
+    showProfileStatus('localChanged');
+  }
+});
 $('saveProfile').onclick=()=>{
   showProfileStatus('');
   download(textBlob('json',JSON.stringify(exportProfile(),null,2)),'fbclid-export-profile.json');
@@ -1088,7 +1256,10 @@ $('profileFile').onchange=async()=>{
     if(ticket===profileTicket) showProfileStatus('profileError');
     return;
   }
-  if(ticket===profileTicket) applyProfile(profile);
+  if(ticket===profileTicket) {
+    resetLocalSelection();
+    applyProfile(profile);
+  }
 };
 function download(blob,name) {
   const url=URL.createObjectURL(blob);
@@ -1755,5 +1926,6 @@ $('copy').onclick=async()=>{
 $('url').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))render()});
 // Drop report data before the document enters the back-forward cache.
 globalThis.addEventListener?.('pagehide', ()=>$('clear').onclick());
+refreshLocalProfiles();
 translate();
 </script></body></html>

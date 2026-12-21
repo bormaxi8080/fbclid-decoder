@@ -346,6 +346,37 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.equal(page.url(),initial);
   assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  // Storage stays empty until an explicit save, including after file imports.
+  await page.locator('#profiles').evaluate(el=>el.open=true);
+  await page.selectOption('#format','csv');
+  await page.click('#example');
+  await page.fill('#profileName','Сводка');
+  await page.click('#saveLocal');
+  assert.equal(await page.locator('#profileList option:checked').textContent(),'Сводка');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const saved=await page.evaluate(()=>localStorage.getItem('fbclid-decoder:profiles:v1'));
+  assert.equal(JSON.parse(saved)[0].profile.format,'csv');
+  assert.doesNotMatch(saved,/example.com|IwY2|https:|2024/);
+  await page.fill('#profileName','Summary');
+  await page.click('#renameLocal');
+  assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
+  await ctx.setOffline(false);
+  await page.reload();
+  await page.click('#clear');
+  await page.locator('#profiles').evaluate(el=>el.open=true);
+  await page.selectOption('#profileList',{label:'Summary'});
+  assert.equal(await page.inputValue('#format'),'json');
+  await page.click('#applyLocal');
+  assert.equal(await page.inputValue('#format'),'csv');
+  await page.selectOption('#language','ru');
+  assert.equal(await page.innerText('#deleteLocal'),'Удалить');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await page.click('#deleteLocal');
+  assert.equal(await page.locator('#profileList option').count(),2);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.click('#deleteLocal');
+  assert.ok(await page.isDisabled('#applyLocal'));
+  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
   assert.deepEqual(errors,[]);
   await ctx.close();
 }

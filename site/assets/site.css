@@ -75,6 +75,13 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 .field-grid input {flex:none}
 .field-grid code {display:block;font-size:.85em;color:var(--os-muted,inherit)}
 .selection {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}
+#localProfiles {margin-block:1rem;padding-bottom:1rem;border-bottom:1px solid var(--os-border,#8888)}
+#localProfiles label {display:grid;gap:.3rem;flex:1 1 16rem;min-width:0;margin:0}
+#localProfiles .selection {align-items:end}
+#localProfiles select,#profileName {box-sizing:border-box;min-width:0;width:100%;min-height:44px;text-overflow:ellipsis}
+#profileName {font:inherit;color:inherit;background:var(--os-panel,transparent);padding:.5rem .75rem;border:1px solid var(--os-border,#888);border-radius:10px}
+#profiles button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#profileStatus {display:block;margin-top:.6rem;font-weight:600}
 #zipChoices {display:flex;flex-wrap:wrap;gap:.5rem 1rem}
 #reportFields summary,#zipFormats summary,#profiles summary {cursor:pointer;font-weight:700}
 #reportCount,#zipTypes {display:inline-block;margin-inline-start:.5rem;color:var(--os-muted,inherit);font-size:.92em}

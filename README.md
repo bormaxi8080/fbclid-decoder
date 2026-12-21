@@ -280,7 +280,11 @@ On Windows, double-click the file or open it from the browser's File menu.
 
 **Redact exports** limits all formats to `platform`, `format`, `structure_valid`, `field_count` and `warning_count`. Choose text columns and visual report fields separately in this mode. Custom tables also keep record and token numbers, status, generic error, version, UTC analysis time, redaction flag and interpretation basis.
 
-Open **Export profiles** and choose **Save profile**. Rename the downloaded file to keep different presets. **Load profile** accepts a local JSON profile up to 16 KB before or after decoding. It restores the text format and layout, both field selections, ZIP formats and all three filters. Loaded filters stay in effect for new input until reset. Clear resets the settings without deleting downloaded files.
+Open **Export profiles**, enter a name and choose **Save settings**. The browser stores the name and current settings locally. Select a profile and choose **Apply** to use it. To rename it, edit the name and choose **Rename**. Saving under an existing name asks before replacing its settings. **Delete** asks for confirmation and leaves the current settings unchanged. **Clear** keeps saved profiles. No profile is applied automatically when the page opens.
+
+Use neutral names up to 80 characters. Screenshot mode shows numbers instead of saved names. Browser storage is shared by pages of the same origin, including other projects on the same GitHub Pages host. Clearing site data can remove profiles. Storage may be unavailable for offline files or private windows.
+
+Use **Download JSON** to transfer the current settings to another browser or the CLI. **Load JSON** applies a profile up to 16 KB. To keep it in the browser, enter a name and choose **Save settings**. Loaded filters stay in effect until reset.
 
 Profiles store settings, including the redaction choice, without input, results, filenames or page numbers. Loading selects all matching pages. A profile cannot turn off active redaction without confirmation. Older v1 profiles enable redaction. Screenshot mode always overrides a full profile. Invalid files leave the settings unchanged.
 
@@ -598,7 +602,7 @@ Potential extensions include a versioned field registry, dataset-level statistic
 
 ## Privacy and limitations
 
-- Tokens and URLs can contain sensitive metadata. Local analysis avoids transmitting them to an online decoder, but command-line arguments may persist in shell history or be visible to local processes. Full reports retain the complete URL and token. HTML exports default to a redacted summary. Enable Screenshot mode separately to hide raw data on screen. Use `--redacted` for a CLI summary. Full `-o` writes warn on stderr. Shell redirection bypasses file safeguards. CLI saves replace the destination using a private temporary file (0600 on POSIX). Browsers control download permissions. Keep custom outputs outside the repository or in `exports/` and review staged files before committing.
+- Tokens and URLs can contain sensitive metadata. Local analysis avoids transmitting them to an online decoder, but command-line arguments may persist in shell history or be visible to local processes. Full reports retain the complete URL and token. HTML exports default to full data. Check **Redact exports** for a summary. Enable Screenshot mode separately to hide raw data on screen. Use `--redacted` for a CLI summary. Full `-o` writes warn on stderr. Shell redirection bypasses file safeguards. CLI saves replace the destination using a private temporary file (0600 on POSIX). Browsers control download permissions. Keep custom outputs outside the repository or in `exports/` and review staged files before committing.
 - The tools do not recover a person's name, account ID, IP address, physical location, or device identity. Unknown fields are not evidence that such data exists or can be recovered.
 - A timestamp is not necessarily the publication time of a post, the time a particular recipient opened a copied link, or the capture time of an archive.
 - Format evolution, incomplete tokens, unrecognized headers and fields, and alternative encodings may cause partial results or rejection.

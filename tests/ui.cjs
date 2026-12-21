@@ -28,7 +28,10 @@ if (page.includes('./assets/decoder.js')) {
   const js=fs.readFileSync(require('node:path').join(require('node:path').dirname(filename),'assets/decoder.js'),'utf8');
   assert.equal(js,inline(fs.readFileSync('fbclid_decoder_en.html','utf8')));
   assert.match(page,/connect-src 'none'/);
-  assert.doesNotMatch(js,/localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|sendBeacon|document\.cookie|location\./);
+  // Only the local profile manager may access persistent storage.
+  const manager=js.slice(js.indexOf('const profileStorageKey='),js.indexOf("$('saveProfile').onclick="));
+  assert.doesNotMatch(js.replace(manager,''),/localStorage/);
+  assert.doesNotMatch(js,/sessionStorage|indexedDB|fetch\(|XMLHttpRequest|sendBeacon|document\.cookie|location\./);
   run(js);
 } else run(inline(page));
 if(process.argv[3]==='--profile-roundtrip') {
@@ -690,4 +693,105 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
   screen(false);
   context.download=original;
 }
-checkArchive().then(checkConfidential).then(checkProfiles).catch(error=>{console.error(error);process.exitCode=1});
+function checkLocalProfiles() {
+  screen(false);
+  const list=get('profileList'), name=get('profileName'), status=get('profileStatus');
+  const choose=i=>{list.value=String(i);list.onchange()};
+  const save=value=>{name.value=value;get('saveLocal').onclick()};
+  const key=run('profileStorageKey');
+  assert.ok(get('saveLocal').disabled && !get('loadProfile').disabled);
+  let stored=null, fail=false;
+  context.localStorage={
+    getItem(k){assert.equal(k,key);return stored},
+    setItem(k,v){assert.equal(k,key);if(fail)throw Error();stored=v},
+    removeItem(k){assert.equal(k,key);if(fail)throw Error();stored=null}
+  };
+  run('refreshLocalProfiles()');
+  assert.equal(stored,null);
+  assert.ok(!get('saveLocal').disabled && get('applyLocal').disabled);
+  get('language').value='en';
+  get('language').onchange();
+  get('redact').checked=false;
+  get('redact').onchange();
+  get('url').value=sample+'&secret=private-marker';
+  get('decode').onclick();
+  filter('recognized','Facebook','modern');
+  get('format').value='csv';
+  get('layout').value='custom';
+  run("markColumns(['token','format']);setZipTypes(['pdf','png'])");
+  save('   ');
+  assert.match(status.textContent,/Enter a name/);
+  assert.equal(stored,null);
+  save('  Analysts  ');
+  assert.equal(name.value,'Analysts');
+  const first=JSON.parse(stored)[0];
+  assert.deepEqual(Object.keys(first).sort(),['name','profile']);
+  assert.equal(first.profile.redacted,false);
+  assert.doesNotMatch(stored,/https|private-marker|IwY2|2024|payload_hex/);
+  get('clear').onclick();
+  assert.ok(get('applyLocal').disabled);
+  get('redact').checked=true;
+  get('redact').onchange();
+  context.confirm=()=>false;
+  save('ANALYSTS');
+  assert.deepEqual(JSON.parse(stored),[first]);
+  save('Публикация');
+  name.value='analysts';
+  get('renameLocal').onclick();
+  assert.match(status.textContent,/already/);
+  assert.equal(JSON.parse(stored)[1].name,'Публикация');
+  choose(1);
+  name.value='Reports';
+  get('renameLocal').onclick();
+  assert.deepEqual(JSON.parse(stored)[0],{...first,name:'Reports'});
+  run('refreshLocalProfiles()');
+  assert.equal(list.children.length,3);
+  choose(1);
+  assert.equal(get('format').value,'json');
+  get('applyLocal').onclick();
+  assert.ok(get('redact').checked);
+  assert.equal(get('format').value,'csv');
+  assert.equal(get('filterPlatform').value,'Facebook');
+  context.confirm=()=>true;
+  get('applyLocal').onclick();
+  assert.ok(!get('redact').checked);
+  assert.deepEqual(JSON.parse(run('JSON.stringify(exportProfile())')),first.profile);
+  screen(true);
+  assert.equal(name.value,'');
+  assert.doesNotMatch(JSON.stringify(list),/Reports|Публикация/);
+  choose(1);
+  get('applyLocal').onclick();
+  assert.ok(get('redact').checked);
+  get('language').value='ru';
+  get('language').onchange();
+  assert.equal(list.children[1].textContent,'Профиль 1');
+  screen(false);
+  choose(1);
+  context.confirm=()=>false;
+  get('deleteLocal').onclick();
+  assert.equal(JSON.parse(stored).length,2);
+  context.confirm=()=>true;
+  fail=true;
+  get('deleteLocal').onclick();
+  assert.match(status.textContent,/сохранить изменения/);
+  assert.equal(list.children.length,3);
+  fail=false;
+  get('deleteLocal').onclick();
+  assert.equal(JSON.parse(stored)[0].name,'Публикация');
+  assert.equal(get('format').value,'csv');
+  save('Публикация');
+  assert.equal(JSON.parse(stored)[0].profile.format,'csv');
+  choose(1);
+  get('deleteLocal').onclick();
+  assert.equal(stored,null);
+  stored=JSON.stringify([first]);
+  save('Stale');
+  assert.match(status.textContent,/изменился/);
+  assert.deepEqual(JSON.parse(stored),[first]);
+  stored='[{"name":"X","profile":{"input":"bad"}}]';
+  run('refreshLocalProfiles()');
+  assert.ok(get('saveLocal').disabled && !get('saveProfile').disabled);
+  assert.match(get('localNotice').textContent,/прочитать профили/);
+  assert.match(stored,/bad/);
+}
+checkArchive().then(checkConfidential).then(checkProfiles).then(checkLocalProfiles).catch(error=>{console.error(error);process.exitCode=1});

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-21
+
+- Save named export profiles in this browser, apply them, rename them or delete them. Screenshot mode masks saved names. JSON files remain available when local storage is blocked.
+
 ## [2.1.0] — 2026-12-21
 
 - Save web-compatible v2 profiles with `--save-profile` and load v1 or v2 with `--profile` or `--load-profile`. CLI options override saved settings. Redacted tables and visual reports can use separate field selections.
@@ -177,7 +181,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.1.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.2.0...main
+[2.2.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.29.0...v2.0.0
 [1.29.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.28.0...v1.29.0
