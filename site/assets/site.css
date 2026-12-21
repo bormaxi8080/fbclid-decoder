@@ -69,7 +69,13 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 .filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
 #columns,#reportFields,#zipFormats,#profiles {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
-.field-grid {display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+.field-grid {display:grid;column-gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));max-height:24rem;overflow:auto;margin:.5rem 0;padding:.2rem}
+.field-grid>small {grid-column:1/-1;color:var(--os-muted,inherit);margin-bottom:.35rem}
+.field-grid>div {min-width:0}
+.field-grid>.ordered {display:flex;align-items:center;flex-wrap:wrap;gap:.25rem;grid-column:1/-1;padding:.2rem 0;border-bottom:1px solid var(--os-border,#8885)}
+.field-grid>.ordered label {flex:1 1 7rem;min-width:0}
+.field-grid button {min-height:44px;min-width:44px;padding:.35rem}
+.field-grid button[hidden] {display:none}
 .field-grid label {display:flex;align-items:center;gap:.6rem;margin:0;min-height:44px;padding:.4rem;cursor:pointer;overflow-wrap:anywhere}
 .field-grid label:has(:disabled) {cursor:not-allowed;opacity:.6}
 .field-grid input {flex:none}
@@ -93,11 +99,11 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 #transferChoices .mergeItems label {flex:1 1 7rem;min-width:0;padding:.25rem 0}
 #transferChoices .mergeItems button {padding:.35rem;min-width:44px;min-height:44px}
 #transferChoices .mergeItems button[hidden] {display:none}
-#transferChoices .dragHandle:not([hidden]) {display:grid;place-items:center;order:-1;width:44px;height:44px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:24px/1 system-ui;color:var(--os-accent,var(--accent))}
-#transferChoices [data-dragging] {opacity:.62;outline:1px dashed currentColor}
-#transferChoices [data-dragging] .dragHandle:not([hidden]) {cursor:grabbing}
-#transferChoices [data-drop="before"] {box-shadow:inset 0 3px var(--os-accent,var(--accent))}
-#transferChoices [data-drop="after"] {box-shadow:inset 0 -3px var(--os-accent,var(--accent))}
+:is(#transferChoices,.field-grid) .dragHandle:not([hidden]) {display:grid;place-items:center;order:-1;width:44px;height:44px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:24px/1 system-ui;color:var(--os-accent,var(--accent))}
+:is(#transferChoices,.field-grid) [data-dragging] {opacity:.62;outline:1px dashed currentColor}
+:is(#transferChoices,.field-grid) [data-dragging] .dragHandle:not([hidden]) {cursor:grabbing}
+:is(#transferChoices,.field-grid) [data-drop="before"] {box-shadow:inset 0 3px var(--os-accent,var(--accent))}
+:is(#transferChoices,.field-grid) [data-drop="after"] {box-shadow:inset 0 -3px var(--os-accent,var(--accent))}
 #transferChoices .difference select {margin-top:.35rem;display:block}
 #transferChoices small:not([hidden]) {display:block;color:var(--os-muted,inherit)}
 #transferCount {font-weight:600}
@@ -107,7 +113,6 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 #profileName {font:inherit;color:inherit;background:var(--os-panel,transparent);padding:.5rem .75rem;border:1px solid var(--os-border,#888);border-radius:10px}
 #profiles button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
 #profileStatus {display:block;margin-top:.6rem;font-weight:600}
-#zipChoices {display:flex;flex-wrap:wrap;gap:.5rem 1rem}
 #reportFields summary,#zipFormats summary,#profiles summary {cursor:pointer;font-weight:700}
 #reportCount,#zipTypes {display:inline-block;margin-inline-start:.5rem;color:var(--os-muted,inherit);font-size:.92em}
 #count {font-weight:600}

@@ -503,13 +503,14 @@ async function checkArchive() {
     input.checked=true;
     input.onchange();
   }
+  run("zipControls.get('csv').actions.up.onclick()");
   await get('zip').onclick();
   require('node:child_process').execFileSync('python3',['-c',`
 import csv, io, json, sys, zipfile
 with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     assert data.testzip() is None
-    assert data.namelist() == ['fbclid-redacted.'+ext for ext in ('json','csv','md')]
-    raw, table, md = [data.read(name).decode('utf-8-sig') for name in data.namelist()]
+    assert data.namelist() == ['fbclid-redacted.'+ext for ext in ('csv','json','md')]
+    table, raw, md = [data.read(name).decode('utf-8-sig') for name in data.namelist()]
     for text in (raw, table, md):
         assert not any(key in text for key in ('private-marker','https:', 'IwY2x','platform','payload_hex','utc'))
     rows = json.loads(raw)
@@ -519,6 +520,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     assert [int(r['row']) for r in csv.DictReader(io.StringIO(table))] == expected
     assert [int(line.split('|')[1]) for line in md.splitlines()[2:]] == expected
 `],{input:Buffer.from(await context.saved.arrayBuffer())});
+  run("zipControls.get('csv').actions.down.onclick()");
   get('allZip').onclick();
   const cancelled=get('zip').onclick();
   get('noZip').onclick();
@@ -1000,7 +1002,13 @@ async function checkLocalProfiles() {
   document.addEventListener=(name,fn)=>events.set(name,fn);
   document.removeEventListener=name=>events.delete(name);
   function drag(key,values,from,to,action='drop') {
-    const entries=values.map(value=>itemRow(key,value));
+    const container={controls:'choices',reportControls:'reportChoices',zipControls:'zipChoices'}[key];
+    if(container) get(container).getBoundingClientRect=()=>bounds(0,400);
+    const entries=values.map(value=>{
+      if(!container) return itemRow(key,value);
+      const {row,actions}=run(key).get(value);
+      return {row,handle:actions.handle};
+    });
     entries.forEach(({row},i)=>row.getBoundingClientRect=()=>bounds(80+i*60,140+i*60));
     const {handle}=entries[from];
     let capture=false;
@@ -1045,6 +1053,49 @@ async function checkLocalProfiles() {
   run('applyProfile(localEntries[0].profile)');
   assert.deepEqual(JSON.parse(run('JSON.stringify(exportProfile())')),reordered);
   assert.equal(get('zipTypes').textContent,'PDF, PNG, CSV');
+  // Ordinary export shares the gesture, but must not edit the applied profile.
+  const beforeOrder=stored;
+  get('clear').onclick();
+  get('redact').checked=true;
+  get('redact').onchange();
+  get('layout').value='custom';
+  get('layout').onchange();
+  get('url').value=Array(22).fill(sample).join('\n');
+  get('decode').onclick();
+  get('pageChoices').children[0].children[0].checked=false;
+  get('pageChoices').children[0].children[0].onchange();
+  get('allZip').onclick();
+  drag('controls',summary,1,0,'escape');
+  assert.deepEqual([...run('selectedFields()')],summary);
+  drag('controls',summary,1,0);
+  drag('reportControls',summary,4,0);
+  drag('zipControls',['json','csv','md','pdf','png'],3,0);
+  assert.deepEqual([...run('exportPages')],[1]);
+  assert.ok(run("controls.get('token').actions.handle.hidden"));
+  assert.ok(run("controls.get('format').actions.up.disabled"));
+  assert.match(run("controls.get('format').actions.down.title"),/Переместить ниже/);
+  get('language').value='en';
+  get('language').onchange();
+  assert.match(run("controls.get('format').actions.down.title"),/Move down/);
+  run("zipControls.get('png').actions.up.onclick();reportControls.get('warning_count').actions.down.onclick()");
+  const normal=JSON.parse(run('JSON.stringify(exportProfile())'));
+  assert.deepEqual(normal.fields,['format','platform',...summary.slice(2)]);
+  assert.deepEqual(normal.reportFields,['platform','warning_count','format','structure_valid','field_count']);
+  assert.deepEqual(normal.zipFormats,['pdf','json','csv','png','md']);
+  assert.deepEqual(Object.keys(JSON.parse(run('exportText()'))[0]),[...metadata,...normal.fields]);
+  assert.deepEqual([...run('visualKeys()')],normal.reportFields);
+  assert.equal(stored,beforeOrder);
+  get('clear').onclick();
+  assert.deepEqual([...run('selectedFields()')],summary);
+  run('applyProfile(localEntries[0].profile)');
+  assert.deepEqual(JSON.parse(run('JSON.stringify(exportProfile())')),reordered);
+  get('example').onclick();
+  get('layout').value='custom';
+  get('layout').onchange();
+  run("controls.get('token').actions.up.onclick()");
+  assert.deepEqual([...run('visualKeys()')],['token','url']);
+  assert.equal(get('pngPage').value,'0');
+  assert.equal(stored,beforeOrder);
   const merge=run('mergeSettings');
   assert.equal(merge(legacy,edited,new Map([['format','incoming']])).redacted,true);
   assert.equal(merge({...edited,redacted:false},legacy,new Map([['redacted','incoming']])).redacted,true);

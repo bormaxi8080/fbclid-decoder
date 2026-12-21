@@ -280,6 +280,8 @@ On Windows, double-click the file or open it from the browser's File menu.
 
 **Redact exports** limits all formats to `platform`, `format`, `structure_valid`, `field_count` and `warning_count`. Choose text columns and visual report fields separately in this mode. Custom tables also keep record and token numbers, status, generic error, version, UTC analysis time, redaction flag and interpretation basis.
 
+To reorder checked entries in **Choose fields**, **PNG, PDF and ZIP fields** or **ZIP formats**, drag **⠿** with a mouse or finger or use the ↑ and ↓ buttons. Press `Esc` to cancel a drag. The preview reflects the report field order. Metadata stays first. Files are written to the ZIP in the chosen order, though archive viewers may sort by name. Save the settings to reuse the order. Applying a profile and reordering fields leaves the stored profile unchanged until you save.
+
 Open **Export profiles**, enter a name and choose **Save settings**. The browser stores the name and current settings locally. Select a profile and choose **Apply** to use it. To rename it, edit the name and choose **Rename**. Saving under an existing name asks before replacing its settings. **Delete** asks for confirmation and leaves the current settings unchanged. **Clear** keeps saved profiles. No profile is applied automatically when the page opens.
 
 Use neutral names up to 80 characters. Screenshot mode shows numbers instead of saved names. Browser storage is shared by pages of the same origin, including other projects on the same GitHub Pages host. Clearing site data can remove profiles. Storage may be unavailable for offline files or private windows.

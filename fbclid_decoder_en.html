@@ -13,7 +13,13 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
 #columns,#reportFields,#zipFormats,#profiles {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
-.field-grid {display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+.field-grid {display:grid;column-gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));max-height:24rem;overflow:auto;margin:.5rem 0;padding:.2rem}
+.field-grid>small {grid-column:1/-1;color:var(--os-muted,inherit);margin-bottom:.35rem}
+.field-grid>div {min-width:0}
+.field-grid>.ordered {display:flex;align-items:center;flex-wrap:wrap;gap:.25rem;grid-column:1/-1;padding:.2rem 0;border-bottom:1px solid var(--os-border,#8885)}
+.field-grid>.ordered label {flex:1 1 7rem;min-width:0}
+.field-grid button {min-height:44px;min-width:44px;padding:.35rem}
+.field-grid button[hidden] {display:none}
 .field-grid label {display:flex;align-items:center;gap:.6rem;margin:0;min-height:44px;padding:.4rem;cursor:pointer;overflow-wrap:anywhere}
 .field-grid label:has(:disabled) {cursor:not-allowed;opacity:.6}
 .field-grid input {flex:none}
@@ -37,11 +43,11 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #transferChoices .mergeItems label {flex:1 1 7rem;min-width:0;padding:.25rem 0}
 #transferChoices .mergeItems button {padding:.35rem;min-width:44px;min-height:44px}
 #transferChoices .mergeItems button[hidden] {display:none}
-#transferChoices .dragHandle:not([hidden]) {display:grid;place-items:center;order:-1;width:44px;height:44px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:24px/1 system-ui;color:var(--os-accent,var(--accent))}
-#transferChoices [data-dragging] {opacity:.62;outline:1px dashed currentColor}
-#transferChoices [data-dragging] .dragHandle:not([hidden]) {cursor:grabbing}
-#transferChoices [data-drop="before"] {box-shadow:inset 0 3px var(--os-accent,var(--accent))}
-#transferChoices [data-drop="after"] {box-shadow:inset 0 -3px var(--os-accent,var(--accent))}
+:is(#transferChoices,.field-grid) .dragHandle:not([hidden]) {display:grid;place-items:center;order:-1;width:44px;height:44px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:24px/1 system-ui;color:var(--os-accent,var(--accent))}
+:is(#transferChoices,.field-grid) [data-dragging] {opacity:.62;outline:1px dashed currentColor}
+:is(#transferChoices,.field-grid) [data-dragging] .dragHandle:not([hidden]) {cursor:grabbing}
+:is(#transferChoices,.field-grid) [data-drop="before"] {box-shadow:inset 0 3px var(--os-accent,var(--accent))}
+:is(#transferChoices,.field-grid) [data-drop="after"] {box-shadow:inset 0 -3px var(--os-accent,var(--accent))}
 #transferChoices .difference select {margin-top:.35rem;display:block}
 #transferChoices small:not([hidden]) {display:block;color:var(--os-muted,inherit)}
 #transferCount {font-weight:600}
@@ -51,7 +57,6 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #profileName {font:inherit;color:inherit;background:var(--os-panel,transparent);padding:.5rem .75rem;border:1px solid var(--os-border,#888);border-radius:10px}
 #profiles button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
 #profileStatus {display:block;margin-top:.6rem;font-weight:600}
-#zipChoices {display:flex;flex-wrap:wrap;gap:.5rem 1rem}
 #reportFields summary,#zipFormats summary,#profiles summary {cursor:pointer;font-weight:700}
 #reportCount,#zipTypes {display:inline-block;margin-inline-start:.5rem;color:var(--os-muted,inherit);font-size:.92em}
 #count {font-weight:600}
@@ -83,7 +88,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.10.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.11.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -184,7 +189,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.10.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.11.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -660,24 +665,101 @@ const fullFields={...summaryFields,
   authenticity_verified:['Verified','Подлинность проверена'],app_ids:['App IDs','Идентификаторы приложений'],
   timestamps:['Timestamps','Метки времени'],diagnostic:['Diagnostic','Диагностика']
 };
-function fieldControls(container,fields,onchange) {
+let cancelDrag=null;
+function moved(keys,index,target) {
+  const next=keys.slice();
+  next.splice(index,1);
+  next.splice(target,0,keys[index]);
+  return next;
+}
+function orderActions(row,input,viewport,selectedRows,move) {
+  function arrow(delta) {
+    const button=el('button',delta<0?'↑':'↓',row);
+    button.type='button';
+    button.dataset.move=delta<0?'up':'down';
+    button.onclick=()=>{
+      const rows=selectedRows(), index=rows.indexOf(row), target=index+delta;
+      if(index<0 || target<0 || target>=rows.length) return;
+      move(target);
+      (button.disabled?input:button).focus?.();
+    };
+    return button;
+  }
+  const up=arrow(-1),down=arrow(1);
+  const handle=el('span','⠿',row);
+  handle.className='dragHandle';
+  handle.setAttribute('aria-hidden','true');
+  handle.onpointerdown=event=>{
+    const rows=selectedRows();
+    startDrag(event,handle,viewport,rows,rows.indexOf(row),move);
+  };
+  return {up,down,handle,sync(text,index,count){
+    handle.hidden=index<0 || count<2;
+    up.hidden=down.hidden=index<0;
+    up.disabled=index<=0;
+    down.disabled=index<0 || index===count-1;
+    handle.title=tr('dragItem')+' · '+text;
+    for(const button of [up,down]) {
+      button.title=tr(button===up?'moveEarlier':'moveLater')+' · '+text;
+      button.setAttribute('aria-label',button.title);
+    }
+  }};
+}
+function fieldControls(container,fields,onchange,list) {
   const controls=new Map();
+  const hint=el('small',null,container);
+  let keys=[];
+  const rows=()=>keys.map(key=>controls.get(key).row);
+  controls.syncOrder=selected=>{
+    const changed=keys.join()!==selected.join();
+    keys=selected.slice();
+    hint.hidden=keys.length<2;
+    hint.textContent=tr('dragHint');
+    if(changed) {
+      cancelDrag?.();
+      const focused=document.activeElement;
+      container.replaceChildren();
+      container.append(hint);
+      for(const key of new Set([...keys,...controls.keys()])) container.append(controls.get(key).row);
+      if(focused && container.contains?.(focused)) focused.focus({preventScroll:true});
+    }
+    for(const [key,{row,title,actions}] of controls) {
+      const index=keys.indexOf(key);
+      row.className=index<0?'':'ordered';
+      actions.sync(title.textContent,index,keys.length);
+    }
+  };
   for(const key of Object.keys(fields)) {
-    const label=el('label',null,container);
+    const row=el('div',null,container);
+    const label=el('label',null,row);
     const input=el('input',null,label);
     input.type='checkbox';
     input.value=key;
     input.checked=Object.hasOwn(summaryFields,key);
-    input.onchange=onchange;
+    input.onchange=()=>onchange(false);
     const caption=el('span',null,label);
     const title=el('span',null,caption);
     if(fields===fullFields) el('code',key,caption);
-    controls.set(key,{input,title});
+    const actions=orderActions(row,input,container,rows,target=>{
+      const index=keys.indexOf(key);
+      if(index<0 || target<0 || target>=keys.length || index===target) return;
+      const next=moved(keys,index,target);
+      // Only replace the selected slots, keeping deferred private fields in place.
+      const order=orderedKeys([...controls.keys()],profileOrder?.[list]);
+      let position=0;
+      profileOrder={...profileOrder,[list]:order.map(k=>keys.includes(k)?next[position++]:k)};
+      onchange(true);
+    });
+    controls.set(key,{input,title,row,actions});
   }
   return controls;
 }
-const controls=fieldControls($('choices'),fullFields,()=>syncColumns(true));
-const reportControls=fieldControls($('reportChoices'),summaryFields,changeReportFields);
+const controls=fieldControls($('choices'),fullFields,reorder=>{
+  if(reorder!==true) return syncColumns(true);
+  syncColumns();
+  if(current && !redacting()) updatePngPages(Number($('pngPage').value)||0,tableRows(current).length);
+},'fields');
+const reportControls=fieldControls($('reportChoices'),summaryFields,changeReportFields,'reportFields');
 let reportKeys=Object.keys(summaryFields), detailSheets=null;
 function visualKeys() {
   return redacting()?reportKeys:$('layout').value==='custom'?selectedFields():Object.keys(fullFields);
@@ -689,6 +771,7 @@ function syncReportFields() {
     input.checked=reportKeys.includes(key);
     title.textContent=summaryFields[key][$('language').value==='ru'?1:0];
   }
+  reportControls.syncOrder(reportKeys);
   $('png').disabled=!current || !visualKeys().length;
   syncPageSelection(true);
   updatePreview();
@@ -748,7 +831,9 @@ function syncColumns(refreshPages=false) {
     input.disabled=!allowed.includes(key);
     if(input.disabled) input.checked=false;
   }
-  const n=selectedFields().length;
+  const selected=selectedFields();
+  controls.syncOrder(selected);
+  const n=selected.length;
   $('count').textContent=n ? tr('selected')+' '+n+' / '+allowed.length : tr('empty');
   $('save').disabled=$('copy').disabled=!current || (custom && !n);
   if(refreshPages && current) {
@@ -1348,7 +1433,7 @@ function downloadCollection(profiles) {
 }
 let transfer=null;
 function closeTransfer() {
-  transfer?.cancelDrag?.();
+  cancelDrag?.();
   transfer=null;
   $('transfer').hidden=true;
   $('transferChoices').replaceChildren();
@@ -1385,13 +1470,12 @@ function mergeSettings(saved,incoming,take) {
   return result;
 }
 // Pointer capture keeps the gesture local. Only a completed drop changes the draft.
-function startMergeDrag(event,handle,rows,from,commit) {
+function startDrag(event,handle,viewport,rows,from,commit) {
   if(!event.isPrimary || event.button!==0 || from<0 || rows.length<2) return;
   const {pointerId,clientY:startY}=event;
-  const viewport=$('transferChoices');
-  transfer.cancelDrag?.();
+  cancelDrag?.();
   handle.setPointerCapture(pointerId);
-  transfer.cancelDrag=cancel;
+  cancelDrag=cancel;
   event.preventDefault();
   let x=event.clientX,y=startY,target=-1,frame=null,active=false;
   function preview() {
@@ -1428,7 +1512,7 @@ function startMergeDrag(event,handle,rows,from,commit) {
     preview();
   }
   function cancel() {
-    delete transfer.cancelDrag;
+    cancelDrag=null;
     if(frame!==null) cancelAnimationFrame(frame);
     delete rows[from].dataset.dragging;
     if(target>=0) delete rows[target].dataset.drop;
@@ -1462,9 +1546,7 @@ function mergeItems(line,key,label,saved,incoming,selected,onchange) {
   function moveItem(item,target) {
     const index=order.indexOf(item);
     if(index<0 || target<0 || target>=order.length || index===target) return;
-    order=order.slice();
-    order.splice(index,1);
-    order.splice(target,0,item);
+    order=moved(order,index,target);
     render();
     onchange(order);
   }
@@ -1474,12 +1556,8 @@ function mergeItems(line,key,label,saved,incoming,selected,onchange) {
     group.append(legend);
     if(order.length>1) group.append(hint);
     for(const item of new Set([...order,...items])) {
-      const {row,up,down,handle}=rows.get(item);
-      const index=order.indexOf(item);
-      handle.hidden=index<0 || order.length<2;
-      up.hidden=down.hidden=index<0;
-      up.disabled=index<=0;
-      down.disabled=index<0 || index===order.length-1;
+      const {row,text,actions}=rows.get(item);
+      actions.sync(text,order.indexOf(item),order.length);
       group.append(row);
     }
   }
@@ -1500,26 +1578,9 @@ function mergeItems(line,key,label,saved,incoming,selected,onchange) {
     const caption=el('span',text,check);
     const origin=saved.includes(item)?(incoming.includes(item)?'mergeBoth':'mergeOnlySaved'):'mergeOnlyIncoming';
     el('small',tr(origin),caption);
-    function moveButton(delta) {
-      const button=el('button',delta<0?'↑':'↓',row);
-      button.type='button';
-      button.dataset.move=delta<0?'up':'down';
-      button.title=tr(delta<0?'moveEarlier':'moveLater')+' · '+text;
-      button.setAttribute('aria-label',button.title);
-      button.onclick=()=>{
-        moveItem(item,order.indexOf(item)+delta);
-        (button.disabled?input:button).focus?.();
-      };
-      return button;
-    }
-    const up=moveButton(-1),down=moveButton(1);
-    const handle=el('span','⠿',row);
-    handle.className='dragHandle';
-    handle.title=tr('dragItem')+' · '+text;
-    handle.setAttribute('aria-hidden','true');
-    handle.onpointerdown=event=>startMergeDrag(event,handle,order.map(k=>rows.get(k).row),
-      order.indexOf(item),target=>moveItem(item,target));
-    rows.set(item,{row,up,down,handle});
+    const actions=orderActions(row,input,$('transferChoices'),()=>order.map(k=>rows.get(k).row),
+      target=>moveItem(item,target));
+    rows.set(item,{row,text,actions});
   }
   render();
   return group;
@@ -1627,7 +1688,7 @@ function copyName(name,reserved) {
 // Use one plan for preview and commit. Reserve original names before assigning suffixes.
 function updateTransfer() {
   if(!transfer) return;
-  transfer.cancelDrag?.();
+  cancelDrag?.();
   const {choices,importing}=transfer;
   const fallback=$('conflictPolicy').value;
   const selected=choices.filter(c=>c.input.checked);
@@ -1877,7 +1938,7 @@ $('pageRanges').onblur=()=>{
 const zipLabels={json:'JSON',csv:'CSV',md:'Markdown',pdf:'PDF',png:'PNG'};
 const zipControls=fieldControls($('zipChoices'),zipLabels,()=>{
   setZipTypes(Object.keys(zipLabels).filter(key=>zipControls.get(key).input.checked));
-});
+},'zipFormats');
 let zipTypes=['png'];
 for(const [key,{title}] of zipControls) title.textContent=zipLabels[key];
 function setZipTypes(types) {
@@ -1889,6 +1950,7 @@ $('noZip').onclick=()=>setZipTypes([]);
 
 function syncPageSelection(keepDraft=false) {
   for(const [key,{input}] of zipControls) input.checked=zipTypes.includes(key);
+  zipControls.syncOrder(zipTypes);
   $('zipTypes').textContent=zipTypes.length?zipTypes.map(key=>zipLabels[key]).join(', '):tr('noFormats');
   if(!keepDraft) rangeError='';
   exportPages=rangeError?[]:pageInputs.flatMap(({input},i)=>input.checked?[i]:[]);

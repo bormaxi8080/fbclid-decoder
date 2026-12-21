@@ -195,6 +195,14 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     await page.selectOption('#layout','custom');
     assert.equal(await page.locator('#choices input:enabled').count(),5);
     assert.equal(await page.locator('#choices input:disabled').count(),13);
+    const orderRow=(id,key)=>page.locator('#'+id+' > .ordered').filter({has:page.locator('input[value="'+key+'"]')});
+    if(scale===100) {
+      const source=orderRow('choices','format').locator('.dragHandle');
+      await source.evaluate(el=>el.scrollIntoView({block:'center'}));
+      await source.dragTo(orderRow('choices','platform').locator('.dragHandle'));
+      assert.ok(await orderRow('choices','format').locator('[data-move=up]').isDisabled());
+      await orderRow('choices','format').locator('[data-move=down]').click();
+    }
     await page.click('#noColumns');
     assert.ok(await page.isDisabled('#save') && await page.isDisabled('#copy'));
     await page.check('#choices input[value=platform]');
@@ -244,6 +252,10 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       assert.deepEqual(await pdf([810]),singlePdf);
       assert.deepEqual(await zip([['fbclid-redacted.png',single]]),singleZip);
       await page.click('#reportFields summary');
+      await orderRow('reportChoices','format').locator('[data-move=up]').click();
+      assert.notDeepEqual(await previewBytes(),single);
+      await orderRow('reportChoices','format').locator('[data-move=down]').click();
+      assert.deepEqual(await previewBytes(),single);
       await page.click('#noReport');
       assert.equal(await page.locator('#previewCanvas').evaluate(c=>c.width),0);
       for(const id of ['png','zip','pdf']) assert.ok(await page.isDisabled('#'+id));
@@ -307,6 +319,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await page.click('#noZip');
       assert.ok(await page.isDisabled('#zip') && await page.isEnabled('#pdf'));
       await page.click('#allZip');
+      await orderRow('zipChoices','csv').locator('[data-move=up]').click();
+      assert.match(await page.textContent('#zipTypes'),/^CSV, JSON/);
+      await orderRow('zipChoices','csv').locator('[data-move=down]').click();
       await zip([['fbclid-redacted.pdf',reportPdf],[first,firstPng],[last,lastPng]],true);
       assert.equal(await page.inputValue('#pngPage'),'2');
       await page.click('#profiles summary');
