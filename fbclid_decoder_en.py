@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.4.0'
+VERSION = '2.5.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -569,6 +569,8 @@ class RussianParser(argparse.ArgumentParser):
                 message = f'Укажите значение параметра {name}'
             elif name == '--format':
                 message = 'Для --format выберите json, csv, markdown, png, pdf или zip'
+            elif name == '--on-conflict':
+                message = 'Для --on-conflict выберите skip, rename, replace или error'
             elif name == '--lang':
                 message = 'Для --lang выберите en или ru'
             else:
@@ -1128,6 +1130,47 @@ def find_profile(profiles, name, ru):
     return entry
 
 
+def select_profiles(profiles, names, ru):
+    if not names:
+        return profiles
+    selected = {profile_name(name, ru).lower() for name in names}
+    if not selected.issubset(profiles):
+        raise ReportError('Не все выбранные профили найдены.' if ru else 'Some selected profiles were not found.')
+    return {key: entry for key, entry in profiles.items() if key in selected}
+
+
+def copy_name(name, reserved):
+    # Match the browser's 80 UTF-16 code units without splitting a surrogate pair.
+    number = 2
+    while True:
+        suffix = f' ({number})'
+        limit = 2 * (80 - len(suffix))
+        base = name.encode('utf-16-le')[:limit].decode('utf-16-le', errors='ignore').rstrip()
+        candidate = unicodedata.normalize('NFC', base + suffix)
+        if candidate.lower() not in reserved:
+            return candidate
+        number += 1
+
+
+def merge_profiles(profiles, incoming, args, ru):
+    conflicts = profiles.keys() & incoming.keys()
+    if conflicts and args.on_conflict == 'error':
+        raise ReportError('Совпадение имён. Импорт отменён.' if ru else 'Name conflict. Import cancelled.')
+    if conflicts and args.on_conflict in (None, 'replace'):
+        confirm_profile(args, len(conflicts), ru)
+    reserved = profiles.keys() | incoming.keys()
+    for key, entry in incoming.items():
+        if key in conflicts:
+            if args.on_conflict == 'skip':
+                continue
+            if args.on_conflict == 'rename':
+                name = copy_name(entry['name'], reserved)
+                entry = dict(entry, name=name)
+                key = name.lower()
+                reserved.add(key)
+        profiles[key] = entry
+
+
 def confirm_profile(args, target, ru):
     if args.yes:
         return
@@ -1164,10 +1207,10 @@ def update_profiles(args, profile, ru, *, incoming=None):
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             profiles = read_profiles(ru)
             if incoming is not None:
-                conflicts = len(profiles.keys() & incoming.keys())
-                if conflicts:
-                    confirm_profile(args, conflicts, ru)
-                profiles.update(incoming)
+                if args.on_conflict == 'skip' and incoming.keys() <= profiles.keys():
+                    yield
+                    return
+                merge_profiles(profiles, incoming, args, ru)
             elif args.rename_profile:
                 old, new = args.rename_profile
                 entry = find_profile(profiles, old, ru)
@@ -1200,10 +1243,16 @@ def manage_profiles(args, parser, ru):
     if args.yes and args.delete_profile is None and args.save_named_profile is None and args.import_profiles is None:
         parser.error('Флаг --yes подтверждает удаление или замену профилей' if ru else
                      'Use --yes to confirm profile deletion or replacement')
+    if args.select_profile and args.import_profiles is None and args.export_profiles is None:
+        parser.error('Для --select-profile укажите --export-profiles или --import-profiles' if ru else
+                     '--select-profile requires --export-profiles or --import-profiles')
+    if args.on_conflict is not None and args.import_profiles is None:
+        parser.error('Для --on-conflict укажите --import-profiles' if ru else
+                     '--on-conflict requires --import-profiles')
     if not commands:
         return False
     permitted = {'lang', 'list_profiles', 'rename_profile', 'delete_profile', 'yes',
-                 'export_profiles', 'import_profiles'}
+                 'export_profiles', 'import_profiles', 'select_profile', 'on_conflict'}
     if args.list_profiles:
         permitted.add('json')
     if commands > 1 or any(v is not None and v is not False for k, v in vars(args).items() if k not in permitted):
@@ -1219,12 +1268,13 @@ def manage_profiles(args, parser, ru):
             print('Нет сохранённых профилей.' if ru else 'No saved profiles.')
     elif args.export_profiles is not None:
         check_profile_paths(args, ru)
-        collection = dict(schema=COLLECTION_SCHEMA, profiles=list(read_profiles(ru).values()))
+        selected = select_profiles(read_profiles(ru), args.select_profile, ru)
+        collection = dict(schema=COLLECTION_SCHEMA, profiles=list(selected.values()))
         save_report(args.export_profiles, json.dumps(collection, ensure_ascii=False, indent=2))
     else:
         incoming = None
         if args.import_profiles is not None:
-            incoming = load_collection(args.import_profiles, ru)
+            incoming = select_profiles(load_collection(args.import_profiles, ru), args.select_profile, ru)
             if not incoming:
                 return True
         with update_profiles(args, None, ru, incoming=incoming):
@@ -1348,11 +1398,19 @@ def cli_parser(ru):
                          help='Показать имена профилей. С --json вывести массив' if ru else
                               'List profile names. Add --json for an array')
     manager.add_argument('--export-profiles', metavar='ФАЙЛ' if ru else 'FILE',
-                         help='Сохранить все именованные профили в одном JSON-файле'
-                         if ru else 'Export all named profiles to one JSON file')
+                         help='Сохранить именованные профили в одном JSON-файле'
+                         if ru else 'Export named profiles to one JSON file')
     manager.add_argument('--import-profiles', metavar='ФАЙЛ' if ru else 'FILE',
                          help='Добавить профили из JSON. Для замены совпадений в скриптах укажите --yes'
                          if ru else 'Merge profiles from JSON. Use --yes in scripts to replace matching names')
+    manager.add_argument('--select-profile', action='append', metavar=name,
+                         help='Выбрать профиль для переноса. Повторите для нескольких. По умолчанию все'
+                         if ru else 'Select one profile to transfer. Repeat for more. Default: all')
+    manager.add_argument('--on-conflict', choices=('skip', 'rename', 'replace', 'error'),
+                         help='При совпадении имён пропустить, создать копию, заменить с подтверждением '
+                              '(по умолчанию) или отменить импорт'
+                         if ru else 'On matching names skip, keep both, replace with confirmation '
+                                    '(default), or abort import')
     manager.add_argument('--rename-profile', nargs=2, metavar=('СТАРОЕ', 'НОВОЕ') if ru else ('OLD', 'NEW'),
                          help='Переименовать профиль' if ru else 'Rename a saved profile')
     manager.add_argument('--delete-profile', metavar=name,

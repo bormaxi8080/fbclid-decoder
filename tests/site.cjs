@@ -359,8 +359,11 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.doesNotMatch(saved,/example.com|IwY2|https:|2024/);
   await page.fill('#profileName','Summary');
   await page.click('#renameLocal');
+  await page.click('#chooseExport');
+  assert.ok(await page.isHidden('#conflictLabel'));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   const backupReady=page.waitForEvent('download');
-  await page.click('#exportProfiles');
+  await page.click('#finishTransfer');
   const backup=await backupReady;
   assert.equal(backup.suggestedFilename(),'fbclid-profiles.json');
   const collection=fs.readFileSync(await backup.path());
@@ -386,6 +389,13 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.ok(await page.isDisabled('#exportProfiles'));
   await page.selectOption('#format','md');
   await page.setInputFiles('#profilesFile',{name:'profiles.json',mimeType:'application/json',buffer:collection});
+  await page.waitForSelector('#finishTransfer:enabled');
+  assert.ok(await page.isDisabled('#exportProfiles'));
+  await page.click('#noTransfer');
+  assert.ok(await page.isDisabled('#finishTransfer'));
+  await page.check('#transferChoices input');
+  await page.selectOption('#conflictPolicy','rename');
+  await page.click('#finishTransfer');
   await page.waitForSelector('#exportProfiles:enabled');
   assert.match(await page.innerText('#profileStatus'),/импортированы/);
   assert.equal(await page.inputValue('#format'),'md');

@@ -479,16 +479,23 @@ Use `--list-profiles --json` for an array of names. In a terminal, deletion and 
 
 The CLI keeps `fbclid-decoder/profiles.json` under `XDG_CONFIG_HOME`, falling back to `APPDATA` on Windows or `$HOME/.config` elsewhere. Browser and CLI storage are separate. Use the two JSON commands above to transfer a single profile. Paths, page ranges and analysis data are excluded.
 
-### Transfer all named profiles
+### Transfer named profiles
 
-In **Export profiles**, choose **Download all profiles** to save `fbclid-profiles.json`. Use **Import profiles** in another browser, or use the same file in the CLI.
+Open **Export profiles**. **Download all profiles** still saves the entire collection. For a subset, use **Choose profiles to export**, check the names you want and choose **Download selected**. For import, choose **Import profiles**, open the JSON file and review the checked names. The list previews conflicts and proposed copy names before you choose **Import selected**. You can cancel without changing your profiles.
 
-    python3 fbclid_decoder_en.py --export-profiles fbclid-profiles.json
-    python3 fbclid_decoder_en.py --import-profiles fbclid-profiles.json
+    python3 fbclid_decoder_en.py --export-profiles fbclid-profiles.json --select-profile "Daily review" --select-profile "Selected"
+    python3 fbclid_decoder_en.py --import-profiles fbclid-profiles.json --select-profile "Daily review" --on-conflict rename
 
-The `fbclid-profiles/v1` collection contains the actual saved names, even in screenshot mode, and their settings. It excludes URLs, tokens, results and unsaved changes. Use neutral names. The single-profile JSON controls remain separate.
+Repeat `--select-profile` once per name. Without it, all profiles are included. Names are case-insensitive. An unknown name stops the command without writing changes. The `fbclid-profiles/v1` collection contains the actual saved names even in screenshot mode. It excludes input, results and unsaved changes. The single-profile controls remain available.
 
-Import merges profiles without applying them or deleting unrelated entries. Matching names are compared without regard to case. Confirm replacement or cancel the whole import. In scripts, add `--yes` to `--import-profiles` only when replacement is intended. A malformed profile or duplicate name within the file cancels the entire import.
+Choose one policy for all selected matching names. Other stored profiles and active report settings stay unchanged. The entire input file is validated before import, including unselected profiles. Invalid settings or duplicate names within the file cancel the import.
+
+| Matching names | `--on-conflict` | Effect |
+|---|---|---|
+| Replace with confirmation | `replace` (default) | Ask before overwriting. Scripts must add `--yes`. |
+| Skip matches | `skip` | Keep existing settings and add only new names. |
+| Keep both | `rename` | Give incoming copies the first available suffix, starting at ` (2)`. |
+| Cancel entire import | `error` | If any selected name matches, import nothing. |
 
 ### Export multiple formats in one run
 

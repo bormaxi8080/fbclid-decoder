@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.5.0] — 2026-12-21
+
+- Choose which named profiles to export or import. Preview conflicts in the browser or repeat `--select-profile` in the CLI. Use `--on-conflict` to skip, keep both, replace with confirmation or abort.
+
 ## [2.4.0] — 2026-12-21
 
 - Transfer all named profiles between the web app and CLI in one JSON file with `--export-profiles` and `--import-profiles`. Import validates the whole collection and asks before replacing matching names.
@@ -189,7 +193,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.4.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.5.0...main
+[2.5.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.1.0...v2.2.0

@@ -103,3 +103,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.2.0 — Add a local profile manager and test persistence, privacy, conflicts, deletion, storage errors and both languages.
 - [x] 2.3.0 — Add a bilingual named profile manager to the CLI. Test persistence, confirmation, file exchange, redaction, overrides and failed writes.
 - [x] 2.4.0 — Add bulk JSON profile transfer to both interfaces. Test round trips, conflicts, invalid files, storage errors and both languages.
+- [x] 2.5.0 — Support selective profile transfers and matching-name policies in both interfaces. Test collisions, partial selections, long names, cancellation and both languages.

@@ -64,6 +64,47 @@ class Profiles(unittest.TestCase):
         self.assertTrue(self.cli('--use-profile', 'Сводка', '--example').stdout.splitlines()[0].endswith('platform'))
         self.assertNotIn('url', json.loads(self.cli('--use-profile', 'Selected', '--example').stdout)[0])
 
+    def test_select_profiles_and_conflicts(self):
+        for name in ('Обзор', 'Обзор (2)', 'Test, 1', 'Other'):
+            self.cli('--save-named-profile', name, '--redacted')
+        pick = ['--select-profile', 'ОБЗОР', '--select-profile', 'Test, 1', '--select-profile', 'обзор (2)']
+        self.cli('--export-profiles', self.profile, *pick)
+        data = json.loads(self.profile.read_bytes())
+        self.assertEqual([e['name'] for e in data['profiles']], ['Обзор', 'Обзор (2)', 'Test, 1'])
+        self.cli('--delete-profile', 'Test, 1', '--yes')
+        self.cli('--delete-profile', 'Обзор (2)', '--yes')
+        self.cli('--save-named-profile', 'Обзор', '--yes')
+        original = self.store.read_bytes()
+        cmd = ['--import-profiles', self.profile]
+        for lang in ('ru', 'en'):
+            for options in (['--on-conflict', 'error'], ['--on-conflict', 'replace'],
+                            ['--select-profile', 'missing'], ['--on-conflict', 'unknown']):
+                self.cli('--lang', lang, *cmd, *options, code=2)
+                self.assertEqual(self.store.read_bytes(), original)
+        self.cli(*cmd, '--on-conflict', 'skip', '--select-profile', 'обзор', '--select-profile', 'Test, 1')
+        entries = json.loads(self.store.read_bytes())
+        self.assertEqual([e['name'] for e in entries], ['Обзор', 'Other', 'Test, 1'])
+        self.assertFalse(entries[0]['profile']['redacted'])
+        self.cli(*cmd, '--on-conflict', 'rename', '--select-profile', 'Обзор', '--select-profile', 'Обзор (2)')
+        named = {e['name']: e['profile'] for e in json.loads(self.store.read_bytes())}
+        self.assertEqual(set(named), {'Обзор', 'Other', 'Test, 1', 'Обзор (2)', 'Обзор (3)'})
+        self.assertTrue(named['Обзор (3)']['redacted'])
+        self.assertFalse(named['Обзор']['redacted'])
+        self.cli(*cmd, '--on-conflict', 'replace', '--yes', '--select-profile', 'обзор')
+        self.assertTrue(json.loads(self.store.read_bytes())[0]['profile']['redacted'])
+
+    def test_transfer_options_and_long_names(self):
+        name = 'x'*75 + '😀abc'
+        self.cli('--save-named-profile', name)
+        self.cli('--export-profiles', self.profile)
+        backup = self.profile.read_bytes()
+        for options in (['--export-profiles', self.profile, '--select-profile', 'not found'],
+                        ['--select-profile', name], ['--on-conflict', 'skip', '--export-profiles', self.profile]):
+            self.cli(*options, code=2)
+            self.assertEqual(self.profile.read_bytes(), backup)
+        self.cli('--import-profiles', self.profile, '--on-conflict', 'rename')
+        self.assertEqual(json.loads(self.store.read_bytes())[1]['name'], 'x'*75+' (2)')
+
     def test_collection_validation_and_storage_protection(self):
         self.cli('--save-named-profile', 'Original')
         old = self.store.read_bytes()

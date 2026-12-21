@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.5.0] — 2026-12-21
+
+- При экспорте и импорте можно выбирать именованные профили. В браузере видны совпадения и будущие имена копий. В CLI используйте `--select-profile` и `--on-conflict` для пропуска, сохранения обеих версий, замены с подтверждением или отмены.
+
 ## [2.4.0] — 2026-12-21
 
 - Все именованные профили можно перенести между браузером и CLI одним JSON-файлом. Команды `--export-profiles` и `--import-profiles` поддерживают общий формат. Перед импортом проверяется весь набор, замена совпадений требует подтверждения.
@@ -189,7 +193,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.4.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.5.0...main
+[2.5.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.1.0...v2.2.0

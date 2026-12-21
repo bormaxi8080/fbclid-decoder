@@ -21,6 +21,14 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .selection {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}
 #localProfiles {margin-block:1rem;padding-bottom:1rem;border-bottom:1px solid var(--os-border,#8888)}
 #localProfiles label {display:grid;gap:.3rem;flex:1 1 16rem;min-width:0;margin:0}
+#transfer {min-width:0;margin:.8rem 0;padding:.8rem;border:1px solid var(--os-border,#8888);border-radius:10px}
+#transfer legend {font-weight:700;max-width:100%}
+#transferChoices {max-height:18rem;overflow:auto;margin:.5rem 0}
+#transferChoices label {display:flex;align-items:center;gap:.6rem;min-height:44px;overflow-wrap:anywhere;cursor:pointer}
+#transferChoices input {flex:none}
+#transferChoices small {display:block;color:var(--os-muted,inherit)}
+#transferCount {font-weight:600}
+#localProfiles #conflictLabel[hidden] {display:none}
 #localProfiles .selection {align-items:end}
 #localProfiles select,#profileName {box-sizing:border-box;min-width:0;width:100%;min-height:44px;text-overflow:ellipsis}
 #profileName {font:inherit;color:inherit;background:var(--os-panel,transparent);padding:.5rem .75rem;border:1px solid var(--os-border,#888);border-radius:10px}
@@ -58,7 +66,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.4.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.5.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -94,10 +102,31 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small id="profileNote" data-ru="Сохраняются только имя, форматы, поля, фильтры и режим обезличивания. Не включайте личные данные в имя. Для переименования выберите профиль и измените имя.">Only the name, formats, fields, filters and redaction setting are saved. Keep personal data out of names. To rename a profile, select it and edit its name.</small>
 <div class="selection">
 <button id="exportProfiles" data-ru="Скачать все профили" disabled>Download all profiles</button>
+<button id="chooseExport" data-ru="Выбрать для экспорта" disabled>Choose profiles to export</button>
 <input type="file" hidden id="profilesFile" accept=".json,application/json">
 <button id="importProfiles" data-ru="Импортировать профили">Import profiles</button>
 </div>
-<small data-ru="Общий JSON-файл содержит имена и настройки всех сохранённых профилей. Импорт добавляет их в список без применения. Для замены совпадений потребуется подтверждение.">The JSON collection includes all saved names and settings. Import adds profiles without applying them. Replacing matching names requires confirmation.</small>
+<small data-ru="JSON содержит настоящие имена и настройки выбранных профилей. Импорт не меняет текущий отчёт.">JSON includes the actual names and settings of selected profiles. Import leaves the current report unchanged.</small>
+<fieldset id="transfer" hidden>
+<legend id="transferTitle"></legend>
+<div class="selection">
+<button id="allTransfer" data-ru="Выбрать все">Select all</button>
+<button id="noTransfer" data-ru="Снять все">Deselect all</button>
+<span id="transferCount" role="status"></span>
+</div>
+<div id="transferChoices"></div>
+<label id="conflictLabel"><span data-ru="При совпадении имён">Matching names</span>
+<select id="conflictPolicy">
+<option value="replace" data-ru="Заменить с подтверждением">Replace with confirmation</option>
+<option value="skip" data-ru="Пропустить совпадения">Skip matches</option>
+<option value="rename" data-ru="Сохранить обе версии">Keep both</option>
+<option value="error" data-ru="Отменить весь импорт">Cancel entire import</option>
+</select></label>
+<div class="selection">
+<button id="finishTransfer" class="primary" disabled></button>
+<button id="cancelTransfer" data-ru="Отмена">Cancel</button>
+</div>
+</fieldset>
 <small id="localNotice" class="warn" role="status"></small>
 </div>
 <small data-ru="Один профиль для браузера или Python CLI. Загрузка применяет настройки и выбирает все подходящие страницы.">Single profile for browser or Python CLI. Loading applies the settings and selects all matching pages.</small>
@@ -137,7 +166,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.4.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.5.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -504,6 +533,17 @@ const messages = {
   noMatches:['No matches. Change or reset the filters.','Совпадений нет. Измените или сбросьте фильтры.'],
   collectionError:['Cannot import profiles. Check the JSON file and make sure names are unique.',
     'Не удалось импортировать профили. Проверьте JSON-файл и уникальность имён.'],
+  transferExport:['Profiles to export','Профили для экспорта'],
+  transferImport:['Profiles to import','Профили для импорта'],
+  downloadSelected:['Download selected','Скачать выбранные'],
+  importSelected:['Import selected','Импортировать выбранные'],
+  transferMatches:['Matching names','Совпадений'],
+  transferSkip:['Skip','Пропустить'],
+  transferReplace:['Replace existing','Заменить существующий'],
+  transferRename:['Save a copy','Сохранить копию'],
+  transferError:['Name conflict','Имя занято'],
+  transferBlocked:['Name conflict. Import cancelled.','Совпадение имён. Импорт отменён.'],
+  transferSkipped:['All selected profiles were skipped.','Все выбранные профили пропущены.'],
   collectionReplace:['Replace profiles with matching names','Заменить профили с совпадающими именами'],
   collectionCancelled:['Import cancelled.','Импорт отменён.'],
   collectionImported:['Profiles imported. Current settings are unchanged.','Профили импортированы. Текущие настройки не изменились.'],
@@ -713,6 +753,7 @@ function translate() {
   syncScreen();
   showProfileStatus(profileStatus);
   renderLocalProfiles();
+  updateTransfer();
   syncColumns();
   if ($('out').childElementCount) {
     const expanded=Array.from($('out').children,child=>child.open);
@@ -1131,6 +1172,7 @@ function cleanProfileName(value) {
   return name.length<=80 && !/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069\ud800-\udfff]/u.test(name)?name:'';
 }
 function resetLocalSelection() {
+  closeTransfer();
   $('profileList').value='';
   $('profileName').value='';
   syncLocalButtons();
@@ -1140,7 +1182,7 @@ function syncLocalButtons() {
   $('applyLocal').disabled=$('deleteLocal').disabled=$('renameLocal').disabled=!selected;
   $('saveLocal').disabled=$('profileName').disabled=!!localProblem;
   $('importProfiles').disabled=!!localProblem;
-  $('exportProfiles').disabled=$('profileList').disabled=!!localProblem || !localEntries.length;
+  $('chooseExport').disabled=$('exportProfiles').disabled=$('profileList').disabled=!!localProblem || !localEntries.length;
 }
 function localLabel(index) {
   return screenMode()?tr('localMasked')+' '+(index+1):localEntries[index].name;
@@ -1200,6 +1242,7 @@ function commitLocal(entries,index,status) {
     return;
   }
   profileTicket++;
+  closeTransfer();
   localEntries=entries;
   renderLocalProfiles();
   $('profileList').value=index<0?'':String(index+1);
@@ -1255,16 +1298,120 @@ globalThis.addEventListener?.('storage',event=>{
   }
 });
 const collectionSchema='fbclid-profiles/v1';
-$('exportProfiles').onclick=()=>{
-  if(!localEntries.length || localProblem) return;
-  const data={schema:collectionSchema,profiles:localEntries};
+function downloadCollection(profiles) {
+  const data={schema:collectionSchema,profiles};
   download(textBlob('json',JSON.stringify(data,null,2)),'fbclid-profiles.json');
+}
+let transfer=null;
+function closeTransfer() {
+  transfer=null;
+  $('transfer').hidden=true;
+  $('transferChoices').replaceChildren();
+}
+function openTransfer(entries,importing) {
+  closeTransfer();
+  showProfileStatus('');
+  $('conflictLabel').hidden=!importing;
+  $('conflictPolicy').value='replace';
+  const choices=entries.map(entry=>{
+    const label=el('label',null,$('transferChoices'));
+    const input=el('input',null,label);
+    input.type='checkbox';
+    input.checked=true;
+    input.onchange=changeTransfer;
+    const caption=el('span',null,label);
+    return {entry,input,title:el('span',null,caption),note:el('small',null,caption)};
+  });
+  transfer={choices,importing};
+  $('transfer').hidden=false;
+  updateTransfer();
+  $('allTransfer').focus?.();
+}
+function copyName(name,reserved) {
+  for(let number=2;;number++) {
+    const suffix=' ('+number+')';
+    let base=name.slice(0,80-suffix.length);
+    if(/[\ud800-\udbff]$/.test(base)) base=base.slice(0,-1);
+    const candidate=(base.trimEnd()+suffix).normalize('NFC');
+    if(!reserved.has(candidate.toLowerCase())) return candidate;
+  }
+}
+// Use one plan for preview and commit. Reserve original names before assigning suffixes.
+function updateTransfer() {
+  if(!transfer) return;
+  const {choices,importing}=transfer;
+  const policy=$('conflictPolicy').value;
+  const selected=choices.filter(c=>c.input.checked);
+  const merged=new Map(localEntries.map(entry=>[entry.name.toLowerCase(),entry]));
+  const reserved=new Set([...merged.keys(),...selected.map(c=>c.entry.name.toLowerCase())]);
+  let conflicts=0;
+  choices.forEach(({entry,input,title,note},i)=>{
+    title.textContent=screenMode()?tr('localMasked')+' '+(i+1):entry.name;
+    note.textContent='';
+    if(!importing || !input.checked) return;
+    const key=entry.name.toLowerCase();
+    if(!merged.has(key)) {
+      merged.set(key,entry);
+      return;
+    }
+    conflicts++;
+    if(policy==='rename') {
+      const name=copyName(entry.name,reserved);
+      reserved.add(name.toLowerCase());
+      merged.set(name.toLowerCase(),{name,profile:entry.profile});
+      note.textContent=screenMode()?tr('transferRename'):'→ '+name;
+    } else if(policy==='replace') {
+      merged.set(key,entry);
+      note.textContent=tr('transferReplace');
+    } else note.textContent=tr(policy==='skip'?'transferSkip':'transferError');
+  });
+  $('transferTitle').textContent=tr(importing?'transferImport':'transferExport');
+  $('transferCount').textContent=tr('selected')+' '+selected.length+' / '+choices.length+
+    (importing?' · '+tr('transferMatches')+' '+conflicts:'');
+  $('finishTransfer').disabled=!selected.length;
+  $('finishTransfer').textContent=tr(importing?'importSelected':'downloadSelected');
+  return {selected,merged,conflicts,policy};
+}
+function changeTransfer() {
+  showProfileStatus('');
+  updateTransfer();
+}
+function markTransfer(checked) {
+  for(const {input} of transfer.choices) input.checked=checked;
+  changeTransfer();
+}
+$('allTransfer').onclick=()=>markTransfer(true);
+$('noTransfer').onclick=()=>markTransfer(false);
+$('conflictPolicy').onchange=changeTransfer;
+$('cancelTransfer').onclick=()=>{closeTransfer();showProfileStatus('')};
+$('finishTransfer').onclick=()=>{
+  if(!transfer || localProblem) return;
+  const {selected,merged,conflicts,policy}=updateTransfer();
+  if(!selected.length) return;
+  if(!transfer.importing) {
+    downloadCollection(selected.map(c=>c.entry));
+    closeTransfer();
+    return;
+  }
+  if(conflicts && policy==='error') return showProfileStatus('transferBlocked');
+  if(policy==='skip' && selected.length===conflicts) return showProfileStatus('transferSkipped');
+  if(conflicts && policy==='replace' && !confirm(tr('collectionReplace')+' ('+conflicts+')?'))
+    return showProfileStatus('collectionCancelled');
+  commitLocal([...merged.values()],-1,'collectionImported');
+};
+$('chooseExport').onclick=()=>{
+  profileTicket++;
+  openTransfer(localEntries,false);
+};
+$('exportProfiles').onclick=()=>{
+  if(localEntries.length && !localProblem) downloadCollection(localEntries);
 };
 $('importProfiles').onclick=()=>$('profilesFile').click();
 $('profilesFile').onchange=async()=>{
   const file=$('profilesFile').files[0];
   if(!file || localProblem) return;
   $('profilesFile').value='';
+  closeTransfer();
   const ticket=++profileTicket;
   let incoming;
   try {
@@ -1277,16 +1424,7 @@ $('profilesFile').onchange=async()=>{
   }
   if(ticket!==profileTicket || localProblem) return;
   if(!incoming.length) return showProfileStatus('collectionEmpty');
-  const merged=new Map(localEntries.map(entry=>[entry.name.toLowerCase(),entry]));
-  let conflicts=0;
-  for(const entry of incoming) {
-    const key=entry.name.toLowerCase();
-    if(merged.has(key)) conflicts++;
-    merged.set(key,entry);
-  }
-  if(conflicts && !confirm(tr('collectionReplace')+' ('+conflicts+')?'))
-    return showProfileStatus('collectionCancelled');
-  commitLocal([...merged.values()],-1,'collectionImported');
+  openTransfer(incoming,true);
 };
 $('saveProfile').onclick=()=>{
   showProfileStatus('');
