@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [1.20.0] — 2026-12-21
+
+- На сайте и в автономном HTML появился локальный предпросмотр обезличенных страниц PNG и PDF. Он обновляется при смене полей, страницы или языка. Можно включить исходный размер.
+
 ## [1.19.0] — 2026-12-21
 
 - В PNG, ZIP и PDF с поиском можно выбрать любые из пяти обезличенных полей сводки. Выбор не зависит от настроек JSON, CSV и Markdown.
@@ -129,7 +133,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.19.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.20.0...main
+[1.20.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.16.0...v1.17.0

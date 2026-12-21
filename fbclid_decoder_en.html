@@ -22,11 +22,18 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #screenNote {font-size:.94rem;flex:1 1 20rem}
 #url[data-private="true"] {min-height:5rem;color:transparent;caret-color:transparent}
 #url[data-private="true"]::placeholder {color:var(--os-muted,GrayText);opacity:1}
+#previewToggle[aria-expanded=true] {border-color:var(--os-accent,currentColor);font-weight:600}
+#preview {margin:0 0 1rem;border:1px solid var(--os-border,#8888);border-radius:12px;padding:.75rem;background:var(--os-panel,#8881)}
+#preview figcaption {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;margin-bottom:.5rem}
+#preview label {display:flex;align-items:center;gap:.45rem;min-height:44px;cursor:pointer;margin-inline-start:auto}
+#previewViewport {overflow:auto;max-height:72vh;border-radius:8px}
+#previewCanvas {display:block;width:100%;max-width:54rem;height:auto;margin:auto}
+#preview:has(input:checked) canvas#previewCanvas {width:1440px;max-width:none}
 .png-export {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;margin:1rem 0}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.19.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.20.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -44,7 +51,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
-<div id="exports" data-version="1.19.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<div id="exports" data-version="1.20.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option value="standard" data-ru="Стандартный отчёт">Standard report</option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -72,8 +79,21 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 </details>
 <div class="png-export">
+<button id="previewToggle" disabled aria-expanded="false" aria-controls="preview"></button>
+<select id="pngPage" hidden data-label-en="Preview and PNG page" data-label-ru="Страница для просмотра и PNG"></select>
+<small data-ru="PNG сохраняет выбранную страницу. PDF и ZIP включают все страницы.">PNG saves the selected page. PDF and ZIP include all pages.</small>
+</div>
+<figure id="preview" hidden>
+<figcaption>
+<strong id="previewStatus" role="status"></strong>
+<label><input type="checkbox" id="previewZoom" autocomplete="off"> <span data-ru="Исходный размер">Actual size</span></label>
+</figcaption>
+<div id="previewViewport" tabindex="0" role="region" aria-labelledby="previewStatus">
+<canvas id="previewCanvas" width="0" height="0" role="img" aria-labelledby="previewStatus"></canvas>
+</div>
+</figure>
+<div class="png-export">
 <button id="png" disabled data-ru="Скачать обезличенный PNG">Download redacted PNG</button>
-<select id="pngPage" hidden data-label-en="PNG page" data-label-ru="Страница PNG"></select>
 <button id="zip" disabled data-ru="Скачать все страницы в ZIP">Download all pages as ZIP</button>
 <button id="pdf" disabled data-ru="Скачать все страницы в PDF">Download all pages as PDF</button>
 <small data-ru="PNG, ZIP и PDF всегда обезличены. В PDF можно выделять, копировать и искать текст.">PNG, ZIP and PDF are always redacted. You can select, copy and search text in the PDF.</small>
@@ -365,6 +385,10 @@ const messages = {
     'Не удалось создать ZIP. Попробуйте скачать страницы по отдельности.'],
   zipLimit:['Report too large for a standard ZIP. Split the batch and retry.',
     'Отчёт слишком велик для обычного ZIP. Разделите пакет и повторите попытку.'],
+  previewOpen:['Preview PNG and PDF','Предпросмотр PNG и PDF'],
+  previewClose:['Hide preview','Скрыть предпросмотр'],
+  previewTitle:['Redacted preview','Обезличенный предпросмотр'],
+  previewError:['Could not display the preview.','Не удалось показать предпросмотр.'],
   pngError:['Could not create the PNG. Try another browser.','Не удалось создать PNG. Попробуйте другой браузер.'],
   page:['Page','Страница'],
   privacy:['Redact exports','Обезличить экспорт'], save:['Download','Скачать'], copy:['Copy','Копировать'], output:['Export format','Формат экспорта'],
@@ -429,6 +453,7 @@ function syncReportFields() {
   }
   $('png').disabled=$('pdf').disabled=$('zip').disabled=!current || !n;
   $('pageStatus').textContent='';
+  updatePreview();
 }
 function changeReportFields() {
   // Replacing the selection also cancels downloads using the previous fields.
@@ -510,12 +535,11 @@ function translate() {
   $('licenses').querySelector('summary').textContent=tr('licenses');
   syncScreen();
   syncColumns();
-  syncReportFields();
   if ($('out').childElementCount) {
     const expanded=Array.from($('out').children,child=>child.open);
     render(true);
     Array.from($('out').children).forEach((child,i)=>{if(expanded[i]) child.open=true});
-  }
+  } else syncReportFields();
 }
 function reset() {
   $('out').replaceChildren();
@@ -525,6 +549,7 @@ function reset() {
   $('pageStatus').textContent='';
   $('png').disabled=true;
   $('pngPage').hidden=true;
+  updatePreview();
 }
 function inspectToken(r,out) {
   const section=el('section',null,out);
@@ -630,7 +655,11 @@ function render(translating=false) {
   const page=translating ? $('pngPage').value : '0';
   reset();
   try { current=parseInput(readInput(),$('source').value==='csv'); }
-  catch(e) { el('p',tr(e.message==='csvError'?'csvError':'badUrl'),$('out')).className='warn'; return; }
+  catch(e) {
+    el('p',tr(e.message==='csvError'?'csvError':'badUrl'),$('out')).className='warn';
+    syncReportFields();
+    return;
+  }
   if(translating!==true) analysisTime=new Date().toISOString().replace(/\.\d{3}Z$/,'+00:00');
   if(current.records) showRecords(current.records,$('out'));
   else inspectReport(current,$('out'));
@@ -717,6 +746,8 @@ function exportText() {
 let revision=0;
 function invalidate() {
   revision++;
+  previewOpen=false;
+  $('previewZoom').checked=false;
   reset();
   $('hint').textContent=tr($('source').value || 'txt');
 }
@@ -736,9 +767,9 @@ $('clear').onclick=()=>{
   setInput('');$('source').value='txt';$('redact').checked=true;
   $('layout').value='standard';
   markColumns(Object.keys(summaryFields));
+  invalidate();
   selectReportFields(true);
   $('reportFields').open=false;
-  invalidate();
 };
 $('url').onpaste=event=>{
   if(!screenMode()) return;
@@ -788,6 +819,47 @@ $('save').onclick=()=>{
   const parts=ext==='csv'?['\uFEFF',text]:[text];
   download(new Blob(parts,{type:formats[ext].mime+';charset=utf-8'}),'fbclid-result.'+ext);
 };
+
+// PNG and PDF use the same redacted canvas. Draw only the requested page,
+// without encoding a file or copying anything from the analysis panel.
+let previewOpen=false;
+function updatePreview() {
+  const toggle=$('previewToggle'), canvas=$('previewCanvas');
+  const status=$('previewStatus');
+  toggle.disabled=!current || (!reportKeys.length && !previewOpen);
+  const visible=previewOpen && !!current;
+  toggle.textContent=tr(visible?'previewClose':'previewOpen');
+  toggle.setAttribute('aria-expanded',String(visible));
+  $('preview').hidden=!visible;
+  canvas.width=canvas.height=0;
+  status.textContent='';
+  $('previewViewport').hidden=true;
+  $('previewZoom').disabled=true;
+  if(!visible) return;
+  if(!reportKeys.length) {
+    status.textContent=tr('empty');
+    return;
+  }
+  try {
+    const summary=selectedPage();
+    drawSummary(canvas,summary,$('language').value==='ru',$('exports').dataset.version);
+    status.textContent=tr('previewTitle')+' · '+tr('page')+' '+(summary.page+1)+' / '+summary.pages;
+    $('previewViewport').hidden=false;
+    $('previewZoom').disabled=false;
+    $('previewViewport').scrollTop=$('previewViewport').scrollLeft=0;
+  } catch {
+    canvas.width=canvas.height=0;
+    status.textContent=tr('previewError');
+  }
+}
+$('previewToggle').onclick=()=>{
+  previewOpen=!previewOpen;
+  updatePreview();
+};
+$('pngPage').onchange=updatePreview;
+function selectedPage() {
+  return pngSummary(current,Number($('pngPage').value)||0);
+}
 
 const pageSize=20;
 function updatePngPages(page) {
@@ -978,11 +1050,10 @@ function pngName(page,pages) {
 $('png').onclick=async()=>{
   if(!current || $('png').disabled) return;
   const report=current, keys=reportKeys;
-  const page=Number($('pngPage').value)||0;
   try {
-    const summary=pngSummary(report,page);
+    const summary=selectedPage();
     const blob=await renderPng(el('canvas',null),summary,$('language').value==='ru',$('exports').dataset.version);
-    if(current===report && keys===reportKeys) download(blob,pngName(page,summary.pages));
+    if(current===report && keys===reportKeys) download(blob,pngName(summary.page,summary.pages));
   } catch { if(current===report && keys===reportKeys) alert(tr('pngError')); }
 };
 

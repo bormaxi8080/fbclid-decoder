@@ -280,6 +280,8 @@ On Windows, double-click the file or open it from the browser's File menu.
 
 Open **PNG, PDF and ZIP fields** to choose the platform, token format, recognition status, field count and warning count. Select at least one. The same selection applies to every page and the searchable PDF text. Batch row and token numbers and generic error indicators remain visible. Changing the selection cancels an export in progress. Clear restores all five fields.
 
+Choose **Preview PNG and PDF** to see the redacted page before downloading. Change the fields, language or page to update the preview. Use **Actual size** to inspect small text. PNG saves the displayed page. PDF includes every page.
+
 **Download redacted PNG** creates an OSINTech image locally in the current language, even when Screenshot mode and export redaction are off. One result produces a 1440 × 810 card. For multiple results, choose a page and download it separately (up to 20 rows per PNG). By default the image shows platform, format, structural validity, field and warning counts or a generic error. Batch images include record and token numbers. URLs, tokens, timestamps, raw bytes and warning text are excluded. Text export field selection does not affect PNG.
 
 **Download all pages as ZIP** saves every page in order, regardless of the selected page. The browser creates `fbclid-redacted.zip` locally with only the same redacted PNGs, in the current language. File names use page numbers, never the source file name. Clear or change the input to cancel. For very large batches, split the input if the browser runs out of memory or reaches the standard ZIP size limit.

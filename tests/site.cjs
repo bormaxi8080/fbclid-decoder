@@ -37,6 +37,16 @@ async function test(browser,url,width,scale) {
   assert.ok(await page.evaluate(()=>document.activeElement.matches(':focus-visible')));
   await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
   const initial=page.url();
+  async function previewBytes() {
+    const url=await page.locator('#previewCanvas').evaluate(canvas=>new Promise(resolve=>{
+      canvas.toBlob(blob=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
+    }));
+    return Buffer.from(url.split(',')[1],'base64');
+  }
   async function png(height,name='fbclid-redacted.png') {
     const ready=page.waitForEvent('download');
     await page.click('#png');
@@ -111,7 +121,16 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     await checkScreen();
     assert.match(await page.innerText('#out'),/Field count: 3/);
     const checkPng=width===1280 && scale===100 && theme==='light';
+    await page.click('#previewToggle');
+    assert.match(await page.innerText('#previewStatus'),/Redacted preview/);
+    await page.check('#previewZoom');
+    assert.equal(await page.locator('#previewCanvas').evaluate(c=>c.offsetWidth),1440);
+    await checkScreen();
+    await page.uncheck('#previewZoom');
     const single=checkPng ? await png(810) : null;
+    if(checkPng) assert.deepEqual(await previewBytes(),single);
+    await page.click('#previewToggle');
+    assert.ok(await page.isHidden('#preview'));
     const singlePdf=checkPng ? await pdf([810]) : null;
     const singleZip=checkPng ? await zip([['fbclid-redacted.png',single]]) : null;
     const pending=page.waitForEvent('download');
@@ -200,17 +219,25 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       assert.notEqual(sample.split('=')[1],replacement.split('=')[1]);
       await page.fill('#url',replacement);
       await page.click('#decode');
+      await page.click('#previewToggle');
+      assert.deepEqual(await previewBytes(),single);
+      // Keep the two bursts of automated downloads outside the same second.
+      await new Promise(resolve=>setTimeout(resolve,1100));
       assert.deepEqual(await png(810),single);
       assert.deepEqual(await pdf([810]),singlePdf);
       assert.deepEqual(await zip([['fbclid-redacted.png',single]]),singleZip);
       await page.click('#reportFields summary');
       await page.click('#noReport');
+      assert.equal(await page.locator('#previewCanvas').evaluate(c=>c.width),0);
       for(const id of ['png','zip','pdf']) assert.ok(await page.isDisabled('#'+id));
       assert.ok(await page.isEnabled('#save'));
       await page.check('#reportChoices input[value=format]');
       assert.equal(await page.locator('#reportChoices input:checked').count(),1);
+      assert.notDeepEqual(await previewBytes(),single);
       await page.fill('#url',Array(21).fill(sample).join('\n'));
       await page.click('#decode');
+      assert.ok(await page.isHidden('#preview'));
+      await page.click('#previewToggle');
       assert.equal(await page.locator('#pngPage option').count(),2);
       await page.selectOption('#pngPage','1');
       await page.selectOption('#language','ru');
@@ -221,8 +248,11 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       const first='fbclid-redacted-1-of-2.png',last='fbclid-redacted-2-of-2.png';
       await page.selectOption('#pngPage','0');
       const firstPng=await png(2024,first);
+      assert.deepEqual(await previewBytes(),firstPng);
       await page.selectOption('#pngPage','1');
       const lastPng=await png(580,last);
+      assert.deepEqual(await previewBytes(),lastPng);
+      assert.match(await page.innerText('#previewStatus'),/Страница 2 \/ 2/);
       assert.equal(await page.innerText('#pdf'),'Скачать все страницы в PDF');
       await pdf([2024,580]);
       await zip([[first,firstPng],[last,lastPng]]);
