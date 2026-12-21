@@ -16,6 +16,7 @@ import csv
 import io
 import os
 import tempfile
+import unicodedata
 import struct
 import zipfile
 import zlib
@@ -26,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.2.0'
+VERSION = '2.3.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -1023,48 +1024,184 @@ TEXT_FORMATS = {'json': 'json', 'csv': 'csv', 'markdown': 'md'}
 ZIP_FORMATS = {**TEXT_FORMATS, 'pdf': 'pdf', 'png': 'png'}
 
 
-def load_profile(path, ru):
-    """Accept only web settings. Neither input nor output paths can come from a profile."""
+def validate_profile(profile):
     def selection(values, allowed):
         return (isinstance(values, list) and all(isinstance(v, str) and v in allowed for v in values)
                 and len(values) == len(set(values)))
 
+    if not isinstance(profile, dict):
+        raise ValueError
+    keys = {'schema', 'format', 'layout', 'fields', 'reportFields', 'zipFormats', 'filters'}
+    legacy = profile.get('schema') == 'fbclid-export/v1'
+    if not legacy:
+        keys.add('redacted')
+        if profile.get('schema') != 'fbclid-export/v2' or not isinstance(profile.get('redacted'), bool):
+            raise ValueError
+    filters = profile.get('filters')
+    if (profile.keys() != keys or profile['format'] not in TEXT_FORMATS.values()
+            or profile['layout'] not in ('standard', 'custom')
+            or not selection(profile['fields'], FULL) or not selection(profile['reportFields'], SUMMARY)
+            or not selection(profile['zipFormats'], ZIP_FORMATS.values())
+            or not isinstance(filters, dict) or filters.keys() != PROFILE_FILTERS.keys()
+            or any(filters[k] not in values for k, values in PROFILE_FILTERS.items())):
+        raise ValueError
+    if legacy:
+        profile.update(schema='fbclid-export/v2', redacted=True)
+    return profile
+
+
+def load_profile(path, ru):
+    """Accept only web settings. Neither input nor output paths can come from a profile."""
     try:
         with open(path, 'rb') as source:
             data = source.read(16385)
         if len(data) > 16384:
             raise ValueError
         profile = json.loads(data.decode('utf-8-sig'))
-        if not isinstance(profile, dict):
-            raise ValueError
-        keys = {'schema', 'format', 'layout', 'fields', 'reportFields', 'zipFormats', 'filters'}
-        legacy = profile.get('schema') == 'fbclid-export/v1'
-        if not legacy:
-            keys.add('redacted')
-            if profile.get('schema') != 'fbclid-export/v2' or not isinstance(profile.get('redacted'), bool):
-                raise ValueError
-        filters = profile.get('filters')
-        if (profile.keys() != keys or profile['format'] not in TEXT_FORMATS.values()
-                or profile['layout'] not in ('standard', 'custom')
-                or not selection(profile['fields'], FULL) or not selection(profile['reportFields'], SUMMARY)
-                or not selection(profile['zipFormats'], ZIP_FORMATS.values())
-                or not isinstance(filters, dict) or filters.keys() != PROFILE_FILTERS.keys()
-                or any(filters[k] not in values for k, values in PROFILE_FILTERS.items())):
-            raise ValueError
-        if legacy:
-            profile.update(schema='fbclid-export/v2', redacted=True)
-        return profile
+        return validate_profile(profile)
     except (OSError, ValueError, RecursionError):
         raise ReportError('Не удалось загрузить профиль. Нужен JSON-профиль FBCLID до 16 КБ.'
                           if ru else 'Cannot load profile. Use an FBCLID JSON profile up to 16 KB.') from None
 
 
+def profile_store():
+    base = os.environ.get('XDG_CONFIG_HOME') or (os.environ.get('APPDATA') if os.name == 'nt' else None)
+    return os.path.join(base or os.path.expanduser('~/.config'), 'fbclid-decoder', 'profiles.json')
+
+
+def profile_name(value, ru):
+    name = unicodedata.normalize('NFC', value.strip())
+    if (not name or len(name.encode('utf-16-le')) > 160 or
+            re.search(r'[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]', name)):
+        raise ReportError('Укажите имя профиля длиной до 80 символов.' if ru else
+                          'Enter a profile name of up to 80 characters.')
+    return name
+
+
+def read_profiles(ru):
+    try:
+        with open(profile_store(), encoding='utf-8') as source:
+            entries = json.load(source)
+        if not isinstance(entries, list):
+            raise ValueError
+        profiles = {}
+        for entry in entries:
+            if not isinstance(entry, dict) or entry.keys() != {'name', 'profile'} or not isinstance(entry['name'], str):
+                raise ValueError
+            name = profile_name(entry['name'], ru)
+            if name.lower() in profiles:
+                raise ValueError
+            profiles[name.lower()] = dict(name=name, profile=validate_profile(entry['profile']))
+        return profiles
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, RecursionError):
+        raise ReportError('Не удалось прочитать список профилей. Проверьте файл profiles.json.'
+                          if ru else 'Cannot read saved profiles. Check profiles.json.') from None
+
+
+def find_profile(profiles, name, ru):
+    entry = profiles.get(profile_name(name, ru).lower())
+    if not entry:
+        raise ReportError('Профиль не найден. Проверьте --list-profiles.' if ru else
+                          'Profile not found. Check --list-profiles.')
+    return entry
+
+
+def confirm_profile(args, name, ru):
+    if args.yes:
+        return
+    if not sys.stdin.isatty():
+        raise ReportError('Для подтверждения добавьте --yes.' if ru else 'Add --yes to confirm.')
+    if args.delete_profile is not None:
+        action = 'Удалить профиль' if ru else 'Delete profile'
+    else:
+        action = 'Заменить профиль' if ru else 'Replace profile'
+    print(f'{action} “{name}”?' + (' [д/Н] ' if ru else ' [y/N] '), end='', file=sys.stderr, flush=True)
+    if sys.stdin.readline().strip().lower() not in ('y', 'yes', 'д', 'да'):
+        raise ReportError('Отменено.' if ru else 'Cancelled.')
+
+
+@contextmanager
+def update_profiles(args, profile, ru):
+    """Stage settings alongside reports. A failed export leaves the original store intact."""
+    path = profile_store()
+    with ExitStack() as files:
+        try:
+            os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+            # Lock a stable sibling because publishing replaces the data file.
+            lock = files.enter_context(open(path+'.lock', 'a+b'))
+            if os.name == 'nt':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            profiles = read_profiles(ru)
+            if args.rename_profile:
+                old, new = args.rename_profile
+                entry = find_profile(profiles, old, ru)
+                name = profile_name(new, ru)
+                del profiles[entry['name'].lower()]
+                if name.lower() in profiles:
+                    raise ReportError('Это имя уже занято.' if ru else 'That name is already in use.')
+                profiles[name.lower()] = dict(name=name, profile=entry['profile'])
+            elif args.delete_profile is not None:
+                entry = find_profile(profiles, args.delete_profile, ru)
+                confirm_profile(args, entry['name'], ru)
+                del profiles[entry['name'].lower()]
+            else:
+                name = profile_name(args.save_named_profile, ru)
+                if name.lower() in profiles:
+                    confirm_profile(args, profiles[name.lower()]['name'], ru)
+                profiles[name.lower()] = dict(name=name, profile=profile)
+            output = files.enter_context(report_file(path))
+            output.write((json.dumps(list(profiles.values()), indent=2, ensure_ascii=False)+'\n').encode('utf-8'))
+            output.flush()
+        except OSError:
+            raise ReportError('Не удалось изменить профили. Проверьте права доступа и повторите попытку.'
+                              if ru else 'Cannot update profiles. Check permissions and retry.') from None
+        yield
+
+
+def manage_profiles(args, parser, ru):
+    commands = sum((args.list_profiles, bool(args.rename_profile), args.delete_profile is not None))
+    if args.yes and args.delete_profile is None and args.save_named_profile is None:
+        parser.error('Укажите --delete-profile или --save-named-profile для --yes' if ru else
+                     'Use --yes with --delete-profile or --save-named-profile')
+    if not commands:
+        return False
+    permitted = {'lang', 'list_profiles', 'rename_profile', 'delete_profile', 'yes'}
+    if args.list_profiles:
+        permitted.add('json')
+    if commands > 1 or any(v is not None and v is not False for k, v in vars(args).items() if k not in permitted):
+        parser.error('Выполните команду управления профилями отдельно' if ru else
+                     'Run the profile management command separately')
+    if args.list_profiles:
+        names = sorted((item['name'] for item in read_profiles(ru).values()), key=str.lower)
+        if args.json:
+            print(json.dumps(names, ensure_ascii=False))
+        elif names:
+            print('\n'.join(names))
+        else:
+            print('Нет сохранённых профилей.' if ru else 'No saved profiles.')
+    else:
+        with update_profiles(args, None, ru):
+            pass
+    return True
+
+
 def profile_settings(args, parser, ru):
+    if args.use_profile is not None and args.profile is not None:
+        parser.error('Выберите --profile или --use-profile' if ru else 'Choose --profile or --use-profile')
     profile = load_profile(args.profile, ru) if args.profile else {
         'schema': 'fbclid-export/v2', 'redacted': False, 'format': 'json', 'layout': 'standard',
         'fields': list(SUMMARY), 'reportFields': list(SUMMARY), 'zipFormats': ['png'],
         'filters': {key: '' for key in PROFILE_FILTERS},
     }
+    if args.use_profile is not None:
+        profile = find_profile(read_profiles(ru), args.use_profile, ru)['profile']
     if args.full and args.redacted:
         parser.error('Нельзя сочетать --full и --redacted' if ru else 'Cannot combine --full and --redacted')
     args.redacted = args.redacted or (profile['redacted'] and not args.full)
@@ -1100,7 +1237,7 @@ def profile_settings(args, parser, ru):
         profile['zipFormats'] = [ZIP_FORMATS[fmt] for fmt in args.zip_formats]
     else:
         args.zip_formats = ['markdown' if fmt == 'md' else fmt for fmt in profile['zipFormats']]
-    if args.profile and not args.format:
+    if (args.profile or args.use_profile) and not args.format:
         args.format = ['markdown' if profile['format'] == 'md' else profile['format']]
     profile['format'] = next((TEXT_FORMATS[f] for f in args.format if f in TEXT_FORMATS), profile['format'])
     columns = [k for k in profile['fields'] if k in allowed] if profile['layout'] == 'custom' else list(allowed)
@@ -1109,7 +1246,7 @@ def profile_settings(args, parser, ru):
 
 
 def check_profile_paths(args, ru):
-    if not (args.profile or args.save_profile):
+    if not (args.profile or args.save_profile or args.output or args.save_named_profile is not None):
         return
     if args.save_profile and os.path.isdir(args.save_profile):
         raise ReportError('Укажите файл для профиля, а не каталог.' if ru else 'Expected a profile file, got a directory.')
@@ -1119,6 +1256,11 @@ def check_profile_paths(args, ru):
                 (os.path.exists(a) and os.path.exists(b) and os.path.samefile(a, b)))
 
     reports = output_paths(args).values()
+    reserved = profile_store()
+    if any(same(path, db) for path in (*reports, args.save_profile, args.input, args.profile) if path
+           for db in (reserved, reserved+'.lock')):
+        raise ReportError('Файлы хранилища профилей нельзя использовать для ввода или вывода.'
+                          if ru else 'Profile storage files cannot be used as input or output.')
     if ((args.save_profile and args.input and same(args.save_profile, args.input)) or
             any(same(path, report) for path in (args.profile, args.save_profile) if path for report in reports)):
         raise ReportError('Для профиля и данных укажите разные файлы.' if ru else
@@ -1158,6 +1300,22 @@ def cli_parser(ru):
     options.add_argument('--save-profile', metavar='ФАЙЛ' if ru else 'FILE',
                          help='Сохранить настройки для сайта и CLI. Без ввода и -o сохранить только профиль'
                          if ru else 'Save settings for web and CLI. Without input or -o, save only the profile')
+    manager = parser.add_argument_group('Именованные профили' if ru else 'Named profiles')
+    name = 'ИМЯ' if ru else 'NAME'
+    manager.add_argument('--save-named-profile', metavar=name,
+                         help='Сохранить настройки под именем' if ru else 'Save settings under a local name')
+    manager.add_argument('--use-profile', metavar=name,
+                         help='Применить именованный профиль' if ru else 'Use a saved profile by name')
+    manager.add_argument('--list-profiles', action='store_true',
+                         help='Показать имена профилей. С --json вывести массив' if ru else
+                              'List profile names. Add --json for an array')
+    manager.add_argument('--rename-profile', nargs=2, metavar=('СТАРОЕ', 'НОВОЕ') if ru else ('OLD', 'NEW'),
+                         help='Переименовать профиль' if ru else 'Rename a saved profile')
+    manager.add_argument('--delete-profile', metavar=name,
+                         help='Удалить профиль' if ru else 'Delete a saved profile')
+    manager.add_argument('--yes', action='store_true',
+                         help='Подтвердить удаление или перезапись профиля' if ru else
+                              'Confirm deletion or replacement of a named profile')
     options.add_argument('--full', action='store_true',
                          help='Отключить обезличивание профиля' if ru else 'Override profile redaction')
     options.add_argument('--reset-filters', action='store_true',
@@ -1215,7 +1373,14 @@ def main():
     args = p.parse_args()
     if args.profile == '' or args.save_profile == '':
         p.error('Укажите файл профиля' if ru else 'Specify a profile file')
-    save_only = bool(args.save_profile and not (args.input or args.url or args.example or args.output))
+    try:
+        if manage_profiles(args, p, ru):
+            return 0
+    except ReportError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    save_only = bool((args.save_profile or args.save_named_profile is not None)
+                     and not (args.input or args.url or args.example or args.output))
     if sum(map(bool, (args.input, args.example, args.url))) > 1:
         p.error('Выберите один источник данных' if ru else 'Choose one input source')
     def parse_formats(groups):
@@ -1274,6 +1439,8 @@ def main():
         return 0
     try:
         with ExitStack() as staged:
+            if args.save_named_profile is not None:
+                staged.enter_context(update_profiles(args, profile, ru))
             if args.save_profile:
                 try:
                     output = staged.enter_context(report_file(args.save_profile))

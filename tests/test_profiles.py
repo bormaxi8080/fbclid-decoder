@@ -1,5 +1,6 @@
 """Cross-check the standalone CLI and the actual web profile reader/writer."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -16,10 +17,12 @@ class Profiles(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.profile = self.root / 'profile.json'
+        self.store = self.root / 'fbclid-decoder' / 'profiles.json'
 
     def cli(self, *options, code=0):
         run = subprocess.run([sys.executable, '-IS', 'fbclid_decoder_en.py', *options],
-                             text=True, input='', capture_output=True, timeout=20)
+                             text=True, input='', capture_output=True, timeout=20,
+                             env=dict(os.environ, XDG_CONFIG_HOME=str(self.root)))
         self.assertEqual(run.returncode, code, run.stderr)
         self.assertNotIn('Traceback', run.stderr)
         return run
@@ -29,6 +32,76 @@ class Profiles(unittest.TestCase):
                                        input=self.profile.read_bytes(), timeout=15)
         self.profile.write_bytes(data)
         return json.loads(data)
+
+    def test_named_lifecycle(self):
+        for lang in ('en', 'ru'):
+            flags = ['--lang', lang]
+            self.assertEqual(json.loads(self.cli(*flags, '--list-profiles', '--json').stdout), [])
+            self.assertIn('--rename-profile', self.cli(*flags, '--help').stdout)
+            self.cli(*flags, '--save-named-profile', '  Сводка  ', '--redacted', '--fields', 'platform',
+                     '--report-fields', 'format', '--format', 'csv', '--zip-formats', 'json,markdown',
+                     '--result', 'recognized')
+            self.assertEqual(self.cli(*flags, '--list-profiles').stdout.strip(), 'Сводка')
+            if os.name == 'posix':
+                self.assertEqual(self.store.stat().st_mode & 0o777, 0o600)
+            args = [*flags, '--use-profile', 'сводка', '--example']
+            self.assertTrue(self.cli(*args).stdout.splitlines()[0].endswith(',platform'))
+            original = self.store.read_bytes()
+            row = json.loads(self.cli(*args, '--format', 'json', '--full', '--fields', 'token').stdout)[0]
+            self.assertEqual(row['token'], EXAMPLE.split('=')[1])
+            self.assertEqual(self.store.read_bytes(), original)
+            out = self.root / 'report.zip'
+            self.cli(*args, '--format', 'zip', '-o', out)
+            with zipfile.ZipFile(out) as z:
+                self.assertEqual(z.namelist(), ['fbclid-redacted.json', 'fbclid-redacted.md'])
+                item = json.loads(z.read('fbclid-redacted.json'))[0]
+                self.assertIn('format', item)
+                self.assertNotIn('platform', item)
+            self.cli(*flags, '--rename-profile', 'СВОДКА', 'Daily review')
+            self.assertEqual(json.loads(self.cli(*flags, '--list-profiles', '--json').stdout), ['Daily review'])
+            for action in ('--delete-profile', '--save-named-profile'):
+                error = self.cli(*flags, action, 'daily review', code=2)
+                self.assertIn('--yes', error.stderr)
+            self.cli(*flags, '--save-named-profile', 'daily review', '--yes', '--fields', 'token')
+            self.assertIn('token', json.loads(self.cli('--use-profile', 'Daily Review', '--example').stdout)[0])
+            self.cli(*flags, '--delete-profile', 'daily review', '--yes')
+            self.assertEqual(json.loads(self.cli(*flags, '--list-profiles', '--json').stdout), [])
+            self.assertIn('Профиль' if lang == 'ru' else 'Profile',
+                          self.cli(*flags, '--use-profile', 'Daily review', '--example', code=2).stderr)
+
+    def test_named_web_transfer_and_private_input(self):
+        self.cli(EXAMPLE+'&note=private-marker', '--format', 'json', '--save-named-profile', 'Original')
+        self.assertNotIn('private-marker', self.store.read_text())
+        self.assertNotIn(EXAMPLE.split('=')[1], self.store.read_text())
+        self.cli('--use-profile', 'Original', '--save-profile', self.profile)
+        self.assertFalse(self.web()['redacted'])
+        self.cli('--profile', self.profile, '--save-named-profile', 'Copy', '--redacted')
+        row = json.loads(self.cli('--use-profile', 'Copy', '--example').stdout)[0]
+        self.assertTrue(row['redacted'])
+        self.assertNotIn('token', row)
+        self.assertEqual(json.loads(self.cli('--list-profiles', '--json').stdout), ['Copy', 'Original'])
+
+    def test_named_failures_preserve_store(self):
+        for name in ('Alpha', 'Beta'):
+            self.cli('--save-named-profile', name)
+        original = self.store.read_bytes()
+        for options in (['--rename-profile', 'Alpha', 'BETA'], ['--delete-profile', 'Beta', '--yes', '--example'],
+                        ['--list-profiles', '--delete-profile', 'Alpha', '--yes'],
+                        ['--use-profile', 'Alpha', '--profile', self.profile],
+                        ['--save-named-profile', ' '], ['--save-named-profile', 'X'*81],
+                        ['--rename-profile', 'Alpha', 'bad\nname'],
+                        ['--example', '--format', 'csv', '-o', self.store],
+                        ['--save-profile', self.store],
+                        ['--example', '--save-named-profile', 'Alpha', '--yes', '--format', 'pdf',
+                         '--pages', '99', '-o', self.root/'bad.pdf']):
+            self.cli(*options, code=2)
+            self.assertEqual(self.store.read_bytes(), original)
+        self.store.write_text('[{"name":"private-marker","profile":{}}]')
+        bad = self.store.read_bytes()
+        for options in (['--list-profiles'], ['--save-named-profile', 'New'], ['--delete-profile', 'Alpha', '--yes']):
+            self.assertNotIn('private-marker', self.cli(*options, code=2).stderr)
+            self.assertEqual(self.store.read_bytes(), bad)
+        self.assertIn('Facebook', self.cli('--example', '--redacted').stdout)
 
     def test_round_trip_redacted_fields_and_filters(self):
         for lang in ('ru', 'en'):

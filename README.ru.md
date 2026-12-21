@@ -431,6 +431,23 @@ with open('urls.txt', encoding='utf-8') as src, \
 
 Общий профиль хранит один текстовый формат (первый из указанных), состав ZIP, режим отчёта, поля, фильтры и признак обезличивания. По умолчанию CLI использует сохранённый текстовый формат и свою обычную построчную схему. Для PNG, PDF, ZIP или нескольких отдельных файлов укажите `--format` явно. Изменить состав архива можно через `--zip-formats`. Номера страниц задавайте через `--pages` при каждом запуске.
 
+### Именованные профили CLI
+
+    python3 fbclid_decoder_en.py --lang ru --save-named-profile "Сводка за день" --format csv --redacted --fields platform,format --result recognized --zip-formats json,pdf
+    python3 fbclid_decoder_en.py --lang ru --list-profiles
+    python3 fbclid_decoder_en.py --lang ru --use-profile "Сводка за день" --input urls.csv -o summary.csv
+    python3 fbclid_decoder_en.py --lang ru --use-profile "Сводка за день" --example --format zip -o summary.zip
+    python3 fbclid_decoder_en.py --lang ru --rename-profile "Сводка за день" "Сводка"
+    python3 fbclid_decoder_en.py --lang ru --use-profile "Сводка" --save-profile review.json
+    python3 fbclid_decoder_en.py --lang ru --profile review.json --save-named-profile "Копия"
+    python3 fbclid_decoder_en.py --lang ru --delete-profile "Копия"
+
+Имена сравниваются без учёта регистра. Выбирайте нейтральные имена до 80 символов. CLI запоминает только имя и настройки экспорта. Выбор профиля действует на один запуск. Параметры команды имеют приоритет и не меняют сохранённый профиль. Для обновления укажите `--use-profile` и `--save-named-profile` с одним и тем же именем и добавьте нужные параметры. При переименовании нельзя занять имя другого профиля.
+
+Команда `--list-profiles --json` выводит массив имён. В терминале удаление и перезапись требуют подтверждения. В скриптах подтвердите действие флагом `--yes`. По умолчанию экспортируются полные данные, если не включить обезличивание или не выбрать обезличенный профиль.
+
+CLI хранит `fbclid-decoder/profiles.json` в каталоге `XDG_CONFIG_HOME`. Если он не задан, используется `APPDATA` в Windows или `$HOME/.config` на других системах. Браузер и CLI хранят профили раздельно. Для переноса одного профиля используйте команды с JSON из примера выше. Пути к данным, номера страниц и результаты разбора в профиль не входят.
+
 ### Экспорт в несколько форматов за один запуск
 
     python3 fbclid_decoder_en.py --lang ru --input urls.csv --format json,csv,markdown,png,pdf,zip --result clean --fields platform,format,field_count -o summary.report

@@ -462,6 +462,23 @@ Explicit options override profile settings. Use `--reset-filters` to clear store
 
 The shared profile stores one text format (the first requested), ZIP contents, layout, fields, filters and redaction. The CLI defaults to the stored text format using its normal row schema. Request `--format png`, `--format pdf`, `--format zip` or multiple output files explicitly. `--zip-formats` overrides the archive contents. Supply `--pages` separately for each run.
 
+### Named CLI profiles
+
+    python3 fbclid_decoder_en.py --save-named-profile "Daily review" --format csv --redacted --fields platform,format --result recognized --zip-formats json,pdf
+    python3 fbclid_decoder_en.py --list-profiles
+    python3 fbclid_decoder_en.py --use-profile "Daily review" --input urls.csv -o summary.csv
+    python3 fbclid_decoder_en.py --use-profile "Daily review" --example --format zip -o summary.zip
+    python3 fbclid_decoder_en.py --rename-profile "Daily review" "Review"
+    python3 fbclid_decoder_en.py --use-profile "Review" --save-profile review.json
+    python3 fbclid_decoder_en.py --profile review.json --save-named-profile "Copy"
+    python3 fbclid_decoder_en.py --delete-profile "Copy"
+
+Names are case-insensitive. Use neutral names up to 80 characters. The CLI remembers only names and export settings. Selecting a profile affects one run. Command options override its settings without changing the saved copy. To update it, combine `--use-profile` and `--save-named-profile` with the same name and your changes. Rename never replaces another profile.
+
+Use `--list-profiles --json` for an array of names. In a terminal, deletion and replacement ask for confirmation. In scripts, use `--yes` to confirm either action. The default export remains full unless you select redaction or load a redacted profile.
+
+The CLI keeps `fbclid-decoder/profiles.json` under `XDG_CONFIG_HOME`, falling back to `APPDATA` on Windows or `$HOME/.config` elsewhere. Browser and CLI storage are separate. Use the two JSON commands above to transfer a single profile. Paths, page ranges and analysis data are excluded.
+
 ### Export multiple formats in one run
 
     python3 fbclid_decoder_en.py --input urls.csv --format json,csv,markdown,png,pdf,zip --result clean --fields platform,format,field_count -o summary.report

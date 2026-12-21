@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.3.0] — 2026-12-21
+
+- В CLI появились команды `--save-named-profile`, `--list-profiles`, `--use-profile`, `--rename-profile` и `--delete-profile`. Замена и удаление требуют подтверждения. Для обмена настройками с браузером используйте JSON.
+
 ## [2.2.0] — 2026-12-21
 
 - В браузере можно сохранять именованные профили экспорта, применять, переименовывать и удалять их. В режиме для скриншотов имена скрыты. Если хранилище недоступно, остаётся обмен JSON-файлами.
@@ -181,7 +185,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.2.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.3.0...main
+[2.3.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.29.0...v2.0.0
