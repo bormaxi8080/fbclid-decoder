@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-21
+
+- Decode multiple URLs in the browser. Paste lists or open UTF-8 TXT/CSV locally. Inspect ordered records and export redacted batch JSON.
+- Restore the missing comparison link for 1.8.2.
+
 ## [1.8.2] — 2026-12-21
 
 - Add the OSINTech support button to the website and README and validate the local artwork before deployment.
@@ -82,7 +87,9 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.8.1...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.9.0...main
+[1.9.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.8.2...v1.9.0
+[1.8.2]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.8.1...v1.8.2
 [1.8.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.7.0...v1.7.1

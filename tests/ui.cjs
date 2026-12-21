@@ -10,6 +10,7 @@ class Element {
   replaceChildren(){ this.children=[]; }
   get childElementCount(){ return this.children.length; }
   addEventListener(){}
+  setAttribute(){}
   querySelector(){ return new Element(); }
 }
 const elements = new Map(Array.from(page.matchAll(/ id="([^"]+)"/g),m=>[m[1],new Element()]));
@@ -40,3 +41,20 @@ assert.equal(get('copy').disabled,true);
 assert.match(JSON.stringify(get('out')),/Введите/);
 get('clear').onclick();
 assert.equal(get('out').childElementCount,0);
+
+const sample=run('EXAMPLE');
+const batch='\uFEFFnote,url\r\n"first, ""example""","'+sample+'"\r\n"two\nlines",invalid\r\nlast,'+sample+'&fbclid=bad';
+get('url').value=batch;
+get('source').value='csv';
+get('decode').onclick();
+const report=JSON.parse(run('exportText()'));
+assert.deepEqual(report.records.map(r=>r.status),['ok','error','error']);
+assert.equal(report.records[2].results.length,2);
+assert.ok(!JSON.stringify(report).includes(sample.split('=')[1]));
+get('url').value='url\n"unterminated';
+get('decode').onclick();
+assert.equal(get('save').disabled,true);
+get('source').value='txt';
+get('url').value=sample+'\n\nbad\n'+sample;
+get('decode').onclick();
+assert.equal(JSON.parse(run('exportText()')).records.length,3);

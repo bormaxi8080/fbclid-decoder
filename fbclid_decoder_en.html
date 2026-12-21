@@ -4,12 +4,17 @@
 header{justify-content:space-between}#exports label{margin:0 auto 0 0}
 button,select,summary{min-height:44px}select{font:inherit}
 button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
-</style><body><header><small id="version">Offline URL forensics · v1.8.2 · Facebook / Instagram</small>
+.batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.75rem 0}</style><body><header><small id="version">Offline URL forensics · v1.9.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1>FBCLID Decoder</h1>
 <p id="intro"></p>
 <label id="prompt" for="url"></label>
+<div class="batch">
+<select id="source"><option value="txt">TXT</option><option value="csv">CSV</option></select>
+<input type="file" hidden id="file" accept=".txt,.csv,text/plain,text/csv">
+<button id="load"></button><small id="hint"></small>
+</div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
 <div id="exports"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
@@ -272,7 +277,15 @@ function details(parent,title,value){const d=el('details',null,parent);el('summa
 const messages = {
   intro:['Decode locally. The format is experimental. A token cannot prove identity, authenticity or who clicked.',
     'Разбор выполняется на устройстве. Формат экспериментальный. Токен не подтверждает подлинность, личность или факт клика конкретного человека.'],
-  prompt:['Full URL containing fbclid','Полная ссылка с параметром fbclid'],
+  prompt:['URLs containing fbclid','Ссылки с параметром fbclid'],
+  load:['Open TXT or CSV','Открыть TXT или CSV'],
+  txt:['One URL per line','По одной ссылке на строку'],
+  csv:['CSV with a url column','CSV со столбцом url'],
+  source:['Input format','Формат ввода'],
+  fileError:['Cannot read file. Use UTF-8 TXT or CSV.','Не удалось прочитать файл. Нужен TXT или CSV в UTF-8.'],
+  csvError:['Check CSV quoting and the url column.','Проверьте кавычки и столбец url в CSV.'],
+  rows:['Records','Записей'], errors:['With errors','С ошибками'], row:['Record','Запись'],
+  tokens:['Tokens','Токенов'], status:['Status','Статус'], ok:['OK','Готово'], error:['Error','Ошибка'],
   decode:['Decode','Разобрать'], example:['Synthetic example','Учебный пример'], clear:['Clear','Очистить'],
   privacy:['Redact exports','Обезличить экспорт'], save:['Download JSON','Скачать JSON'], copy:['Copy JSON','Копировать JSON'],
   copied:['Copied','Скопировано'], licenses:['About / Licenses','О проекте и лицензиях (EN)'],
@@ -298,8 +311,10 @@ const messages = {
 const tr=key=>messages[key][$('language').value==='ru'?1:0];
 function translate() {
   document.documentElement.lang=$('language').value;
-  for (const key of ['intro','prompt','decode','example','clear','privacy','save','copy'])
+  for (const key of ['intro','prompt','load','decode','example','clear','privacy','save','copy'])
     $(key).textContent=tr(key);
+  $('source').setAttribute('aria-label',tr('source'));
+  $('hint').textContent=tr($('source').value || 'txt');
   $('licenses').querySelector('summary').textContent=tr('licenses');
   if ($('out').childElementCount) render();
 }
@@ -334,24 +349,113 @@ function inspectToken(r,out) {
   if(r.aem) details(section,'AEM',JSON.stringify(r.aem,null,2));
   details(section,tr('raw'),r.payload_hex.match(/.{1,32}/g)?.join('\n')||'');
 }
+// CSV fields can contain escaped quotes, commas and embedded newlines.
+function csvUrls(text) {
+  const rows=[];
+  let row=[], cell='', quoted=false, closed=false;
+  for(let i=0;i<=text.length;i++) {
+    const c=text[i] ?? '\n';
+    if(quoted) {
+      if(c!=='"') cell+=c;
+      else if(text[i+1]==='"') {cell+='"';i++;}
+      else {quoted=false;closed=true;}
+    } else if(c===',' || c==='\n') {
+      if(c===',' || row.length || cell.trim() || closed) row.push(cell);
+      if(c==='\n') {if(row.length) rows.push(row);row=[];}
+      cell='';closed=false;
+    } else if(c==='"' && !cell && !closed) quoted=true;
+    else if(closed || c==='"') throw Error('csvError');
+    else cell+=c;
+  }
+  const headers=(rows.shift()||[]).map(s=>s.trim().toLowerCase());
+  const index=headers.indexOf('url');
+  if(quoted || index<0 || index!==headers.lastIndexOf('url') || !rows.length) throw Error('csvError');
+  return rows.map(fields=>fields[index] || '');
+}
+function parseInput(text,csv) {
+  text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  const urls=csv ? csvUrls(text) : text.split('\n').filter(u=>u.trim());
+  if(!urls.length) throw Error('badUrl');
+  const records=urls.map((url,i)=>{
+    let report;
+    try { report=decodeUrl(url); }
+    catch { report={url,results:[{error:'Invalid URL'}]}; }
+    const status=report.results.some(r=>r.error) ? 'error' :
+      report.results.some(r=>r.warnings.length) ? 'partial' : 'ok';
+    return {row:i+1,status,...report};
+  });
+  if(csv || records.length>1) return {records};
+  if(records[0].results[0].error==='Invalid URL') throw Error('badUrl');
+  return {url:records[0].url,results:records[0].results};
+}
+function inspectReport(report,out) {
+  report.results.forEach(r=>inspectToken(r,out));
+  details(out,tr('full'),JSON.stringify(report,null,2));
+}
+function showRecords(records,out) {
+  const errors=records.filter(r=>r.status==='error').length;
+  el('p',tr('rows')+': '+records.length+' · '+tr('errors')+': '+errors,out);
+  for(const record of records) {
+    const panel=el('details',null,out);
+    el('summary',tr('row')+' '+record.row+' · '+tr(record.status)+' · '+tr('tokens')+': '+
+      (record.results[0].error==='Invalid URL'?0:record.results.length),panel);
+    panel.ontoggle=()=>{
+      if(panel.open && panel.childElementCount===1) inspectReport(record,panel);
+    };
+  }
+}
 function render() {
   reset();
-  try { current=decodeUrl($('url').value); }
-  catch { el('p',tr('badUrl'),$('out')).className='warn'; return; }
-  current.results.forEach(r=>inspectToken(r,$('out')));
-  details($('out'),tr('full'),JSON.stringify(current,null,2));
+  try { current=parseInput($('url').value,$('source').value==='csv'); }
+  catch(e) { el('p',tr(e.message==='csvError'?'csvError':'badUrl'),$('out')).className='warn'; return; }
+  if(current.records) showRecords(current.records,$('out'));
+  else inspectReport(current,$('out'));
   $('save').disabled=$('copy').disabled=false;
+}
+function safeReport(report) {
+  if(!report.records) return redact(report);
+  return {redacted:true,records:report.records.map(r=>({
+    row:r.row,status:r.status,results:redact(r).results
+  }))};
 }
 function exportText() {
   if(!current) return;
-  if($('redact').checked) return JSON.stringify(redact(current),null,2);
+  if($('redact').checked) return JSON.stringify(safeReport(current),null,2);
   if(confirm(tr('confirm'))) return JSON.stringify(current,null,2);
+}
+let revision=0;
+function invalidate() {
+  revision++;
+  reset();
+  $('hint').textContent=tr($('source').value || 'txt');
 }
 $('language').onchange=translate;
 $('decode').onclick=render;
-$('example').onclick=()=>{$('url').value=EXAMPLE;render()};
-$('clear').onclick=()=>{$('url').value='';reset();$('redact').checked=true};
-$('url').oninput=reset;
+$('source').onchange=invalidate;
+$('example').onclick=()=>{$('source').value='txt';invalidate();$('url').value=EXAMPLE;render()};
+$('clear').onclick=()=>{
+  $('url').value='';$('source').value='txt';$('redact').checked=true;invalidate();
+};
+$('url').oninput=invalidate;
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const file=$('file').files[0];
+  if(!file) return;
+  $('file').value='';
+  invalidate();
+  const ticket=revision;
+  try {
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    if(ticket!==revision) return;
+    $('source').value=/\.csv$/i.test(file.name)?'csv':'txt';
+    $('url').value=text;
+    $('redact').checked=true;
+    invalidate();
+    render();
+  } catch {
+    if(ticket===revision) el('p',tr('fileError'),$('out')).className='warn';
+  }
+};
 $('save').onclick=()=>{
   const text=exportText();
   if(!text) return;

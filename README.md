@@ -261,7 +261,7 @@ On Windows, double-click the file or open it from the browser's File menu.
 
 ### Interface
 
-1. Paste a complete `http://` or `https://` URL containing `fbclid` into the text area.
+1. Paste one URL per line, select CSV for comma-separated data with a unique `url` column, or open a local UTF-8 TXT/CSV file. Blank lines are ignored. Expand each numbered record to inspect it. Errors do not stop the batch. For a single link, paste a complete `http://` or `https://` URL containing `fbclid` into the text area.
 2. Click **Decode**, or press Ctrl+Enter / Cmd+Enter.
 3. Inspect the platform, format, field offsets, extracted values and warnings.
 4. Expand the AEM, trailer, payload HEX and full JSON sections as needed.

@@ -72,3 +72,9 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] Build and deploy the static site through GitHub Actions from a tested release tag. Publish only the generated public files.
 - [x] Verify the live version, synthetic example and downloads. Document how to redeploy the previous release without moving a tag.
 - [x] Deploy through the protected main branch after a successful release. Match the annotated tag to the tested commit.
+
+## Web batches and bilingual documentation
+
+- [x] 1.9.0 — Parse pasted lists and local UTF-8 TXT/CSV, preserving record order and row errors.
+- [ ] Offer CSV and Markdown alongside JSON for full and redacted web exports.
+- [ ] Localize the full website and documentation in English and Russian.

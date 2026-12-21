@@ -54,6 +54,13 @@ async function test(browser,url,width,scale) {
     const download=await pending;
     const data=fs.readFileSync(await download.path(),'utf8');
     assert.ok(JSON.parse(data).redacted && !data.includes(sample.split('=')[1]));
+    await page.setInputFiles('#file',{name:'urls.csv',mimeType:'text/csv',
+      buffer:Buffer.from('url,note\n'+sample+',one\nbad,two')});
+    await page.waitForSelector('#out > details:nth-of-type(2)');
+    assert.equal(await page.locator('#out > details').count(),2);
+    await page.click('#out > details:first-of-type summary');
+    await page.waitForSelector('#out section');
+    await page.click('#clear');
     await page.fill('#url','invalid');
     await page.click('#decode');
     assert.ok(await page.isDisabled('#save'));
