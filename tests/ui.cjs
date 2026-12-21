@@ -253,6 +253,41 @@ assert.equal(get('pngPage').hidden,false);
 get('clear').onclick();
 assert.ok(get('png').disabled && get('pngPage').hidden);
 
+// Exercise every nonempty subset on single cards and batch pages.
+const reportInputs=Array.from(run('reportControls.values()'),c=>c.input);
+assert.deepEqual(reportInputs.map(input=>input.value),
+  ['platform','format','structure_valid','field_count','warning_count']);
+get('noReport').onclick();
+assert.ok(get('png').disabled && get('zip').disabled && get('pdf').disabled);
+get('example').onclick();
+assert.ok(get('png').disabled && !get('save').disabled);
+const batchLabels=[['Platform','Format','Recognized','Fields','Warnings'],
+  ['Платформа','Формат','Распознано','Поля','Предупр.']];
+for(const ru of [false,true]) {
+  get('language').value=ru?'ru':'en';
+  get('language').onchange();
+  for(const batch of [false,true]) {
+    get('url').value=batch?sample+'\ninvalid':sample;
+    get('decode').onclick();
+    const names=batch?batchLabels[+ru]:run('Object.values(summaryFields).map(v=>v['+(+ru)+'])');
+    for(let mask=1;mask<32;mask++) {
+      reportInputs.forEach((input,i)=>input.checked=!!(mask & (1<<i)));
+      reportInputs[0].onchange();
+      labels.length=0;
+      run("drawSummary(canvas,pngSummary(current,0),"+ru+",'test')");
+      // The full card uses platform and format as its heading.
+      if(batch || mask!==31)
+        names.forEach((name,i)=>assert.equal(labels.includes(name),reportInputs[i].checked,name));
+
+      assert.equal(labels.includes('Facebook'),reportInputs[0].checked);
+      assert.equal(labels.some(value=>/^(Современный|Modern)/.test(value)),reportInputs[1].checked);
+      if(batch) assert.match(labels.join(' '),/Ошибка|Error/);
+    }
+  }
+}
+get('clear').onclick();
+assert.ok(reportInputs.every(input=>input.checked));
+
 // Exercise the embedded ZIP writer independently of a browser download.
 context.Blob=Blob;
 context.TextEncoder=TextEncoder;
@@ -266,7 +301,9 @@ async function checkArchive() {
   get('redact').onchange();
   context.canvas.toBlob=fn=>fn(new Blob([Uint8Array.of(255,0,1)],{type:'image/jpeg'}));
   let pdf;
-  for(const ru of [false,true]) {
+  for(const ru of [false,true]) for(const custom of [false,true]) {
+    reportInputs[0].checked=!custom;
+    reportInputs[0].onchange();
     labels.length=0;
     pdf=await run("pdfDocument(2,(i,font)=>renderPdfPage(canvas,pngSummary(current,i),"+ru+",'test',font),()=>true,"+ru+")");
     const source=Buffer.from(await pdf.arrayBuffer()).toString('latin1');
@@ -277,6 +314,8 @@ async function checkArchive() {
     assert.deepEqual(strings.filter(x=>x!=='OSINTech'),labels);
     assert.equal(strings.filter(x=>x==='OSINTech').length,2);
     assert.ok(strings.includes(ru?'Современный':'Modern') && strings.includes(ru?'Ошибка':'Error'));
+    assert.equal(strings.includes('Facebook'),!custom);
+    assert.equal(strings.includes(ru?'Платформа':'Platform'),!custom);
     assert.doesNotMatch(strings.join(' '),/private-marker|invalid|https:|IwY2x|AEM|app_id|payload_hex/);
   }
   get('clear').onclick();
@@ -312,6 +351,12 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as report:
   const originalCreate=document.createElement;
   let finish;
   document.createElement=()=>({getContext:()=>drawing,toBlob:fn=>{finish=fn}});
+  const outdated=get('pdf').onclick();
+  get('noReport').onclick();
+  finish(new Blob(['cancelled'],{type:'image/jpeg'}));
+  await outdated;
+  assert.ok(get('pdf').disabled && !get('pageStatus').textContent);
+  get('allReport').onclick();
   const pending=get('pdf').onclick();
   assert.ok(get('pdf').disabled && get('zip').disabled);
   assert.match(get('pageStatus').textContent,/PDF.*1 \/ 1/);

@@ -87,3 +87,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 1.16.0 — Export every redacted PNG page in one offline ZIP. Verify page order, checksums, both languages, cancellation and parity with individual downloads.
 - [x] 1.17.0 — Export all redacted pages in one PDF. Check page order, both languages, cancellation and independence from sensitive input.
 - [x] 1.18.0 — Make PDF text selectable and searchable. Verify that copied text matches the redacted content in both languages.
+- [x] 1.19.0 — Add bilingual field selection for PNG, PDF and ZIP. Check all field combinations, redaction and the PDF text layer.

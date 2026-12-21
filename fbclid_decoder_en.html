@@ -5,14 +5,16 @@ header{justify-content:space-between}#exports label{margin:0 auto 0 0}
 button,select,summary{min-height:44px}select{font:inherit}
 button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.75rem 0}
-#columns {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
+#columns,#reportFields {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
-#choices {display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
-#choices label {display:flex;align-items:center;gap:.6rem;margin:0;min-height:44px;padding:.4rem;cursor:pointer;overflow-wrap:anywhere}
-#choices label:has(:disabled) {cursor:not-allowed;opacity:.6}
-#choices input {flex:none}
-#choices code {display:block;font-size:.85em;color:var(--os-muted,inherit)}
+.field-grid {display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+.field-grid label {display:flex;align-items:center;gap:.6rem;margin:0;min-height:44px;padding:.4rem;cursor:pointer;overflow-wrap:anywhere}
+.field-grid label:has(:disabled) {cursor:not-allowed;opacity:.6}
+.field-grid input {flex:none}
+.field-grid code {display:block;font-size:.85em;color:var(--os-muted,inherit)}
 .selection {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}
+#reportFields summary {cursor:pointer;font-weight:700}
+#reportCount {display:inline-block;margin-inline-start:.5rem;color:var(--os-muted,inherit);font-size:.92em}
 #count {font-weight:600}
 .screen-mode {display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin-block:1rem;padding:.5rem 1rem;border:1px solid var(--os-border,#8888);border-radius:10px}
 .screen-mode label {display:flex;align-items:center;gap:.5rem;min-height:44px;cursor:pointer;margin:0;font-weight:700}
@@ -24,7 +26,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.18.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.19.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -42,7 +44,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
-<div id="exports" data-version="1.18.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<div id="exports" data-version="1.19.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option value="standard" data-ru="Стандартный отчёт">Standard report</option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -51,7 +53,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <button id="save" disabled></button> <button id="copy" disabled></button></div>
 <fieldset id="columns" hidden>
 <legend data-ru="Поля экспорта">Export fields</legend>
-<div id="choices"></div>
+<div id="choices" class="field-grid"></div>
 <p id="restriction" data-ru="При обезличивании доступны только пять полей сводки.">Redaction limits selection to the five summary fields.</p>
 <small data-ru="Одна строка на токен или ошибочную ссылку. Номера, статус, ошибка, версия, время анализа UTC, режим обезличивания и пояснение сохраняются всегда.">One row per token or invalid URL. Row and token numbers, status, error, version, UTC analysis time, redaction flag and interpretation basis are always included.</small>
 <div class="selection">
@@ -60,6 +62,15 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <span id="count" role="status"></span>
 </div>
 </fieldset>
+<details id="reportFields">
+<summary><span data-ru="Поля PNG, PDF и ZIP">PNG, PDF and ZIP fields</span> <span id="reportCount" role="status"></span></summary>
+<div id="reportChoices" class="field-grid"></div>
+<small data-ru="Выбор действует на все страницы. Номера записей и токенов в таблице и отметки об ошибках сохраняются.">Applies to every page. Batch row and token numbers and error indicators stay visible.</small>
+<div class="selection">
+<button id="allReport" data-ru="Выбрать все">Select all</button>
+<button id="noReport" data-ru="Снять все">Deselect all</button>
+</div>
+</details>
 <div class="png-export">
 <button id="png" disabled data-ru="Скачать обезличенный PNG">Download redacted PNG</button>
 <select id="pngPage" hidden data-label-en="PNG page" data-label-ru="Страница PNG"></select>
@@ -390,19 +401,46 @@ const fullFields={...summaryFields,
   fields:['Decoded fields','Значения полей'], warnings:['Warning messages','Тексты предупреждений'],
   trailer:['Trailer or remainder','Завершающий блок или остаток'], aem:['AEM suffix','Суффикс AEM']
 };
-const controls=new Map();
-for(const key of Object.keys(fullFields)) {
-  const label=el('label',null,$('choices'));
-  const input=el('input',null,label);
-  input.type='checkbox';
-  input.value=key;
-  input.checked=Object.hasOwn(summaryFields,key);
-  input.onchange=syncColumns;
-  const caption=el('span',null,label);
-  const title=el('span',null,caption);
-  el('code',key,caption);
-  controls.set(key,{input,title});
+function fieldControls(container,fields,onchange) {
+  const controls=new Map();
+  for(const key of Object.keys(fields)) {
+    const label=el('label',null,container);
+    const input=el('input',null,label);
+    input.type='checkbox';
+    input.value=key;
+    input.checked=Object.hasOwn(summaryFields,key);
+    input.onchange=onchange;
+    const caption=el('span',null,label);
+    const title=el('span',null,caption);
+    if(fields===fullFields) el('code',key,caption);
+    controls.set(key,{input,title});
+  }
+  return controls;
 }
+const controls=fieldControls($('choices'),fullFields,syncColumns);
+const reportControls=fieldControls($('reportChoices'),summaryFields,changeReportFields);
+let reportKeys=Object.keys(summaryFields);
+function syncReportFields() {
+  const n=reportKeys.length;
+  $('reportCount').textContent=n ? tr('selected')+' '+n+' / '+reportControls.size : tr('empty');
+  for(const [key,{input,title}] of reportControls) {
+    input.checked=reportKeys.includes(key);
+    title.textContent=summaryFields[key][$('language').value==='ru'?1:0];
+  }
+  $('png').disabled=$('pdf').disabled=$('zip').disabled=!current || !n;
+  $('pageStatus').textContent='';
+}
+function changeReportFields() {
+  // Replacing the selection also cancels downloads using the previous fields.
+  reportKeys=Object.keys(summaryFields).filter(key=>reportControls.get(key).input.checked);
+  syncReportFields();
+}
+function selectReportFields(checked) {
+  for(const {input} of reportControls.values()) input.checked=checked;
+  changeReportFields();
+}
+$('allReport').onclick=()=>selectReportFields(true);
+$('noReport').onclick=()=>selectReportFields(false);
 // Keep private input out of the textarea, including when a new file finishes loading.
 let privateInput='';
 const screenMode=()=>$('screenMode').checked;
@@ -472,6 +510,7 @@ function translate() {
   $('licenses').querySelector('summary').textContent=tr('licenses');
   syncScreen();
   syncColumns();
+  syncReportFields();
   if ($('out').childElementCount) {
     const expanded=Array.from($('out').children,child=>child.open);
     render(true);
@@ -697,6 +736,8 @@ $('clear').onclick=()=>{
   setInput('');$('source').value='txt';$('redact').checked=true;
   $('layout').value='standard';
   markColumns(Object.keys(summaryFields));
+  selectReportFields(true);
+  $('reportFields').open=false;
   invalidate();
 };
 $('url').onpaste=event=>{
@@ -760,8 +801,7 @@ function updatePngPages(page) {
   }
   select.value=String(Math.min(Number(page)||0,pages-1));
   select.hidden=pages<=1;
-  $('pdf').disabled=$('zip').disabled=false;
-  $('png').disabled=false;
+  syncReportFields();
 }
 
 // Only structural summaries cross the image boundary. Never capture the page or
@@ -769,9 +809,9 @@ function updatePngPages(page) {
 function pngSummary(report,page) {
   return pngPage(tableRows(safeReport(report)),page);
 }
-function pngPage(rows,page) {
+function pngPage(rows,page,keys=reportKeys) {
   const start=page*pageSize;
-  return {page,pages:Math.ceil(rows.length/pageSize),total:rows.length,
+  return {keys,page,pages:Math.ceil(rows.length/pageSize),total:rows.length,
     rows:rows.slice(start,start+pageSize).map(row=>({
       index:row.row+' / '+row.token_index,
       platform:row.platform, format:row.format, valid:row.structure_valid,
@@ -803,7 +843,7 @@ function drawLockup(ctx) {
 }
 
 function drawSummary(canvas,summary,ru,version,capture) {
-  const {rows,total,page,pages}=summary;
+  const {rows,total,page,pages,keys}=summary;
   const single=total===1;
   const width=1440, height=single?810:504+rows.length*76;
   canvas.width=width;
@@ -854,7 +894,32 @@ function drawSummary(canvas,summary,ru,version,capture) {
   text(ru?'ОБЕЗЛИЧЕНО':'REDACTED',1231,87,22,lime,700,'center',204);
   box(72,152,1296,2,rule);
   text(ru?'Разбор FBCLID':'FBCLID Decoder',72,248,64,paper,700);
-  if(single) {
+  const columns=[
+    {key:'platform',heading:ru?'Платформа':'Platform',width:254,value:item=>item.platform??'—'},
+    {key:'format',heading:ru?'Формат':'Format',width:278,value:format},
+    {key:'structure_valid',heading:ru?'Распознано':'Recognized',width:226,value:validity,
+      color:item=>item.valid?lime:amber},
+    {key:'field_count',heading:ru?'Поля':'Fields',width:130,value:item=>item.fields??'—'},
+    {key:'warning_count',heading:ru?'Предупр.':'Warnings',width:166,value:item=>item.warnings??'—',
+      color:item=>item.warnings?amber:paper}
+  ].filter(column=>keys.includes(column.key));
+  if(!columns.length) throw Error('empty');
+  if(single && columns.length<Object.keys(summaryFields).length) {
+    const item=rows[0];
+    const across=columns.length===1?1:2;
+    const cellWidth=1296/across;
+    box(72,300,1296,350,surface,28);
+    if(item.failed) text(ru?'Ошибка входных данных':'Invalid input',72,285,25,amber,600);
+    if(across===2) box(720,332,2,columns.length===3?142:286,rule);
+    if(columns.length>2) box(112,474,1216,2,rule);
+    columns.forEach(({key,value,color},i)=>{
+      const x=112+i%across*cellWidth;
+      const y=columns.length<=2?430:360+Math.floor(i/across)*175;
+      const size=columns.length<=2?60:48;
+      text(summaryFields[key][ru?1:0],x,y,30,muted,500,'left',cellWidth-80);
+      text(value(item),x,y+size+24,size,color?.(item)??paper,700,'left',cellWidth-80);
+    });
+  } else if(single) {
     const item=rows[0];
     box(72,300,1296,350,surface,28);
     box(112,342,6,50,item.failed?amber:lime,3);
@@ -873,21 +938,27 @@ function drawSummary(canvas,summary,ru,version,capture) {
     });
   } else {
     text((ru?'Результатов: ':'Results: ')+total,1368,242,30,muted,500,'right',500);
-    const headers=ru?['Запись / токен','Платформа','Формат','Распознано','Поля','Предупр.']:
-      ['Row / token','Platform','Format','Recognized','Fields','Warnings'];
-    const xs=[96,338,592,870,1096,1226];
-    const limits=[210,228,248,200,106,136];
-    function cells(values,y,colors,size,weight) {
-      values.forEach((v,i)=>text(v,xs[i],y,size,colors[i]||muted,weight,'left',limits[i]));
-    }
+    const showError=!keys.includes('structure_valid');
+    columns.unshift({heading:ru?'Запись / токен':'Row / token',width:242,
+      value:item=>item.index+(showError && item.failed?(ru?' · Ошибка':' · Error'):''),
+      color:item=>showError && item.failed?amber:muted});
+    // Redistribute unused space without changing the default column positions.
+    const extra=(1296-columns.reduce((sum,col)=>sum+col.width,0))/columns.length;
     box(72,294,1296,70,'#23372D',12);
-    cells(headers,338,headers.map(()=>lime),24,600);
-    rows.forEach((item,i)=>{
-      const y=370+i*76;
-      if(i%2===0) box(72,y,1296,76,surface,8);
-      cells([item.index,item.platform??'—',format(item),validity(item),item.fields??'—',item.warnings??'—'],
-        y+49,[muted,paper,paper,item.valid?lime:amber,paper,item.warnings?amber:paper],27,500);
+    rows.forEach((_,i)=>{
+      if(i%2===0) box(72,370+i*76,1296,76,surface,8);
     });
+    function cells(item,y) {
+      let x=96;
+      for(const {heading,width,value,color} of columns) {
+        const limit=width+extra-26;
+        if(item) text(value(item),x,y,27,color?.(item)??paper,500,'left',limit);
+        else text(heading,x,y,24,lime,600,'left',limit);
+        x+=width+extra;
+      }
+    }
+    cells(null,338);
+    rows.forEach((item,i)=>cells(item,419+i*76));
   }
   box(72,height-98,1296,2,rule);
   text(ru?'Подлинность токенов не проверялась':'Token authenticity has not been verified',72,height-42,25,muted);
@@ -905,14 +976,14 @@ function pngName(page,pages) {
   return 'fbclid-redacted'+suffix+'.png';
 }
 $('png').onclick=async()=>{
-  if(!current) return;
-  const report=current;
+  if(!current || $('png').disabled) return;
+  const report=current, keys=reportKeys;
   const page=Number($('pngPage').value)||0;
   try {
     const summary=pngSummary(report,page);
     const blob=await renderPng(el('canvas',null),summary,$('language').value==='ru',$('exports').dataset.version);
-    if(current===report) download(blob,pngName(page,summary.pages));
-  } catch { if(current===report) alert(tr('pngError')); }
+    if(current===report && keys===reportKeys) download(blob,pngName(page,summary.pages));
+  } catch { if(current===report && keys===reportKeys) alert(tr('pngError')); }
 };
 
 // PNG is already compressed. ZIP "store" keeps page bytes unchanged and
@@ -1101,8 +1172,8 @@ async function pdfDocument(pages,makePage,active,ru) {
 
 async function downloadPages(kind) {
   if(!current || $(kind).disabled) return;
-  const report=current;
-  const active=()=>report===current;
+  const report=current, keys=reportKeys;
+  const active=()=>report===current && keys===reportKeys;
   $('pdf').disabled=$('zip').disabled=true;
   try {
     const rows=tableRows(safeReport(report));
@@ -1113,7 +1184,7 @@ async function downloadPages(kind) {
     const render=kind==='pdf'?renderPdfPage:renderPng;
     const file=await assemble(pages,(page,font)=>{
       $('pageStatus').textContent=tr(kind+'Progress')+' '+(page+1)+' / '+pages;
-      return render(canvas,pngPage(rows,page),ru,version,font);
+      return render(canvas,pngPage(rows,page,keys),ru,version,font);
     },active,ru);
     if(active() && file) download(file,'fbclid-redacted.'+kind);
   } catch(error) {

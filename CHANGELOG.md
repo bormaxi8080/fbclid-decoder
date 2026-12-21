@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.19.0] — 2026-12-21
+
+- Choose which of the five redacted summary fields to show on PNG cards, ZIP pages and searchable PDFs. This selection is independent of JSON, CSV and Markdown exports.
+
 ## [1.18.0] — 2026-12-21
 
 - Select, copy and search English or Russian text in new PDF reports. Only visible redacted labels and values are included. The OSINTech layout is unchanged.
@@ -125,7 +129,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.18.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.19.0...main
+[1.19.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.15.0...v1.16.0

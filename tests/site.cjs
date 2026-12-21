@@ -203,6 +203,12 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       assert.deepEqual(await png(810),single);
       assert.deepEqual(await pdf([810]),singlePdf);
       assert.deepEqual(await zip([['fbclid-redacted.png',single]]),singleZip);
+      await page.click('#reportFields summary');
+      await page.click('#noReport');
+      for(const id of ['png','zip','pdf']) assert.ok(await page.isDisabled('#'+id));
+      assert.ok(await page.isEnabled('#save'));
+      await page.check('#reportChoices input[value=format]');
+      assert.equal(await page.locator('#reportChoices input:checked').count(),1);
       await page.fill('#url',Array(21).fill(sample).join('\n'));
       await page.click('#decode');
       assert.equal(await page.locator('#pngPage option').count(),2);
@@ -210,6 +216,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await page.selectOption('#language','ru');
       assert.equal(await page.inputValue('#pngPage'),'1');
       assert.equal(await page.innerText('#zip'),'Скачать все страницы в ZIP');
+      assert.match(await page.innerText('#reportChoices'),/Формат токена/);
+      assert.equal(await page.locator('#reportChoices input:checked').count(),1);
       const first='fbclid-redacted-1-of-2.png',last='fbclid-redacted-2-of-2.png';
       await page.selectOption('#pngPage','0');
       const firstPng=await png(2024,first);
