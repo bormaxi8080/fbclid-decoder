@@ -974,7 +974,7 @@ async function checkLocalProfiles() {
     const line=descendants(panel()).find(node=>node.children.includes(source(key)));
     const item=descendants(line).find(input=>input.type==='checkbox' && input.value===value);
     const row=descendants(line).find(node=>node.children[0]?.children[0]===item);
-    return {item,up:row.children[1],down:row.children[2]};
+    return {item,row,up:row.children[1],down:row.children[2],handle:row.children[3]};
   };
   const toggle=(key,value)=>{
     const {item}=itemRow(key,value);
@@ -992,15 +992,51 @@ async function checkLocalProfiles() {
   toggle('zipFormats','pdf');
   assert.ok(itemRow('fields','token').up.disabled);
   assert.ok(itemRow('fields','url').down.disabled);
-  itemRow('fields','url').up.onclick();
-  itemRow('reportFields','format').down.onclick();
-  itemRow('zipFormats','pdf').up.onclick();
+  assert.ok(itemRow('fields','platform').handle.hidden);
+  const bounds=(top,bottom)=>({left:0,right:300,top,bottom});
+  get('transferChoices').getBoundingClientRect=()=>bounds(0,400);
+  context.innerHeight=500;
+  const events=new Map();
+  document.addEventListener=(name,fn)=>events.set(name,fn);
+  document.removeEventListener=name=>events.delete(name);
+  function drag(key,values,from,to,action='drop') {
+    const entries=values.map(value=>itemRow(key,value));
+    entries.forEach(({row},i)=>row.getBoundingClientRect=()=>bounds(80+i*60,140+i*60));
+    const {handle}=entries[from];
+    let capture=false;
+    handle.isConnected=true;
+    handle.setPointerCapture=()=>{capture=true};
+    handle.hasPointerCapture=()=>capture;
+    handle.releasePointerCapture=()=>{capture=false};
+    const pointer=i=>({isPrimary:true,pointerId:2,button:0,pointerType:'touch',
+      clientX:30,clientY:110+i*60,preventDefault(){}});
+    handle.onpointerdown(pointer(from));
+    handle.onpointermove(pointer(to));
+    assert.equal(entries[to].row.dataset.drop,from<to?'after':'before');
+    if(action==='escape') events.get('keydown')({key:'Escape'});
+    else if(action==='cancel') handle.onpointercancel(pointer(to));
+    else if(action==='outside') handle.onpointerup({...pointer(to),clientX:320});
+    else handle.onpointerup(pointer(to));
+    assert.equal(capture,false);
+    assert.equal(events.size,0);
+    assert.equal(entries[to].row.dataset.drop,undefined);
+    assert.equal(entries[from].row.dataset.dragging,undefined);
+  }
+  for(const action of ['escape','cancel','outside']) {
+    drag('fields',['token','url'],1,0,action);
+    assert.ok(itemRow('fields','token').up.disabled);
+  }
+  drag('fields',['token','url'],1,0);
+  drag('reportFields',['format','platform'],0,1);
+  drag('zipFormats',['png','csv','pdf'],2,0);
+  itemRow('zipFormats','pdf').down.onclick();
   itemRow('zipFormats','pdf').up.onclick();
   pick('fields','incoming');
   pick('fields','custom');
   get('language').value='ru';
   get('language').onchange();
   assert.equal(source('fields').value,'custom');
+  assert.match(itemRow('fields','url').handle.title,/Перетащить/);
   assert.match(JSON.stringify(get('transferChoices')),/Только из файла/);
   get('finishTransfer').onclick();
   const reordered={...base,fields:['url','token'],reportFields:['platform','format'],zipFormats:['pdf','png','csv']};

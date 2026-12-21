@@ -108,3 +108,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.7.0 — Merge profile settings individually. Test both languages, previews, cancellation, legacy redaction and independent filters.
 - [x] 2.8.0 — Support merging individual list items. Test mixed sources, empty lists, invalid choices, language switching and previews.
 - [x] 2.9.0 — Reorder merged lists in both interfaces. Verify previews, validation, profile round trips, report columns and ZIP entry order.
+- [x] 2.10.0 — Support drag reordering during profile merges. Test all three lists, cancellation, arrow buttons, language changes and saved order.

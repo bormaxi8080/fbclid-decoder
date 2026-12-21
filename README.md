@@ -506,7 +506,7 @@ Use `--conflict NAME ACTION` at most once per selected match. Unknown, nonmatchi
 
 #### Merge settings
 
-Choose **Merge settings**. For each difference, choose **Keep saved** (default) or **Use incoming**. For fields, redacted report fields and ZIP formats, **Choose items** lets you check individual entries from either profile. The saved entries start checked. Use ↑ and ↓ beside a checked item to move it. Checking another item adds it to the end. Clear all checks to empty a list. The three filters are independent. Unchanged profiles need no confirmation.
+Choose **Merge settings**. For each difference, choose **Keep saved** (default) or **Use incoming**. For fields, redacted report fields and ZIP formats, **Choose items** lets you check individual entries from either profile. The saved entries start checked. Drag a checked item by **⠿** with a mouse or finger. Release over another checked item in the same list when the insertion line is in the desired position. Hold near the top or bottom edge to scroll. Press `Esc` or release outside the list to cancel. The ↑ and ↓ buttons also work with the keyboard. Checking another item adds it to the end. Clear all checks to empty a list. The three filters are independent. Unchanged profiles need no confirmation.
 
     python3 fbclid_decoder_en.py --import-profiles fbclid-profiles.json --select-profile Summary --on-conflict merge --merge-setting Summary format incoming --merge-setting Summary redacted saved --compare
 

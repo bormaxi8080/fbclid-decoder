@@ -422,6 +422,13 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   const pdfItem='#transferChoices .mergeItems input[value="pdf"]';
   await page.check(pdfItem);
   const pdfRow=page.locator('#transferChoices .mergeItems > div').filter({has:page.locator('input[value="pdf"]')});
+  if(scale===100) {
+    const pngRow=page.locator('#transferChoices .mergeItems > div').filter({has:page.locator('input[value="png"]')});
+    await pdfRow.locator('.dragHandle').evaluate(el=>el.scrollIntoView({block:'center'}));
+    await pdfRow.locator('.dragHandle').dragTo(pngRow.locator('.dragHandle'));
+    assert.ok(await pdfRow.locator('[data-move="up"]').isDisabled());
+    await pdfRow.locator('[data-move="down"]').click();
+  }
   await pdfRow.locator('[data-move="up"]').click();
   await page.selectOption('#language','ru');
   assert.equal(await page.inputValue('#transferChoices [data-setting="format"]'),'incoming');

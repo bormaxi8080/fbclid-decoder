@@ -37,6 +37,11 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #transferChoices .mergeItems label {flex:1 1 7rem;min-width:0;padding:.25rem 0}
 #transferChoices .mergeItems button {padding:.35rem;min-width:44px;min-height:44px}
 #transferChoices .mergeItems button[hidden] {display:none}
+#transferChoices .dragHandle:not([hidden]) {display:grid;place-items:center;order:-1;width:44px;height:44px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:24px/1 system-ui;color:var(--os-accent,var(--accent))}
+#transferChoices [data-dragging] {opacity:.62;outline:1px dashed currentColor}
+#transferChoices [data-dragging] .dragHandle:not([hidden]) {cursor:grabbing}
+#transferChoices [data-drop="before"] {box-shadow:inset 0 3px var(--os-accent,var(--accent))}
+#transferChoices [data-drop="after"] {box-shadow:inset 0 -3px var(--os-accent,var(--accent))}
 #transferChoices .difference select {margin-top:.35rem;display:block}
 #transferChoices small:not([hidden]) {display:block;color:var(--os-muted,inherit)}
 #transferCount {font-weight:600}
@@ -78,7 +83,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.9.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.10.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -179,7 +184,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.9.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.10.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -559,6 +564,9 @@ const messages = {
   mergeSaved:['Keep saved','Оставить сохранённое'],
   mergeIncoming:['Use incoming','Взять из файла'],
   mergeCount:['Changed settings','Изменено параметров'],
+  dragItem:['Drag to reorder','Перетащить для смены порядка'],
+  dragHint:['Drag ⠿ or use ↑ and ↓ to reorder selected items.',
+    'Перетаскивайте отмеченные элементы за ⠿ или используйте ↑ и ↓.'],
   moveEarlier:['Move up','Переместить выше'],
   moveLater:['Move down','Переместить ниже'],
   mergePick:['Choose items','Выбрать элементы'],
@@ -1340,6 +1348,7 @@ function downloadCollection(profiles) {
 }
 let transfer=null;
 function closeTransfer() {
+  transfer?.cancelDrag?.();
   transfer=null;
   $('transfer').hidden=true;
   $('transferChoices').replaceChildren();
@@ -1375,20 +1384,99 @@ function mergeSettings(saved,incoming,take) {
   }
   return result;
 }
+// Pointer capture keeps the gesture local. Only a completed drop changes the draft.
+function startMergeDrag(event,handle,rows,from,commit) {
+  if(!event.isPrimary || event.button!==0 || from<0 || rows.length<2) return;
+  const {pointerId,clientY:startY}=event;
+  const viewport=$('transferChoices');
+  transfer.cancelDrag?.();
+  handle.setPointerCapture(pointerId);
+  transfer.cancelDrag=cancel;
+  event.preventDefault();
+  let x=event.clientX,y=startY,target=-1,frame=null,active=false;
+  function preview() {
+    if(!handle.isConnected || handle.hidden) return cancel();
+    if(target>=0) delete rows[target].dataset.drop;
+    const box=viewport.getBoundingClientRect();
+    target=rows.findIndex(row=>{
+      const rect=row.getBoundingClientRect();
+      return x>=rect.left && x<=rect.right && y>=rect.top && y<=rect.bottom;
+    });
+    if(x<box.left || x>box.right || y<box.top || y>box.bottom) target=-1;
+    if(target>=0 && target!==from) rows[target].dataset.drop=target<from?'before':'after';
+    if(frame!==null) cancelAnimationFrame(frame);
+    frame=null;
+    const top=Math.max(0,box.top), bottom=Math.min(innerHeight,box.bottom);
+    const step=y<top+32?-6:y>bottom-32?6:0;
+    if(step && x>=box.left && x<=box.right && y>=top && y<=bottom &&
+       (step<0?rows[0].getBoundingClientRect().top<top:rows.at(-1).getBoundingClientRect().bottom>bottom)) {
+      frame=requestAnimationFrame(()=>{
+        frame=null;
+        const before=viewport.scrollTop;
+        viewport.scrollTop+=step;
+        if(before!==viewport.scrollTop) preview();
+      });
+    }
+  }
+  function move(e) {
+    if(e.pointerId!==pointerId) return;
+    x=e.clientX;
+    y=e.clientY;
+    if(!active && Math.abs(y-startY)<4) return;
+    active=true;
+    rows[from].dataset.dragging='true';
+    preview();
+  }
+  function cancel() {
+    delete transfer.cancelDrag;
+    if(frame!==null) cancelAnimationFrame(frame);
+    delete rows[from].dataset.dragging;
+    if(target>=0) delete rows[target].dataset.drop;
+    document.removeEventListener('keydown',escape);
+    handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null;
+    if(handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+  }
+  function escape(e) {
+    if(e.key==='Escape') cancel();
+  }
+  document.addEventListener('keydown',escape);
+  handle.onpointermove=move;
+  handle.onpointercancel=handle.onlostpointercapture=e=>{
+    if(e.pointerId===pointerId) cancel();
+  };
+  handle.onpointerup=e=>{
+    if(e.pointerId!==pointerId) return;
+    move(e);
+    cancel();
+    if(active && target>=0 && target!==from && handle.isConnected) commit(target);
+  };
+}
 function mergeItems(line,key,label,saved,incoming,selected,onchange) {
   const group=el('fieldset',null,line);
   group.className='mergeItems';
   const legend=el('legend',null,group);
+  const hint=el('small',tr('dragHint'),null);
   const items=[...new Set([...saved,...incoming])];
   const rows=new Map();
   let order=[...selected];
+  function moveItem(item,target) {
+    const index=order.indexOf(item);
+    if(index<0 || target<0 || target>=order.length || index===target) return;
+    order=order.slice();
+    order.splice(index,1);
+    order.splice(target,0,item);
+    render();
+    onchange(order);
+  }
   function render() {
     legend.textContent=label+' · '+order.length+' / '+items.length;
     group.replaceChildren();
     group.append(legend);
+    if(order.length>1) group.append(hint);
     for(const item of new Set([...order,...items])) {
-      const {row,up,down}=rows.get(item);
+      const {row,up,down,handle}=rows.get(item);
       const index=order.indexOf(item);
+      handle.hidden=index<0 || order.length<2;
       up.hidden=down.hidden=index<0;
       up.disabled=index<=0;
       down.disabled=index<0 || index===order.length-1;
@@ -1419,17 +1507,19 @@ function mergeItems(line,key,label,saved,incoming,selected,onchange) {
       button.title=tr(delta<0?'moveEarlier':'moveLater')+' · '+text;
       button.setAttribute('aria-label',button.title);
       button.onclick=()=>{
-        const index=order.indexOf(item), target=index+delta;
-        if(index<0 || target<0 || target>=order.length) return;
-        order=order.slice();
-        [order[index],order[target]]=[order[target],item];
-        render();
-        onchange(order);
+        moveItem(item,order.indexOf(item)+delta);
         (button.disabled?input:button).focus?.();
       };
       return button;
     }
-    rows.set(item,{row,up:moveButton(-1),down:moveButton(1)});
+    const up=moveButton(-1),down=moveButton(1);
+    const handle=el('span','⠿',row);
+    handle.className='dragHandle';
+    handle.title=tr('dragItem')+' · '+text;
+    handle.setAttribute('aria-hidden','true');
+    handle.onpointerdown=event=>startMergeDrag(event,handle,order.map(k=>rows.get(k).row),
+      order.indexOf(item),target=>moveItem(item,target));
+    rows.set(item,{row,up,down,handle});
   }
   render();
   return group;
@@ -1537,6 +1627,7 @@ function copyName(name,reserved) {
 // Use one plan for preview and commit. Reserve original names before assigning suffixes.
 function updateTransfer() {
   if(!transfer) return;
+  transfer.cancelDrag?.();
   const {choices,importing}=transfer;
   const fallback=$('conflictPolicy').value;
   const selected=choices.filter(c=>c.input.checked);

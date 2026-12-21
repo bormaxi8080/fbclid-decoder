@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.10.0] — 2026-12-22
+
+- Drag selected fields and ZIP formats by the ⠿ handle in the browser when merging profiles. Mouse and touch gestures show the insertion point and scroll long lists. The ↑ and ↓ buttons remain available.
+
 ## [2.9.0] — 2026-12-22
 
 - Reorder selected fields, redacted report fields and ZIP formats when merging profiles. Use the arrow buttons or `--merge-order NAME LIST ORDER`. Preserve the chosen order when applying a profile and generating reports.
@@ -209,7 +213,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.9.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.10.0...main
+[2.10.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.6.0...v2.7.0
