@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.21.0] — 2026-12-21
+
+- Select batch pages in the preview for searchable PDF and PNG ZIP downloads. Original page numbers and order are preserved. Individual PNG downloads still use the displayed page.
+
 ## [1.20.0] — 2026-12-21
 
 - Preview redacted PNG and PDF pages locally on the website and in the standalone HTML. The preview follows field, page and language changes and supports actual-size viewing.
@@ -133,7 +137,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.20.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.21.0...main
+[1.21.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.18.0...v1.19.0
 [1.18.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.17.0...v1.18.0

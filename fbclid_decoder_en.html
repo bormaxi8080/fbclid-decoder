@@ -26,6 +26,12 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #preview {margin:0 0 1rem;border:1px solid var(--os-border,#8888);border-radius:12px;padding:.75rem;background:var(--os-panel,#8881)}
 #preview figcaption {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;margin-bottom:.5rem}
 #preview label {display:flex;align-items:center;gap:.45rem;min-height:44px;cursor:pointer;margin-inline-start:auto}
+#pagePicker {min-width:0;margin:0 0 .75rem;padding:.75rem;border:1px solid var(--os-border,#8888);border-radius:8px}
+#pagePicker legend {font-weight:700}
+#pageChoices {display:flex;flex-wrap:wrap;gap:.5rem;max-height:12rem;overflow:auto;padding:.25rem}
+#pageChoices label {margin:0;padding:.4rem .75rem;border:1px solid var(--os-border,#8888);border-radius:8px;cursor:pointer}
+#pageChoices label:has(:checked) {color:var(--os-accent,currentColor);border-color:currentColor}
+#pageChoices label[aria-current=page] {font-weight:700;background:var(--os-bg,#8882)}
 #previewViewport {overflow:auto;max-height:72vh;border-radius:8px}
 #previewCanvas {display:block;width:100%;max-width:54rem;height:auto;margin:auto}
 #preview:has(input:checked) canvas#previewCanvas {width:1440px;max-width:none}
@@ -33,7 +39,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.20.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.21.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -51,7 +57,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
-<div id="exports" data-version="1.20.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<div id="exports" data-version="1.21.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option value="standard" data-ru="Стандартный отчёт">Standard report</option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -81,21 +87,31 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <div class="png-export">
 <button id="previewToggle" disabled aria-expanded="false" aria-controls="preview"></button>
 <select id="pngPage" hidden data-label-en="Preview and PNG page" data-label-ru="Страница для просмотра и PNG"></select>
-<small data-ru="PNG сохраняет выбранную страницу. PDF и ZIP включают все страницы.">PNG saves the selected page. PDF and ZIP include all pages.</small>
+<small data-ru="PNG сохраняет открытую страницу. В предпросмотре можно выбрать страницы для PDF и ZIP.">PNG saves the displayed page. Choose pages for PDF and ZIP in the preview.</small>
 </div>
 <figure id="preview" hidden>
 <figcaption>
 <strong id="previewStatus" role="status"></strong>
 <label><input type="checkbox" id="previewZoom" autocomplete="off"> <span data-ru="Исходный размер">Actual size</span></label>
 </figcaption>
+<fieldset id="pagePicker" hidden>
+<legend data-ru="Страницы для PDF и ZIP">Pages for PDF and ZIP</legend>
+<div id="pageChoices"></div>
+<div class="selection">
+<button id="allPages" data-ru="Выбрать все">Select all</button>
+<button id="currentPage" data-ru="Только текущая">Current page only</button>
+<button id="noPages" data-ru="Снять все">Deselect all</button>
+<span id="pageCount" role="status"></span>
+</div>
+</fieldset>
 <div id="previewViewport" tabindex="0" role="region" aria-labelledby="previewStatus">
 <canvas id="previewCanvas" width="0" height="0" role="img" aria-labelledby="previewStatus"></canvas>
 </div>
 </figure>
 <div class="png-export">
 <button id="png" disabled data-ru="Скачать обезличенный PNG">Download redacted PNG</button>
-<button id="zip" disabled data-ru="Скачать все страницы в ZIP">Download all pages as ZIP</button>
-<button id="pdf" disabled data-ru="Скачать все страницы в PDF">Download all pages as PDF</button>
+<button id="zip" disabled></button>
+<button id="pdf" disabled></button>
 <small data-ru="PNG, ZIP и PDF всегда обезличены. В PDF можно выделять, копировать и искать текст.">PNG, ZIP and PDF are always redacted. You can select, copy and search text in the PDF.</small>
 <span id="pageStatus" role="status"></span>
 </div>
@@ -385,6 +401,11 @@ const messages = {
     'Не удалось создать ZIP. Попробуйте скачать страницы по отдельности.'],
   zipLimit:['Report too large for a standard ZIP. Split the batch and retry.',
     'Отчёт слишком велик для обычного ZIP. Разделите пакет и повторите попытку.'],
+  noPages:['Select at least one page','Выберите хотя бы одну страницу'],
+  zipAll:['Download all pages as ZIP','Скачать все страницы в ZIP'],
+  pdfAll:['Download all pages as PDF','Скачать все страницы в PDF'],
+  zipSelected:['Download ZIP','Скачать ZIP'],
+  pdfSelected:['Download PDF','Скачать PDF'],
   previewOpen:['Preview PNG and PDF','Предпросмотр PNG и PDF'],
   previewClose:['Hide preview','Скрыть предпросмотр'],
   previewTitle:['Redacted preview','Обезличенный предпросмотр'],
@@ -451,8 +472,8 @@ function syncReportFields() {
     input.checked=reportKeys.includes(key);
     title.textContent=summaryFields[key][$('language').value==='ru'?1:0];
   }
-  $('png').disabled=$('pdf').disabled=$('zip').disabled=!current || !n;
-  $('pageStatus').textContent='';
+  $('png').disabled=!current || !n;
+  syncPageSelection();
   updatePreview();
 }
 function changeReportFields() {
@@ -747,6 +768,9 @@ let revision=0;
 function invalidate() {
   revision++;
   previewOpen=false;
+  pageInputs=[];
+  exportPages=[];
+  $('pageChoices').replaceChildren();
   $('previewZoom').checked=false;
   reset();
   $('hint').textContent=tr($('source').value || 'txt');
@@ -831,6 +855,11 @@ function updatePreview() {
   toggle.textContent=tr(visible?'previewClose':'previewOpen');
   toggle.setAttribute('aria-expanded',String(visible));
   $('preview').hidden=!visible;
+  $('pagePicker').hidden=pageInputs.length<=1;
+  if(visible) {
+    const index=Number($('pngPage').value);
+    pageInputs.forEach(({label},i)=>label.setAttribute('aria-current',i===index?'page':'false'));
+  }
   canvas.width=canvas.height=0;
   status.textContent='';
   $('previewViewport').hidden=true;
@@ -861,13 +890,50 @@ function selectedPage() {
   return pngSummary(current,Number($('pngPage').value)||0);
 }
 
+// Page selection is independent of the page being viewed. A new array
+// invalidates an in-flight export even if a user reverts a checkbox.
+let pageInputs=[], exportPages=[];
+function syncPageSelection() {
+  exportPages=pageInputs.flatMap(({input},i)=>input.checked?[i]:[]);
+  const total=pageInputs.length, count=exportPages.length;
+  const fraction=count+' / '+total;
+  $('pageCount').textContent=count?tr('selected')+' '+fraction:tr('noPages');
+  for(const kind of ['pdf','zip']) {
+    $(kind).disabled=!current || !reportKeys.length || !count;
+    $(kind).textContent=count===total?tr(kind+'All'):tr(kind+'Selected')+' ('+fraction+')';
+  }
+  $('pageStatus').textContent='';
+}
+function markPages(include) {
+  pageInputs.forEach(({input},i)=>input.checked=include(i));
+  syncPageSelection();
+}
+$('allPages').onclick=()=>markPages(()=>true);
+$('noPages').onclick=()=>markPages(()=>false);
+$('currentPage').onclick=()=>markPages(i=>i===Number($('pngPage').value));
+
 const pageSize=20;
 function updatePngPages(page) {
   const count=(current.records || [current]).reduce((n,r)=>n+r.results.length,0);
   const pages=Math.ceil(count/pageSize);
   const select=$('pngPage');
   select.replaceChildren();
+  const rebuild=pageInputs.length!==pages;
+  if(rebuild) {
+    $('pageChoices').replaceChildren();
+    pageInputs=[];
+  }
   for(let i=0;i<pages;i++) {
+    if(rebuild) {
+      const label=el('label',null,$('pageChoices'));
+      const input=el('input',null,label);
+      input.type='checkbox';
+      input.checked=true;
+      input.value=String(i+1);
+      input.onchange=syncPageSelection;
+      pageInputs.push({label,input,caption:el('span',null,label)});
+    }
+    pageInputs[i].caption.textContent=tr('page')+' '+(i+1);
     const option=el('option',tr('page')+' '+(i+1)+' / '+pages,select);
     option.value=String(i);
   }
@@ -1088,7 +1154,7 @@ function zipHeader(central,name,size,checksum,offset) {
   bytes.set(name,base);
   return bytes;
 }
-async function pngArchive(pages,makePage,active) {
+async function pngArchive(pages,makePage,active,nameForPage=i=>pngName(i,pages)) {
   if(pages>=0xffff) throw Error('zipLimit');
   const parts=[],directory=[];
   let offset=0,length=0;
@@ -1097,7 +1163,7 @@ async function pngArchive(pages,makePage,active) {
     const png=await makePage(page);
     if(!active()) return;
     const checksum=crc32(new Uint8Array(await png.arrayBuffer()));
-    const name=new TextEncoder().encode(pngName(page,pages));
+    const name=new TextEncoder().encode(nameForPage(page));
     const header=zipHeader(false,name,png.size,checksum,offset);
     const entry=zipHeader(true,name,png.size,checksum,offset);
     offset+=header.length+png.size;
@@ -1244,19 +1310,22 @@ async function pdfDocument(pages,makePage,active,ru) {
 async function downloadPages(kind) {
   if(!current || $(kind).disabled) return;
   const report=current, keys=reportKeys;
-  const active=()=>report===current && keys===reportKeys;
+  const selected=exportPages;
+  const active=()=>report===current && keys===reportKeys && selected===exportPages;
   $('pdf').disabled=$('zip').disabled=true;
   try {
     const rows=tableRows(safeReport(report));
-    const pages=Math.ceil(rows.length/pageSize);
+    const total=Math.ceil(rows.length/pageSize);
     const canvas=el('canvas',null);
     const ru=$('language').value==='ru', version=$('exports').dataset.version;
-    const assemble=kind==='pdf'?pdfDocument:pngArchive;
     const render=kind==='pdf'?renderPdfPage:renderPng;
-    const file=await assemble(pages,(page,font)=>{
-      $('pageStatus').textContent=tr(kind+'Progress')+' '+(page+1)+' / '+pages;
-      return render(canvas,pngPage(rows,page,keys),ru,version,font);
-    },active,ru);
+    const makePage=(i,font)=>{
+      $('pageStatus').textContent=tr(kind+'Progress')+' '+(i+1)+' / '+selected.length;
+      return render(canvas,pngPage(rows,selected[i],keys),ru,version,font);
+    };
+    const file=kind==='pdf'
+      ? await pdfDocument(selected.length,makePage,active,ru)
+      : await pngArchive(selected.length,makePage,active,i=>pngName(selected[i],total));
     if(active() && file) download(file,'fbclid-redacted.'+kind);
   } catch(error) {
     if(active()) alert(tr(error.message==='zipLimit'?'zipLimit':kind+'Error'));

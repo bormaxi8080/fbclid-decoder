@@ -82,6 +82,12 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 #preview {margin:0 0 1rem;border:1px solid var(--os-border,#8888);border-radius:12px;padding:.75rem;background:var(--os-panel,#8881)}
 #preview figcaption {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;margin-bottom:.5rem}
 #preview label {display:flex;align-items:center;gap:.45rem;min-height:44px;cursor:pointer;margin-inline-start:auto}
+#pagePicker {min-width:0;margin:0 0 .75rem;padding:.75rem;border:1px solid var(--os-border,#8888);border-radius:8px}
+#pagePicker legend {font-weight:700}
+#pageChoices {display:flex;flex-wrap:wrap;gap:.5rem;max-height:12rem;overflow:auto;padding:.25rem}
+#pageChoices label {margin:0;padding:.4rem .75rem;border:1px solid var(--os-border,#8888);border-radius:8px;cursor:pointer}
+#pageChoices label:has(:checked) {color:var(--os-accent,currentColor);border-color:currentColor}
+#pageChoices label[aria-current=page] {font-weight:700;background:var(--os-bg,#8882)}
 #previewViewport {overflow:auto;max-height:72vh;border-radius:8px}
 #previewCanvas {display:block;width:100%;max-width:54rem;height:auto;margin:auto}
 #preview:has(input:checked) canvas#previewCanvas {width:1440px;max-width:none}

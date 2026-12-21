@@ -263,16 +263,24 @@ assert.equal(run('pngSummary(current,0).rows.length'),20);
 assert.equal(run('pngSummary(current,1).rows[0].index'),'21 / 1');
 assert.equal(get('pngPage').hidden,false);
 assert.equal(preview.height,2024);
+assert.equal(get('pagePicker').hidden,false);
+get('noPages').onclick();
+assert.ok(get('pdf').disabled && get('zip').disabled && !get('png').disabled);
+assert.match(get('pageCount').textContent,/Выберите хотя бы одну страницу/);
 get('pngPage').value='1';
 labels.length=0;
 get('pngPage').onchange();
 assert.equal(preview.height,580);
+get('currentPage').onclick();
+assert.deepEqual(Array.from(run('exportPages')),[1]);
 assert.ok(labels.includes('21 / 1') && !labels.includes('1 / 1'));
 get('language').value='en';
 get('language').onchange();
 assert.match(get('previewStatus').textContent,/Page 2 \/ 2/);
 get('previewToggle').onclick();
 assert.ok(get('preview').hidden && !preview.width);
+assert.equal(get('pdf').textContent,'Download PDF (1 / 2)');
+assert.deepEqual(Array.from(run('exportPages')),[1]);
 get('previewToggle').onclick();
 get('url').oninput();
 assert.ok(get('preview').hidden && !preview.width && get('previewToggle').disabled);
@@ -322,17 +330,32 @@ async function checkArchive() {
   assert.ok(get('pdf').disabled);
   // Reconstruct the text via the PDF's own Unicode map, including the
   // wordmark path. No private input may appear even with redaction off.
-  get('url').value=Array(20).fill(sample+'&secret=private-marker').concat('invalid').join('\n');
+  get('url').value=Array(40).fill(sample+'&secret=private-marker').concat('invalid').join('\n');
   get('decode').onclick();
   get('redact').checked=false;
   get('redact').onchange();
   context.canvas.toBlob=fn=>fn(new Blob([Uint8Array.of(255,0,1)],{type:'image/jpeg'}));
+  assert.deepEqual(Array.from(run('exportPages')),[0,1,2]);
+  const middle=run('pageInputs[1].input');
+  middle.checked=false;
+  middle.onchange();
+  const create=document.createElement;
+  document.createElement=()=>context.canvas;
+  const originalDownload=run('download');
+  run('download=blob=>globalThis.saved=blob');
   let pdf;
   for(const ru of [false,true]) for(const custom of [false,true]) {
+    document.createElement=create;
+    get('language').value=ru?'ru':'en';
+    get('language').onchange();
+    document.createElement=()=>context.canvas;
     reportInputs[0].checked=!custom;
     reportInputs[0].onchange();
     labels.length=0;
-    pdf=await run("pdfDocument(2,(i,font)=>renderPdfPage(canvas,pngSummary(current,i),"+ru+",'test',font),()=>true,"+ru+")");
+    context.saved=null;
+    await get('pdf').onclick();
+    pdf=context.saved;
+    assert.ok(labels.includes('41 / 1') && !labels.includes('21 / 1'));
     const source=Buffer.from(await pdf.arrayBuffer()).toString('latin1');
     const chars=new Map(Array.from(source.matchAll(/<([a-f0-9]{2})> <([a-f0-9]{4})>/g),
       m=>[m[1],String.fromCharCode(parseInt(m[2],16))]));
@@ -345,6 +368,14 @@ async function checkArchive() {
     assert.equal(strings.includes(ru?'Платформа':'Platform'),!custom);
     assert.doesNotMatch(strings.join(' '),/private-marker|invalid|https:|IwY2x|AEM|app_id|payload_hex/);
   }
+  const exporting=get('zip').onclick();
+  get('allPages').onclick();
+  context.saved=null;
+  await exporting;
+  assert.equal(context.saved,null);
+  assert.ok(!get('pdf').disabled && !get('pageStatus').textContent);
+  document.createElement=create;
+  context.download=originalDownload;
   get('clear').onclick();
   assert.equal(pdf.type,'application/pdf');
   const raw=Buffer.from(await pdf.arrayBuffer()).toString('latin1');
