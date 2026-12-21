@@ -82,6 +82,47 @@ class VisualCLI(unittest.TestCase):
             with zipfile.ZipFile(self.dest) as archive:
                 self.assertEqual(archive.namelist(), [f'fbclid-redacted-{n}-of-5.png' for n in (1, 3, 5)])
 
+    def test_zip_formats_share_pages_and_redaction(self):
+        for lang in ('en', 'ru'):
+            args = ['--input', self.source, '--lang', lang, '--result', 'recognized',
+                    '--platform', 'facebook', '--token-format', 'modern', '--fields', 'format',
+                    '--pages', '5, 1–2, 2', '-o', self.dest]
+            self.cli(*args, '--format', 'pdf', code=2)
+            pdf = self.dest.read_bytes()
+            self.assertEqual(self.cli(*args, '--zip-formats', 'json, CSV, markdown',
+                                      '--zip-formats', 'pdf,png', code=2), '')
+            with zipfile.ZipFile(self.dest) as z:
+                self.assertIsNone(z.testzip())
+                self.assertEqual(z.namelist(), ['fbclid-redacted.'+ext for ext in ('json', 'csv', 'md', 'pdf')]
+                                 + [f'fbclid-redacted-{n}-of-5.png' for n in (1, 2, 5)])
+                self.assertEqual(z.read('fbclid-redacted.pdf'), pdf)
+                self.assertTrue(all(z.read(n).startswith(b'\x89PNG') for n in z.namelist()[4:]))
+                text = [z.read(n).decode() for n in z.namelist()[:3]]
+                self.assertNotRegex(''.join(text), 'private-marker|secret-marker|https|IwY2|platform|utc|basis')
+                expected = [*range(2, 81, 2), 162]
+                rows = json.loads(text[0])
+                self.assertEqual([r['row'] for r in rows], expected)
+                self.assertTrue(all(r['redacted'] and r['format'] == 'modern' for r in rows))
+                self.assertEqual([int(r['row']) for r in csv.DictReader(text[1].splitlines())], expected)
+                self.assertEqual([int(line.split('|')[0]) for line in text[2].splitlines()[2:]], expected)
+
+    def test_text_zip_and_invalid_zip_options(self):
+        self.cli('--input', self.source, '--format', 'zip', '--zip-formats', 'json,markdown',
+                 '--result', 'error', '--pages', 'even', '-o', self.dest, code=2)
+        with zipfile.ZipFile(self.dest) as z:
+            self.assertEqual(z.namelist(), ['fbclid-redacted.json', 'fbclid-redacted.md'])
+            rows = json.loads(z.read('fbclid-redacted.json'))
+            self.assertEqual(len(rows), 40)
+            self.assertTrue(all(r['error'] == 'Invalid input' and r['redacted'] for r in rows))
+        original = self.dest.read_bytes()
+        for lang in ('en', 'ru'):
+            for args in (['zip'], ['json,'], ['pdf,pdf'], ['csv', '--format', 'json'],
+                         ['json', '--fields', 'url'], ['json', '--pages', '2']):
+                error = self.cli('--lang', lang, '--example', '--zip-formats', *args, '-o', self.dest, code=2)
+                self.assertEqual(bool(re.search('[а-яА-Я]', error)), lang == 'ru')
+                self.assertEqual(self.dest.read_bytes(), original)
+        self.assertIn('-o', self.cli('--example', '--zip-formats', 'json,csv', code=2))
+
     def test_invalid_options_preserve_files(self):
         self.dest.write_bytes(b'original')
         for lang in ('ru', 'en'):

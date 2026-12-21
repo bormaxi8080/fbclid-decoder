@@ -26,7 +26,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '1.27.0'
+VERSION = '1.28.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -790,15 +790,19 @@ def write_pdf(output, pages, render, art, ru):
     """Write each image immediately; retain only offsets and the shared character map."""
     offsets = [0]
     glyphs = {' ': 32}
+    # ZIP member streams do not implement tell(). Count PDF bytes as we write.
+    position = 0
+
     def write(value):
-        output.write(value.encode('ascii'))
+        nonlocal position
+        position += output.write(value.encode('ascii') if isinstance(value, str) else value)
 
     def obj(dictionary, stream=None):
-        offsets.append(output.tell())
+        offsets.append(position)
         write(f'{len(offsets)-1} 0 obj\n<< {dictionary}')
         if stream is not None:
             write(f' /Length {len(stream)} >>\nstream\n')
-            output.write(stream)
+            write(stream)
             write('\nendstream')
         else:
             write(' >>')
@@ -807,7 +811,7 @@ def write_pdf(output, pages, render, art, ru):
     def advance(char):
         return round(art.glyphs[27, char][4]*1000/27)
 
-    output.write(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n')
+    write(b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n')
     lang = 'ru-RU' if ru else 'en-US'
     obj(f'/Type /Catalog /Pages 2 0 R /Lang ({lang})')
     kids = ' '.join(f'{3+i*3} 0 R' for i in range(len(pages)))
@@ -852,7 +856,7 @@ def write_pdf(output, pages, render, art, ru):
     obj('', '\n'.join(cmap).encode('ascii'))
     for char in glyphs:
         obj('', f'{advance(char)} 0 d0\n'.encode('ascii'))
-    xref = output.tell()
+    xref = position
     write(f'xref\n0 {len(offsets)}\n0000000000 65535 f \n')
     for offset in offsets[1:]:
         write(f'{offset:010d} 00000 n \n')
@@ -863,7 +867,30 @@ VISUAL_FORMATS = ('png', 'pdf', 'zip')
 REPORT_FORMATS = ('json', 'csv', 'markdown') + VISUAL_FORMATS
 
 
-def visual_report(output, rows, keys, fmt, spec, ru, filtered, *, first_png=False):
+def write_archive(output, formats, rows, keys, pages, total, render, art, ru):
+    table = None
+    with zipfile.ZipFile(output, 'w') as archive:
+        for fmt in formats:
+            if fmt == 'png':
+                for number in pages:
+                    suffix = f'-{number}-of-{total}' if total > 1 else ''
+                    info = zipfile.ZipInfo('fbclid-redacted'+suffix+'.png')
+                    archive.writestr(info, render(number).png())
+            elif fmt == 'pdf':
+                with archive.open(zipfile.ZipInfo('fbclid-redacted.pdf'), 'w', force_zip64=True) as pdf:
+                    write_pdf(pdf, pages, render, art, ru)
+            else:
+                if table is None:
+                    # Match the web archive. Exclude analysis time and free-form metadata.
+                    fields = ('row', 'token_index', 'status', 'error', 'version', 'redacted', *keys)
+                    table = [{key: row[key] for key in fields} for number in pages
+                             for row in rows[(number-1)*PAGE_ROWS:number*PAGE_ROWS]]
+                extension = 'md' if fmt == 'markdown' else fmt
+                info = zipfile.ZipInfo('fbclid-redacted.'+extension)
+                archive.writestr(info, serialize(table, fmt)+'\n', compress_type=zipfile.ZIP_DEFLATED)
+
+
+def visual_report(output, rows, keys, fmt, spec, ru, filtered, *, first_png=False, zip_formats=('png',)):
     if not rows:
         raise ReportError('Нет совпадений. Файл не создан.' if ru else 'No matches. No file created.')
     total = (len(rows)+PAGE_ROWS-1)//PAGE_ROWS
@@ -872,7 +899,7 @@ def visual_report(output, rows, keys, fmt, spec, ru, filtered, *, first_png=Fals
         raise ReportError('Нет выбранных страниц.' if ru else 'No pages selected.')
     if fmt == 'png' and len(pages) != 1 and not first_png:
         raise ReportError('Для PNG выберите одну страницу.' if ru else 'Select one page for PNG.')
-    art = Artwork()
+    art = Artwork() if fmt != 'zip' or {'png', 'pdf'}.intersection(zip_formats) else None
 
     def render(number):
         return report_page(art, rows, number, keys, ru, filtered)
@@ -880,11 +907,7 @@ def visual_report(output, rows, keys, fmt, spec, ru, filtered, *, first_png=Fals
     if fmt == 'png':
         output.write(render(pages[0]).png())
     elif fmt == 'zip':
-        with zipfile.ZipFile(output, 'w') as archive:
-            for number in pages:
-                suffix = f'-{number}-of-{total}' if total > 1 else ''
-                info = zipfile.ZipInfo('fbclid-redacted'+suffix+'.png')
-                archive.writestr(info, render(number).png())
+        write_archive(output, zip_formats, rows, keys, pages, total, render, art, ru)
     else:
         write_pdf(output, pages, render, art, ru)
 
@@ -900,9 +923,9 @@ def export_formats(args, rows, columns, filtered, ru):
         for fmt in args.format:
             extension = 'md' if fmt == 'markdown' else fmt
             path = f'{prefix}.{extension}' if multiple else prefix
-            if multiple and args.input and os.path.exists(path) and os.path.samefile(path, args.input):
-                raise ReportError('Выходной файл совпадает с входным. Измените префикс.'
-                                  if ru else 'Output matches the input file. Choose another prefix.')
+            if (multiple or fmt == 'zip') and args.input and os.path.exists(path) and os.path.samefile(path, args.input):
+                raise ReportError('Выходной файл совпадает с входным. Измените путь вывода.'
+                                  if ru else 'Output matches the input file. Choose a different output path.')
             if os.path.isdir(path):
                 raise ReportError('Вместо выходного файла указан каталог.'
                                   if ru else 'An output file would replace a directory.')
@@ -911,7 +934,7 @@ def export_formats(args, rows, columns, filtered, ru):
             if fmt in VISUAL_FORMATS:
                 spec = args.pages if args.pages is not None else ('1' if fmt == 'png' else 'all')
                 visual_report(output, rows, keys, fmt, spec.strip().lower(), ru, filtered,
-                              first_png=multiple)
+                              first_png=multiple, zip_formats=args.zip_formats)
             else:
                 output.write((serialize(rows, fmt, columns) + '\n').encode('utf-8'))
             output.flush()
@@ -952,6 +975,11 @@ def cli_parser(ru):
                                'нужен -o. PNG, PDF и ZIP обезличивают весь набор. ' if ru else
                                'Separate with commas or repeat. Multiple formats require -o. '
                                'PNG, PDF and ZIP redact the entire set. ') + ', '.join(REPORT_FORMATS))
+    options.add_argument('--zip-formats', action='append', metavar='ФОРМАТЫ' if ru else 'FORMATS',
+                         help=('Один обезличенный ZIP. Перечислите через запятую или повторите параметр. '
+                               'По умолчанию только png. ' if ru else
+                               'One redacted ZIP. Separate with commas or repeat. Default: png only. ')
+                         + 'json, csv, markdown, pdf, png')
     options.add_argument('--pages', '--page', metavar='СТРАНИЦЫ' if ru else 'PAGES',
                          help='PNG — одна страница (по умолчанию 1). PDF/ZIP — диапазоны 1–3,5, нечётные (odd), чётные (even) или все (all)'
                          if ru else 'PNG: one page (default 1). PDF/ZIP: 1–3,5, odd, even or all')
@@ -991,7 +1019,24 @@ def main():
                    token_format='unknown/partial' if args.token_format == 'partial' else args.token_format)
     if sum(map(bool, (args.input, args.example, args.url))) > 1:
         p.error('Выберите один источник данных' if ru else 'Choose one input source')
-    args.format = [fmt.strip().lower() for group in args.format or [] for fmt in group.split(',')]
+    def parse_formats(groups):
+        return [fmt.strip().lower() for group in groups for fmt in group.split(',')]
+
+    args.format = parse_formats(args.format or [])
+    args.zip_formats = parse_formats(args.zip_formats or [])
+    if args.zip_formats:
+        if any(fmt not in REPORT_FORMATS or fmt == 'zip' for fmt in args.zip_formats):
+            p.error('Для --zip-formats выберите json, csv, markdown, pdf или png' if ru else
+                    'For --zip-formats choose json, csv, markdown, pdf or png')
+        if len(set(args.zip_formats)) != len(args.zip_formats):
+            p.error('Не повторяйте форматы в --zip-formats' if ru else 'Do not repeat formats in --zip-formats')
+        if not args.format:
+            args.format = ['zip']
+        elif 'zip' not in args.format:
+            p.error('Параметр --zip-formats требует zip в --format' if ru else
+                    'Include zip in --format when using --zip-formats')
+    else:
+        args.zip_formats = ['png']
     if any(fmt not in REPORT_FORMATS for fmt in args.format):
         p.error('Для --format выберите json, csv, markdown, png, pdf или zip' if ru else
                 'For --format choose json, csv, markdown, png, pdf or zip')

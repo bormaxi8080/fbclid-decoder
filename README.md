@@ -448,11 +448,15 @@ Separate formats with commas or repeat `--format`. The alias `--formats` also wo
 
 ### Redacted PNG, PDF and ZIP reports
 
+    python3 fbclid_decoder_en.py --input urls.csv --zip-formats json,csv,markdown,pdf,png --result recognized --fields platform,format --pages odd -o summary.report.zip
+
+Use `--zip-formats` to save one archive. List formats once each, separated by commas, or repeat the option. It implies `--format zip`. Even a text-only ZIP is redacted. Every file uses the selected fields and only the pages selected by `--pages` after filtering. Tables retain record and token numbers, status, a generic error indicator, version and redaction flag. The archive contains no source filename or analysis timestamp.
+
     python3 fbclid_decoder_en.py --example --format png -o fbclid-redacted.png
     python3 fbclid_decoder_en.py --input urls.txt --format pdf --lang en --result recognized --fields platform,format,warning_count -o fbclid-redacted.pdf
     python3 fbclid_decoder_en.py --input urls.csv --format zip --pages odd -o fbclid-redacted.zip
 
-These formats require `-o FILE` and always apply redaction, even without `--redacted`. The five available fields are `platform`, `format`, `structure_valid`, `field_count` and `warning_count`. The layout follows the web report order. Other fields are rejected. The searchable PDF text contains only visible labels and values. ZIP contains only numbered PNGs (one unnumbered image for a single page). No browser, installed fonts, Python packages or network access are required.
+These formats require `-o FILE` and always apply redaction, even without `--redacted`. The five available fields are `platform`, `format`, `structure_valid`, `field_count` and `warning_count`. The layout follows the web report order. Other fields are rejected. The searchable PDF text contains only visible labels and values. By default, ZIP contains only numbered PNGs (one unnumbered image for a single page). No browser, installed fonts, Python packages or network access are required.
 
 Filters run before pagination. Each page has up to 20 results. PNG defaults to the first page. Use `--page 2` for another page. PDF and ZIP default to all pages. Use `--pages "1–3, 5, 7–10"`, `--pages odd`, `--pages even` or `--pages all`. Page numbers start at 1. Overlaps are merged in report order. Choose ranges within the filtered report. Empty selections, no matches and invalid ranges return 2 and leave the destination untouched. An input warning or error can still give exit code 2 after a successful export.
 
