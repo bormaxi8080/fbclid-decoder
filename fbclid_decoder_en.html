@@ -14,11 +14,22 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #choices code {display:block;font-size:.85em;color:var(--os-muted,inherit)}
 .selection {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}
 #count {font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.13.0 · Facebook / Instagram</small>
+.screen-mode {display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin-block:1rem;padding:.5rem 1rem;border:1px solid var(--os-border,#8888);border-radius:10px}
+.screen-mode label {display:flex;align-items:center;gap:.5rem;min-height:44px;cursor:pointer;margin:0;font-weight:700}
+.screen-mode:has(:checked) {border-color:var(--os-accent,currentColor);background:var(--os-panel,#8881)}
+#screenNote {font-size:.94rem;flex:1 1 20rem}
+#url[data-private="true"] {min-height:5rem;color:transparent;caret-color:transparent}
+#url[data-private="true"]::placeholder {color:var(--os-muted,GrayText);opacity:1}
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.14.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
 <p id="intro"></p>
+<div class="screen-mode">
+<label><input type="checkbox" autocomplete="off" id="screenMode" aria-describedby="screenNote">
+<span data-ru="Режим для скриншотов">Screenshot mode</span></label>
+<span id="screenNote" role="status"></span>
+</div>
 <label id="prompt" for="url"></label>
 <div class="batch">
 <select id="source"><option value="txt">TXT</option><option value="csv">CSV</option></select>
@@ -27,7 +38,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
-<div id="exports" data-version="1.13.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<div id="exports" data-version="1.14.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option value="standard" data-ru="Стандартный отчёт">Standard report</option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -303,6 +314,16 @@ function details(parent,title,value){const d=el('details',null,parent);el('summa
 const messages = {
   intro:['Decode locally. The format is experimental. A token cannot prove identity, authenticity or who clicked.',
     'Разбор выполняется на устройстве. Формат экспериментальный. Токен не подтверждает подлинность, личность или факт клика конкретного человека.'],
+  screenOff:['Hide input and show only summary data.','Скрыть ввод и оставить на экране только сводку.'],
+  screenOn:['Active · Input hidden. Only redacted exports are available.',
+    'Включён · Ввод скрыт. Доступен только обезличенный экспорт.'],
+  paste:['Paste a list or open a file. Typing is disabled.',
+    'Вставьте список или откройте файл. Ручной ввод отключён.'],
+  hiddenInput:['Input hidden. Paste to replace it.','Данные скрыты. Вставьте новые данные для замены.'],
+  reveal:['Show original input and detailed results on screen?',
+    'Показать исходные данные и подробные результаты на экране?'],
+  invalidSummary:['Invalid input','Ошибка входных данных'],
+  yes:['Yes','Да'], no:['No','Нет'],
   prompt:['URLs containing fbclid','Ссылки с параметром fbclid'],
   load:['Open TXT or CSV','Открыть TXT или CSV'],
   txt:['One URL per line','По одной ссылке на строку'],
@@ -360,8 +381,27 @@ for(const key of Object.keys(fullFields)) {
   el('code',key,caption);
   controls.set(key,{input,title});
 }
+// Keep private input out of the textarea, including when a new file finishes loading.
+let privateInput='';
+const screenMode=()=>$('screenMode').checked;
+const redacting=()=>screenMode() || $('redact').checked;
+const readInput=()=>screenMode()?privateInput:$('url').value;
+const originalPlaceholder=$('url').placeholder;
+function syncScreen() {
+  const active=screenMode();
+  $('url').dataset.private=String(active);
+  $('url').placeholder=active?tr(privateInput?'hiddenInput':'paste'):originalPlaceholder;
+  $('screenNote').textContent=tr(active?'screenOn':'screenOff');
+  if(active) $('redact').checked=true;
+  $('redact').disabled=active;
+}
+function setInput(text) {
+  privateInput=screenMode()?text:'';
+  $('url').value=screenMode()?'':text;
+  syncScreen();
+}
 function allowedFields() {
-  return Object.keys($('redact').checked ? summaryFields : fullFields);
+  return Object.keys(redacting() ? summaryFields : fullFields);
 }
 function selectedFields() {
   return allowedFields().filter(key=>controls.get(key).input.checked);
@@ -369,7 +409,7 @@ function selectedFields() {
 function syncColumns() {
   const custom=$('layout').value==='custom';
   $('columns').hidden=!custom;
-  $('restriction').hidden=!$('redact').checked;
+  $('restriction').hidden=!redacting();
   const allowed=allowedFields();
   for(const [key,{input,title}] of controls) {
     title.textContent=fullFields[key][$('language').value==='ru'?1:0];
@@ -408,6 +448,7 @@ function translate() {
   $('source').setAttribute('aria-label',tr('source'));
   $('hint').textContent=tr($('source').value || 'txt');
   $('licenses').querySelector('summary').textContent=tr('licenses');
+  syncScreen();
   syncColumns();
   if ($('out').childElementCount) {
     const expanded=Array.from($('out').children,child=>child.open);
@@ -485,7 +526,25 @@ function parseInput(text,csv) {
   if(records[0].results[0].error==='Invalid URL') throw Error('badUrl');
   return {url:records[0].url,results:records[0].results};
 }
+function inspectSummary(item,out) {
+  const section=el('section',null,out);
+  if(item.error) {
+    el('p',tr('invalidSummary'),section).className='warn';
+    return;
+  }
+  el('h2',item.platform+' · '+tr(item.format),section);
+  for(const key of ['structure_valid','field_count','warning_count']) {
+    const label=summaryFields[key][$('language').value==='ru'?1:0];
+    const value=key==='structure_valid'?tr(item[key]?'yes':'no'):item[key];
+    el('p',label+': '+value,section);
+  }
+}
 function inspectReport(report,out) {
+  if(screenMode()) {
+    // Build new nodes exclusively from the allowlisted summary, even for expanded batches.
+    redact(report).results.forEach(item=>inspectSummary(item,out));
+    return;
+  }
   report.results.forEach(r=>inspectToken(r,out));
   details(out,tr('full'),JSON.stringify(report,null,2));
 }
@@ -504,7 +563,7 @@ function showRecords(records,out) {
 let analysisTime;
 function render(translating=false) {
   reset();
-  try { current=parseInput($('url').value,$('source').value==='csv'); }
+  try { current=parseInput(readInput(),$('source').value==='csv'); }
   catch(e) { el('p',tr(e.message==='csvError'?'csvError':'badUrl'),$('out')).className='warn'; return; }
   if(translating!==true) analysisTime=new Date().toISOString().replace(/\.\d{3}Z$/,'+00:00');
   if(current.records) showRecords(current.records,$('out'));
@@ -577,7 +636,7 @@ function exportTable(rows,format) {
 }
 function exportText() {
   if(!current) return;
-  const safe=$('redact').checked;
+  const safe=redacting();
   const custom=$('layout').value==='custom';
   const keys=selectedFields();
   if(custom && !keys.length) return;
@@ -594,17 +653,37 @@ function invalidate() {
   reset();
   $('hint').textContent=tr($('source').value || 'txt');
 }
+$('screenMode').onchange=()=>{
+  if(!screenMode() && privateInput && !confirm(tr('reveal'))) {
+    $('screenMode').checked=true;
+    return;
+  }
+  setInput(screenMode()?$('url').value:privateInput);
+  translate();
+};
 $('language').onchange=translate;
 $('decode').onclick=()=>render();
 $('source').onchange=invalidate;
-$('example').onclick=()=>{$('source').value='txt';invalidate();$('url').value=EXAMPLE;render()};
+$('example').onclick=()=>{$('source').value='txt';invalidate();setInput(EXAMPLE);render()};
 $('clear').onclick=()=>{
-  $('url').value='';$('source').value='txt';$('redact').checked=true;
+  setInput('');$('source').value='txt';$('redact').checked=true;
   $('layout').value='standard';
   markColumns(Object.keys(summaryFields));
   invalidate();
 };
-$('url').oninput=invalidate;
+$('url').onpaste=event=>{
+  if(!screenMode()) return;
+  event.preventDefault();
+  const text=event.clipboardData?.getData('text/plain');
+  if(text) { setInput(text); invalidate(); }
+};
+$('url').onbeforeinput=$('url').ondrop=event=>{
+  if(screenMode()) event.preventDefault();
+};
+$('url').oninput=()=>{
+  if(screenMode()) $('url').value='';
+  invalidate();
+};
 $('load').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
   const file=$('file').files[0];
@@ -616,7 +695,7 @@ $('file').onchange=async()=>{
     const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     if(ticket!==revision) return;
     $('source').value=/\.csv$/i.test(file.name)?'csv':'txt';
-    $('url').value=text;
+    setInput(text);
     $('redact').checked=true;
     syncColumns();
     invalidate();

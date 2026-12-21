@@ -164,3 +164,62 @@ if(process.argv.includes('--parity')) {
   });
   process.stdout.write(JSON.stringify(reports));
 }
+
+// Screen privacy must remove the original input and rendered details, not just style them.
+get('clear').onclick();
+get('language').value='en';
+get('format').value='json';
+get('url').value=sample+'&private=private-marker';
+get('decode').onclick();
+assert.ok(JSON.stringify(get('out')).includes('private-marker'));
+get('redact').checked=false;
+get('redact').onchange();
+function screen(active) {
+  get('screenMode').checked=active;
+  get('screenMode').onchange();
+}
+function checkPrivate(node) {
+  const content=JSON.stringify(node);
+  for(const secret of ['private-marker',sample.split('=')[1],'2024-01-02T20:29:36Z',
+      'payload_hex','636c636b00015180','app_id','_aem_','fbclid=','Full local JSON'])
+    assert.ok(!content.includes(secret));
+  assert.equal(get('url').value,'');
+}
+screen(true);
+checkPrivate(get('out'));
+assert.ok(get('redact').disabled && get('redact').checked);
+assert.match(JSON.stringify(get('out')),/Field count: 3/);
+get('redact').checked=false; // UI state alone cannot turn off safe export.
+assert.equal(JSON.parse(run('exportText()')).redacted,true);
+get('language').value='ru';
+get('language').onchange();
+checkPrivate(get('out'));
+assert.match(JSON.stringify(get('out')),/Число полей: 3/);
+context.confirm=()=>false;
+screen(false);
+assert.ok(get('screenMode').checked);
+checkPrivate(get('out'));
+context.confirm=()=>true;
+screen(false);
+assert.equal(get('url').value,sample+'&private=private-marker');
+assert.ok(JSON.stringify(get('out')).includes('private-marker'));
+assert.ok(!get('redact').disabled && get('redact').checked);
+
+screen(true);
+let prevented=false;
+get('url').onpaste({preventDefault(){prevented=true},clipboardData:{getData:()=>batch}});
+assert.ok(prevented);
+get('source').value='csv';
+get('decode').onclick();
+for(const panel of get('out').children.slice(1)) {
+  panel.open=true;
+  panel.ontoggle();
+  checkPrivate(panel);
+}
+assert.match(JSON.stringify(get('out')),/Ошибка входных данных/);
+get('clear').onclick();
+assert.ok(get('screenMode').checked);
+assert.equal(run('readInput()'),'');
+assert.equal(run('exportText()'),undefined);
+screen(false);
+assert.equal(get('url').value,'');

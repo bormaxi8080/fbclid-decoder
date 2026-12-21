@@ -49,6 +49,19 @@ async function test(browser,url,width,scale) {
     await page.fill('#url',sample+'&padding='+'x'.repeat(4000));
     await page.click('#decode');
     assert.equal(await page.locator('#out section').count(),1);
+    await page.locator('#out details').last().locator('summary').click();
+    await page.check('#screenMode');
+    const checkScreen=async()=>{
+      assert.equal(await page.inputValue('#url'),'');
+      assert.equal(await page.locator('#out pre, #out table').count(),0);
+      const text=await page.locator('#out').textContent();
+      assert.ok(!text.includes(sample.split('=')[1]) && !text.includes('padding='));
+      assert.doesNotMatch(text,/2024-01-02T20:29:36Z|payload_hex|app_id|636c636b00015180/);
+      assert.ok(await page.isDisabled('#redact') && await page.isChecked('#redact'));
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    };
+    await checkScreen();
+    assert.match(await page.innerText('#out'),/Field count: 3/);
     const pending=page.waitForEvent('download');
     await page.click('#save');
     const download=await pending;
@@ -66,6 +79,16 @@ async function test(browser,url,width,scale) {
     assert.match(await page.innerText('#guide'),/Пакетный разбор и экспорт/);
     assert.match(await page.innerText('#history + h3 + p'),/[А-Яа-я]/);
     await page.waitForSelector('#out section');
+    await checkScreen();
+    assert.match(await page.innerText('#out'),/Число полей: 3/);
+    await page.locator('#out > details:nth-of-type(2) summary').click();
+    await page.waitForSelector('#out .warn');
+    await checkScreen();
+    assert.match(await page.innerText('#out'),/Ошибка входных данных/);
+    page.once('dialog', dialog=>dialog.accept());
+    await page.uncheck('#screenMode');
+    assert.ok((await page.inputValue('#url')).includes(sample));
+    await page.waitForSelector('#out table');
     assert.match(await page.innerText('#out'),/Предполагаемое время клика/);
     assert.match(await page.getAttribute('#manual','href'),/README.ru.md$/);
     assert.match(await page.innerText('#theme'),/Светлая|Тёмная/);

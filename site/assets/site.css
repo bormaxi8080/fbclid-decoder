@@ -70,3 +70,9 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 #choices code {display:block;font-size:.85em;color:var(--os-muted,inherit)}
 .selection {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}
 #count {font-weight:600}
+.screen-mode {display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin-block:1rem;padding:.5rem 1rem;border:1px solid var(--os-border,#8888);border-radius:10px}
+.screen-mode label {display:flex;align-items:center;gap:.5rem;min-height:44px;cursor:pointer;margin:0;font-weight:700}
+.screen-mode:has(:checked) {border-color:var(--os-accent,currentColor);background:var(--os-panel,#8881)}
+#screenNote {font-size:.94rem;flex:1 1 20rem}
+#url[data-private="true"] {min-height:5rem;color:transparent;caret-color:transparent}
+#url[data-private="true"]::placeholder {color:var(--os-muted,GrayText);opacity:1}
