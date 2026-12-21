@@ -1,12 +1,73 @@
-# Privacy risk backlog
+# FBCLID Decoder roadmap
 
-These items are deferred. Current exports can retain complete URLs, click tokens and other sensitive fields. Review results before sharing them.
+**Privacy warning.** Current exports can retain complete URLs, click tokens and other sensitive fields. Review results before sharing them.
+
+Version targets are provisional. The website can be developed alongside the decoder. Finish the 1.1.0 privacy checks before publishing the interactive site. Later features can ship independently.
+
+## 1.1.0 — Privacy and release checks
+
+### Reports
 
 - [ ] Design a redacted export mode for both the offline HTML page and the CLI.
 - [ ] Exclude the source URL and complete token from all redacted output, including nested fields, errors and equivalent raw representations.
 - [ ] Warn before copying or saving a full report, so users can avoid accidental disclosure.
 - [ ] Limit access to saved reports where the platform permits it. Document browser download limitations.
+
+- [ ] Test both tools with synthetic URLs and tokens. Check that redacted reports omit the original values and their encoded forms, including on failure.
+
+### Repository and CI
+
 - [ ] Expand Git exclusions for user reports beyond the existing filename patterns and export directory. Account for custom output paths.
 - [ ] Add an automated pre-publication check for sensitive or captured identifiers in examples, documentation and fixtures.
 
-No completion date or implementation is implied by this list.
+- [ ] Run the Python and Node.js regression suite in GitHub Actions. Check that VERSION, the HTML version and the latest numbered CHANGELOG entry agree. Validate release tags against VERSION on tag builds.
+- [ ] Test the publication check with a deliberately flagged synthetic fixture and verify that it blocks publication without printing the identifier.
+
+## 1.2.0 — Batch analysis and exports
+
+- [ ] Accept TXT and CSV input. Preserve input order and report errors per row so a malformed URL does not stop the batch.
+- [ ] Offer field selection for JSON, CSV and Markdown. Apply the 1.1.0 privacy rules to every format and test single and batch exports.
+- [ ] Include decoder version, analysis time in UTC and the basis for each interpretation in reports. Distinguish parsed values from inferences. Preserve the existing CLI output by default.
+
+## 1.3.0 — Interpretation and localization
+
+- [ ] Show the token structure with byte ranges, field descriptions, timestamp reconstruction and unknown data. Explain why decoded fields cannot establish identity or prove a click.
+- [ ] Provide English and Russian interface text, including errors and privacy warnings. Keep machine-readable field names stable.
+
+## 1.4.0 — Release automation
+
+- [ ] Build GitHub Releases from annotated version tags after the test and privacy checks pass. Use the matching CHANGELOG entry for release notes.
+- [ ] Attach standalone HTML and Python files with SHA-256 checksums. Verify both downloads offline and link the matching release from the site.
+
+## GitHub Pages — OSINTech / FBCLID Decoder
+
+Proposed URL: https://bormaxi8080.github.io/fbclid-decoder/
+
+### 1. Brand and layout
+
+- [ ] Sketch desktop and mobile layouts using [osintech-brand](https://github.com/bormaxi8080/osintech-brand) 1.16.0 as the baseline. Bundle only approved public assets and styles locally.
+- [ ] Load design-system/tokens.css before design-system/responsive.css. Use os-kit, the matching light and dark logo variants, system fonts and monospace data fields.
+
+### 2. Home and navigation
+
+- [ ] Put the decoder on the home page with a short purpose statement, current version, offline downloads and a synthetic example. Provide direct links to documentation, privacy and release history.
+
+### 3. Local decoding
+
+- [ ] Share decoding logic with the standalone HTML file. Verify identical results on the same synthetic inputs and preserve single-file offline use.
+- [ ] Keep input and results in memory. Do not put them in page URLs, browser storage or network requests. Avoid analytics, external fonts and third-party CDNs.
+
+### 4. Documentation and downloads
+
+- [ ] Explain the format, timestamps and limitations using interactive synthetic examples. Cover CLI usage, authorized use, report privacy, OSINTech attribution, sources and licensing.
+- [ ] Generate version and history from VERSION and CHANGELOG.md. Link both standalone files at the matching tag until automated release assets are available.
+
+### 5. Pre-launch checks
+
+- [ ] Run the 1.1.0 checks on the generated site. Inspect network traffic and storage during decoding, error handling and export. Verify the decoder works after disconnecting.
+- [ ] Test both themes, keyboard focus, 44 px touch targets, long URLs and 200% zoom on mobile and desktop. Check all links under /fbclid-decoder/.
+
+### 6. Deployment
+
+- [ ] Build and deploy the static site through GitHub Actions from a tested release tag. Publish only the generated public files.
+- [ ] Verify the live version, synthetic example and downloads. Document how to redeploy the previous release without moving a tag.

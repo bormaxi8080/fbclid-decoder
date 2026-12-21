@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.6] — 2026-12-21
+
+- Expand [TODO.md](TODO.md) into a roadmap for privacy safeguards, decoder features, release automation and the OSINTech GitHub Pages site.
+
 ## [1.0.5] — 2026-12-21
 
 - Add an Unreleased section and links to compare consecutive versions.
@@ -26,7 +30,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.5...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.6...main
+[1.0.6]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.2...v1.0.3
