@@ -437,6 +437,15 @@ Leave platform and format unrestricted to include errors. A rejected URL becomes
 
 No matches produce an empty `results` array for single JSON reports, `[]` for JSON rows or headers only for CSV and Markdown. Exit status covers the entire input, including excluded results. A warning or error still returns `2`. An empty match set alone does not indicate an error. Filters do not enable redaction automatically. Use `--redacted` to share summaries.
 
+### Export multiple formats in one run
+
+    python3 fbclid_decoder_en.py --input urls.csv --format json,csv,markdown,png,pdf,zip --result clean --fields platform,format,field_count -o summary.report
+    python3 fbclid_decoder_en.py --example --format json --format csv --redacted -o example.report
+
+Separate formats with commas or repeat `--format`. The alias `--formats` also works. Use each format once. With multiple formats, `-o` is required and specifies a prefix. The first command writes `summary.report.json`, `.csv`, `.md`, `.png`, `.pdf` and `.zip`. An existing directory uses the prefix `fbclid-report` inside it. Existing files with matching names are replaced after all formats have been generated. A single format still uses the exact file name passed to `-o`.
+
+**Including PNG, PDF or ZIP redacts every file in the set.** Only summary fields are allowed. For text-only exports use `--redacted` to omit sensitive data. Every file uses the same analysis, filters and selected fields. JSON, CSV and Markdown include all matching rows. PDF and ZIP use `--pages`, while PNG saves the first selected page. A failed render, invalid range or empty visual selection prevents the entire set from being written. Exit code 2 can still indicate input warnings or errors after a successful export.
+
 ### Redacted PNG, PDF and ZIP reports
 
     python3 fbclid_decoder_en.py --example --format png -o fbclid-redacted.png

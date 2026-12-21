@@ -1,5 +1,7 @@
 """Exercise the standalone CLI with site-packages disabled."""
 import base64
+import csv
+import json
 import itertools
 from pathlib import Path
 import re
@@ -92,6 +94,62 @@ class VisualCLI(unittest.TestCase):
         self.assertIn('-o', self.cli('--example', '--format', 'pdf', code=2))
         self.assertIn('--pages', self.cli('--example', '--format', 'csv', '--pages', '1', code=2))
         self.assertEqual(len(list(self.root.iterdir())), 2)
+
+    def test_all_formats_share_filtered_redacted_rows(self):
+        for lang in ('ru', 'en'):
+            prefix = self.root / lang
+            err = self.cli('--lang', lang, '--input', self.source, '--result', 'clean',
+                           '--platform', 'Facebook', '--token-format', 'modern',
+                           '--format', 'json,csv,markdown', '--format', 'png,pdf,zip',
+                           '--fields', 'format,field_count', '--pages', 'even', '-o', prefix, code=2)
+            self.assertEqual(err, '')
+            records = json.loads(prefix.with_suffix('.json').read_text(encoding='utf-8'))
+            self.assertEqual([r['row'] for r in records], list(range(2, 163, 2)))
+            self.assertTrue(all(r['redacted'] and 'platform' not in r for r in records))
+            csv_rows = list(csv.DictReader(prefix.with_suffix('.csv').read_text(encoding='utf-8').splitlines()))
+            self.assertEqual([(int(r['row']), r['utc']) for r in csv_rows],
+                             [(r['row'], r['utc']) for r in records])
+            md = prefix.with_suffix('.md').read_text(encoding='utf-8')
+            self.assertEqual(len(md.splitlines()), 83)
+            labels = pdf_text(prefix.with_suffix('.pdf').read_bytes())
+            self.assertEqual([s for s in labels if re.fullmatch(r'\d+ / 1', s)],
+                             [f'{i} / 1' for i in [*range(42, 81, 2), *range(122, 161, 2)]])
+            self.assertIn('Современный' if lang == 'ru' else 'Modern', labels)
+            for text in (str(records), str(csv_rows), md, str(labels)):
+                self.assertNotRegex(text, 'private-marker|secret-marker|https|IwY2|payload_hex')
+            with zipfile.ZipFile(prefix.with_suffix('.zip')) as archive:
+                self.assertEqual(archive.namelist(), [f'fbclid-redacted-{i}-of-5.png' for i in (2, 4)])
+                self.assertEqual(archive.read(archive.namelist()[0]), prefix.with_suffix('.png').read_bytes())
+
+    def test_multi_export_validates_before_replacing_files(self):
+        existing = self.dest.with_suffix('.json')
+        existing.write_bytes(b'original')
+        for args in (['--format', 'json,pdf', '--pages', '3'],
+                     ['--format', 'json,zip', '--result', 'error'],
+                     ['--format', 'json,csv', '--redacted', '--fields', 'url'],
+                     ['--format', 'json,png', '--fields', 'token'],
+                     ['--format', 'json,json'], ['--format', 'json,,pdf']):
+            self.assertTrue(self.cli('--example', *args, '-o', self.dest, code=2))
+            self.assertEqual(existing.read_bytes(), b'original')
+            self.assertEqual(set(self.root.iterdir()), {existing, self.source})
+        self.assertIn('-o', self.cli('--example', '--format', 'json,csv', code=2))
+        self.assertIn('префикс', self.cli('--example', '--lang', 'ru', '--format', 'pdf,csv', code=2))
+        source = self.root / 'report.csv'
+        source.write_text('url\n'+EXAMPLE+'\n', encoding='utf-8')
+        self.cli('--input', source, '--format', 'json,csv', '--redacted', '-o', self.dest, code=2)
+        self.assertEqual(existing.read_bytes(), b'original')
+        self.assertIn(EXAMPLE, source.read_text(encoding='utf-8'))
+
+    def test_multi_text_only_and_directory_naming(self):
+        folder = self.root / 'reports'
+        folder.mkdir()
+        for lang, warning in [('en', 'Warning:'), ('ru', 'Предупреждение:')]:
+            args = ['--lang', lang, '--example', '--formats', 'json, markdown', '-o', folder]
+            self.assertIn(warning, self.cli(*args))
+            self.assertEqual(json.loads((folder/'fbclid-report.json').read_text())[0]['url'], EXAMPLE)
+            self.assertEqual(self.cli(*args, '--redacted'), '')
+            for ext in ('json', 'md'):
+                self.assertNotIn('https', (folder/('fbclid-report.'+ext)).read_text(encoding='utf-8'))
 
     def test_all_field_combinations_and_formats(self):
         art = Artwork()

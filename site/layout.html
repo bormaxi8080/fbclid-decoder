@@ -84,6 +84,8 @@ python3 fbclid_decoder_en.py --input urls.csv --redacted --format csv -o summary
 <span data-ru="python3 fbclid_decoder_en.py --lang ru --example --format png -o summary.report.png">python3 fbclid_decoder_en.py --example --format png -o summary.report.png</span>
 <span data-ru="python3 fbclid_decoder_en.py --lang ru --input urls.csv --format pdf --result recognized -o summary.report.pdf">python3 fbclid_decoder_en.py --input urls.csv --format pdf --result recognized -o summary.report.pdf</span>
 <span data-ru="python3 fbclid_decoder_en.py --lang ru --input urls.csv --format zip --pages odd -o summary.report.zip">python3 fbclid_decoder_en.py --input urls.csv --format zip --pages odd -o summary.report.zip</span></code></pre>
+  <p data-ru="Для нескольких форматов укажите общий префикс через -o. Если среди форматов есть PNG, PDF или ZIP, весь набор будет обезличен.">For multiple formats, use -o to set a common prefix. Including PNG, PDF or ZIP redacts every file in the set.</p>
+  <pre><code><span data-ru="python3 fbclid_decoder_en.py --lang ru --example --format json,csv,pdf -o summary.report">python3 fbclid_decoder_en.py --example --format json,csv,pdf -o summary.report</span></code></pre>
   <p data-ru="Сверьте оба файла с SHA256SUMS командой shasum -a 256 -c SHA256SUMS.">Compare both downloads against SHA256SUMS with shasum -a 256 -c SHA256SUMS.</p>
   <nav><a id="manual" data-base="https://github.com/bormaxi8080/fbclid-decoder/blob/main/" href="https://github.com/bormaxi8080/fbclid-decoder/blob/main/README.md"><span data-ru="Полная документация">Full documentation</span></a>
   <a href="https://github.com/bormaxi8080/fbclid-decoder"><span data-ru="Исходный код">Source code</span></a>

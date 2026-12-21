@@ -11,7 +11,7 @@ Use this offline tool for research, education or authorized digital forensics. A
 Decoded fields cannot establish a person’s identity, account ownership or who clicked a link. This independent project has no affiliation with or endorsement from Meta, Facebook or Instagram.
 """
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import csv
 import io
 import os
@@ -26,7 +26,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '1.25.0'
+VERSION = '1.26.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -859,14 +859,18 @@ def write_pdf(output, pages, render, art, ru):
     write(f'trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n')
 
 
-def visual_report(output, rows, keys, fmt, spec, ru, filtered):
+VISUAL_FORMATS = ('png', 'pdf', 'zip')
+REPORT_FORMATS = ('json', 'csv', 'markdown') + VISUAL_FORMATS
+
+
+def visual_report(output, rows, keys, fmt, spec, ru, filtered, *, first_png=False):
     if not rows:
         raise ReportError('Нет совпадений. Файл не создан.' if ru else 'No matches. No file created.')
     total = (len(rows)+PAGE_ROWS-1)//PAGE_ROWS
     pages = page_selection(spec, total, ru)
     if not pages:
         raise ReportError('Нет выбранных страниц.' if ru else 'No pages selected.')
-    if fmt == 'png' and len(pages) != 1:
+    if fmt == 'png' and len(pages) != 1 and not first_png:
         raise ReportError('Для PNG выберите одну страницу.' if ru else 'Select one page for PNG.')
     art = Artwork()
 
@@ -883,6 +887,34 @@ def visual_report(output, rows, keys, fmt, spec, ru, filtered):
                 archive.writestr(info, render(number).png())
     else:
         write_pdf(output, pages, render, art, ru)
+
+
+def export_formats(args, rows, columns, filtered, ru):
+    # One analysis supplies the same row numbers, timestamp and filters to every file.
+    multiple = len(args.format) > 1
+    prefix = args.output
+    if multiple and os.path.isdir(prefix):
+        prefix = os.path.join(prefix, 'fbclid-report')
+    keys = [key for key in SUMMARY if key in columns]
+    with ExitStack() as staged:
+        for fmt in args.format:
+            extension = 'md' if fmt == 'markdown' else fmt
+            path = f'{prefix}.{extension}' if multiple else prefix
+            if multiple and args.input and os.path.exists(path) and os.path.samefile(path, args.input):
+                raise ReportError('Выходной файл совпадает с входным. Измените префикс.'
+                                  if ru else 'Output matches the input file. Choose another prefix.')
+            if os.path.isdir(path):
+                raise ReportError('Вместо выходного файла указан каталог.'
+                                  if ru else 'An output file would replace a directory.')
+            # Do not publish any temporary file until all formats have rendered.
+            output = staged.enter_context(report_file(path))
+            if fmt in VISUAL_FORMATS:
+                spec = args.pages if args.pages is not None else ('1' if fmt == 'png' else 'all')
+                visual_report(output, rows, keys, fmt, spec.strip().lower(), ru, filtered,
+                              first_png=multiple)
+            else:
+                output.write((serialize(rows, fmt, columns) + '\n').encode('utf-8'))
+            output.flush()
 
 
 def cli_parser(ru):
@@ -905,7 +937,8 @@ def cli_parser(ru):
     options.add_argument('--json', action='store_true',
                          help='Вывести машиночитаемый JSON' if ru else 'Machine-readable JSON')
     options.add_argument('--output', '-o', metavar='ФАЙЛ' if ru else 'FILE',
-                         help='Записать отчёт в файл' if ru else 'Save output to file')
+                         help='Файл для одного формата, префикс или каталог для нескольких'
+                         if ru else 'File for one format, prefix or existing directory for multiple formats')
     options.add_argument('--license', action='store_true',
                          help='Показать оригинал уведомления и лицензии Apache 2.0 на английском'
                          if ru else 'Show attribution and Apache 2.0 terms offline')
@@ -914,9 +947,11 @@ def cli_parser(ru):
     options.add_argument('--input', metavar='ФАЙЛ' if ru else 'FILE',
                          help='TXT с одной ссылкой на строку или CSV со столбцом url'
                          if ru else 'TXT with one URL per line or CSV with a url column')
-    options.add_argument('--format', choices=['json', 'csv', 'markdown', 'png', 'pdf', 'zip'],
-                         help='Формат отчёта. PNG, PDF и ZIP всегда обезличены и требуют -o'
-                         if ru else 'Report format. PNG, PDF and ZIP are always redacted and require -o')
+    options.add_argument('--format', '--formats', action='append', metavar='ФОРМАТ' if ru else 'FORMAT',
+                         help=('Перечислите через запятую или повторите параметр. Для нескольких форматов '
+                               'нужен -o. PNG, PDF и ZIP обезличивают весь набор. ' if ru else
+                               'Separate with commas or repeat. Multiple formats require -o. '
+                               'PNG, PDF and ZIP redact the entire set. ') + ', '.join(REPORT_FORMATS))
     options.add_argument('--pages', '--page', metavar='СТРАНИЦЫ' if ru else 'PAGES',
                          help='PNG — одна страница (по умолчанию 1). PDF/ZIP — диапазоны 1–3,5, нечётные (odd), чётные (even) или все (all)'
                          if ru else 'PNG: one page (default 1). PDF/ZIP: 1–3,5, odd, even or all')
@@ -956,9 +991,19 @@ def main():
                    token_format='unknown/partial' if args.token_format == 'partial' else args.token_format)
     if sum(map(bool, (args.input, args.example, args.url))) > 1:
         p.error('Выберите один источник данных' if ru else 'Choose one input source')
-    if args.json and args.format not in (None, 'json'):
+    args.format = [fmt.strip().lower() for group in args.format or [] for fmt in group.split(',')]
+    if any(fmt not in REPORT_FORMATS for fmt in args.format):
+        p.error('Для --format выберите json, csv, markdown, png, pdf или zip' if ru else
+                'For --format choose json, csv, markdown, png, pdf or zip')
+    if len(set(args.format)) != len(args.format):
+        p.error('Форматы не должны повторяться' if ru else 'Do not repeat a format')
+    if args.json and args.format and args.format != ['json']:
         p.error('Несовместимые форматы вывода' if ru else 'Conflicting formats')
-    visual = args.format in ('png', 'pdf', 'zip')
+    multiple = len(args.format) > 1
+    if multiple and not args.output:
+        p.error('Для нескольких форматов укажите префикс или каталог через -o' if ru else
+                'Specify a prefix or directory with -o for multiple formats')
+    visual = any(fmt in VISUAL_FORMATS for fmt in args.format)
     if visual:
         args.redacted = True
         if not args.output:
@@ -980,14 +1025,14 @@ def main():
             urls = batch_urls(args.input) if args.input else [
                 EXAMPLE if args.example else args.url or input()]
             rows, ok = analysis(urls, columns, args.redacted, filters=filters)
-            if visual:
-                keys = [key for key in SUMMARY if key in columns]
-                spec = args.pages if args.pages is not None else ('1' if args.format == 'png' else 'all')
-                with report_file(args.output) as output:
-                    visual_report(output, rows, keys, args.format, spec.strip().lower(), ru,
-                                  any(filters.values()))
+            if visual or multiple:
+                if not args.redacted:
+                    print('Предупреждение: полные отчёты могут содержать ссылки и токены.'
+                          if ru else 'Warning: full reports can contain sensitive URLs and tokens.',
+                          file=sys.stderr)
+                export_formats(args, rows, columns, any(filters.values()), ru)
                 return 0 if ok else 2
-            text = serialize(rows, args.format or 'json', columns)
+            text = serialize(rows, args.format[0] if args.format else 'json', columns)
         else:
             prompt = 'Полная ссылка: ' if ru else 'Full URL: '
             if (args.lang or any(filters.values())) and (args.json or args.redacted) and not (args.example or args.url):

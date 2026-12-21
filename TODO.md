@@ -94,3 +94,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 1.23.0 — Add bilingual web filters and odd/even page selection. Verify mixed results, redaction, page numbering and empty selections.
 - [x] 1.24.0 — Match web report filters in the Python CLI. Test both languages, mixed URLs, no matches and redacted JSON, CSV and Markdown.
 - [x] 1.25.0 — Add standalone visual CLI exports and test both languages, all field combinations, redaction, searchable text, page selection and file safety.
+- [x] 1.26.0 — Support multi-format CLI exports. Check both languages, shared rows, page selection, redaction, output names and error handling.

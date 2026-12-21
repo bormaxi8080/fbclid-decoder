@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.26.0] — 2026-12-21
+
+- Export multiple CLI formats in one pass with a comma-separated list or repeated `--format` options. All files share the same filters and fields. Including PNG, PDF or ZIP redacts the entire set.
+
 ## [1.25.0] — 2026-12-21
 
 - Export always-redacted OSINTech PNGs, searchable PDFs and ZIP archives of PNGs from the standalone Python CLI. Both languages support field selection, result filters, ranges and odd/even pages without additional runtime dependencies.
@@ -153,7 +157,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.25.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.26.0...main
+[1.26.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.22.0...v1.23.0
