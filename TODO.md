@@ -97,3 +97,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 1.26.0 — Support multi-format CLI exports. Check both languages, shared rows, page selection, redaction, output names and error handling.
 - [x] 1.27.0 — Add multi-format ZIP downloads to the web interface and test redaction, selected fields, filters and page ranges in both languages.
 - [x] 1.28.0 — Add multi-format ZIP archives to the CLI and verify both languages, page selection, redaction, fields and filters.
+- [x] 1.29.0 — Add portable web export profiles and test both languages, privacy controls, invalid files and loading before or after decoding.

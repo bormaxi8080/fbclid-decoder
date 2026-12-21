@@ -278,6 +278,10 @@ On Windows, double-click the file or open it from the browser's File menu.
 
 **Choose fields** switches JSON, CSV and Markdown to the same row layout as CLI `--fields`. Select at least one field. Redaction allows `platform`, `format`, `structure_valid`, `field_count` and `warning_count`. Turning it off also permits `url`, `token`, `fields`, `warnings`, `trailer` and `aem`. Turning it back on clears sensitive selections. Numbers, status, generic error, version, UTC analysis time, redaction flag and interpretation basis remain in each row. **Standard report** restores the original export layout. Export settings alone do not hide the inspector.
 
+Open **Export profiles** and choose **Save profile**. Rename the downloaded file to keep different presets. **Load profile** accepts a local JSON profile up to 16 KB before or after decoding. It restores the text format and layout, both field selections, ZIP formats and all three filters. Loaded filters stay in effect for new input until reset. Clear resets the settings without deleting downloaded files.
+
+Profiles contain setting names and choices only. Input, results, filenames and page numbers are excluded. Loading selects all matching pages, enables export redaction and leaves screenshot mode unchanged. Sensitive field names are remembered but become active only if you manually disable redaction. Invalid profiles leave the current settings unchanged.
+
 Open “Report filters” after decoding to combine result, platform and token format. Each token or invalid URL is evaluated separately. “Structure recognized” includes valid structures with warnings. Choose “Recognized without warnings” to exclude them. Filters apply to the screen and all web exports. A filter change rebuilds the pages and selects all of them.
 
 Errors have no known platform or format. Leave those filters unrestricted to see errors. Original record and token numbers are retained. If a filter excludes some tokens from a URL, the full export omits that URL to avoid including the excluded tokens. Reset the filters to restore all results.

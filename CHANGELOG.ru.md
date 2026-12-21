@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [1.29.0] — 2026-12-21
+
+- В веб-интерфейсе можно сохранять и загружать профили экспорта в локальных JSON-файлах. Профиль восстанавливает форматы, поля и фильтры с включённым обезличиванием. Ввод и результаты в файл не попадают.
+
 ## [1.28.0] — 2026-12-21
 
 - В Python CLI параметр `--zip-formats` собирает JSON, CSV, Markdown, PDF с поиском и PNG в одном обезличенном ZIP. Для всех файлов действуют общие поля, фильтры и страницы.
@@ -165,7 +169,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.28.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.29.0...main
+[1.29.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.25.0...v1.26.0

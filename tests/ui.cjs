@@ -556,7 +556,71 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as report:
   get('clear').onclick();
   finish(new Blob(['cancelled']));
   await task;
+  document.createElement=originalCreate;
   assert.equal(get('pageStatus').textContent,'');
   assert.ok(get('zip').disabled);
 }
-checkArchive().catch(error=>{console.error(error);process.exitCode=1});
+async function checkProfiles() {
+  const load=async file=>{
+    get('profileFile').files=[file];
+    await get('profileFile').onchange();
+  };
+  const blob=value=>new Blob([JSON.stringify(value)]);
+  get('example').onclick();
+  get('redact').checked=false;
+  get('layout').value='custom';
+  get('format').value='csv';
+  run("markColumns(['token','format']); reportKeys=['warning_count']; setZipTypes(['json','pdf'])");
+  filter('recognized','Facebook','modern');
+  const originalDownload=run('download');
+  run('download=(blob,name)=>{globalThis.saved=blob;globalThis.filename=name}');
+  get('saveProfile').onclick();
+  context.download=originalDownload;
+  assert.equal(context.filename,'fbclid-export-profile.json');
+  const raw=await context.saved.text();
+  assert.doesNotMatch(raw,/https|IwY2|payload|private-marker|redact|pageRanges|2024/);
+  const profile=JSON.parse(raw);
+  assert.deepEqual(profile.fields,['format','token']);
+  get('clear').onclick();
+  get('language').value='en';
+  get('language').onchange();
+  get('redact').checked=false;
+  await load(context.saved);
+  assert.ok(get('redact').checked);
+  assert.match(get('profileStatus').textContent,/Sensitive fields/);
+  assert.deepEqual(JSON.parse(run('JSON.stringify(exportProfile())')),profile);
+  get('url').value='invalid\n'+sample;
+  get('url').oninput();
+  get('decode').onclick();
+  assert.equal(get('filterCount').textContent,'Matches 1 / 2');
+  assert.equal(get('zipTypes').textContent,'JSON, PDF');
+  assert.equal(get('format').value,'csv');
+  assert.doesNotMatch(run('exportText()'),/,token,|IwY2|https/);
+  get('redact').checked=false;
+  get('redact').onchange();
+  assert.ok(run("controls.get('token').input.checked"));
+  screen(true);
+  get('language').value='ru';
+  get('language').onchange();
+  get('resetFilters').onclick();
+  await load(context.saved);
+  checkPrivate(get('out'));
+  assert.match(get('profileStatus').textContent,/Чувствительные поля/);
+  assert.equal(get('filterCount').textContent,'Совпадений 1 / 2');
+  const state=run('JSON.stringify(exportProfile())');
+  for(const file of [new Blob(['{']),new Blob([' '.repeat(16385)]),
+      ...[{schema:'other'},{redact:false},{reportFields:['url']},{fields:['__proto__']},
+          {zipFormats:['pdf','pdf']},{filters:{...profile.filters,filterResult:'bad'}},
+          {layout:'bad'},{format:['md']}].map(change=>blob({...profile,...change}))]) {
+    await load(file);
+    assert.match(get('profileStatus').textContent,/Не удалось/);
+    assert.equal(run('JSON.stringify(exportProfile())'),state);
+  }
+  const stale=load(context.saved);
+  get('clear').onclick();
+  await stale;
+  assert.equal(get('filterResult').value,'');
+  assert.equal(get('profileStatus').textContent,'');
+  assert.equal(get('zipTypes').textContent,'PNG');
+}
+checkArchive().then(checkProfiles).catch(error=>{console.error(error);process.exitCode=1});

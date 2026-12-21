@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.29.0] — 2026-12-21
+
+- Save and load web export profiles as local JSON files. Profiles restore formats, fields and filters with redaction enabled. They exclude input and results.
+
 ## [1.28.0] — 2026-12-21
 
 - The Python CLI can now bundle JSON, CSV, Markdown, searchable PDF and PNG in a single redacted ZIP with `--zip-formats`. All entries share the selected fields, filters and pages.
@@ -165,7 +169,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.28.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.29.0...main
+[1.29.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.25.0...v1.26.0

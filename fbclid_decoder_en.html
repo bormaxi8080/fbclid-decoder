@@ -11,7 +11,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:.75rem 0}
 .filter-grid label {display:grid;gap:.35rem;min-width:0;margin:0}
 .filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
-#columns,#reportFields,#zipFormats {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
+#columns,#reportFields,#zipFormats,#profiles {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
 .field-grid {display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
 .field-grid label {display:flex;align-items:center;gap:.6rem;margin:0;min-height:44px;padding:.4rem;cursor:pointer;overflow-wrap:anywhere}
@@ -20,7 +20,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .field-grid code {display:block;font-size:.85em;color:var(--os-muted,inherit)}
 .selection {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}
 #zipChoices {display:flex;flex-wrap:wrap;gap:.5rem 1rem}
-#reportFields summary,#zipFormats summary {cursor:pointer;font-weight:700}
+#reportFields summary,#zipFormats summary,#profiles summary {cursor:pointer;font-weight:700}
 #reportCount,#zipTypes {display:inline-block;margin-inline-start:.5rem;color:var(--os-muted,inherit);font-size:.92em}
 #count {font-weight:600}
 .screen-mode {display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin-block:1rem;padding:.5rem 1rem;border:1px solid var(--os-border,#8888);border-radius:10px}
@@ -51,7 +51,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.28.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.29.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -69,6 +69,16 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
+<details id="profiles">
+<summary data-ru="Профили экспорта">Export profiles</summary>
+<p data-ru="Сохраните форматы, поля и фильтры в локальный JSON-файл. В профиль не входят исходные данные, результаты и номера страниц. При загрузке включается обезличивание и выбираются все подходящие страницы.">Save formats, fields and filters in a local JSON file. Profiles exclude input, results and page numbers. Loading enables redaction and selects all matching pages.</p>
+<div class="selection">
+<button id="saveProfile" data-ru="Сохранить профиль">Save profile</button>
+<input type="file" hidden id="profileFile" accept=".json,application/json">
+<button id="loadProfile" data-ru="Загрузить профиль">Load profile</button>
+<small id="profileStatus" role="status"></small>
+</div>
+</details>
 <details id="filters" hidden>
 <summary><span data-ru="Фильтры отчёта">Report filters</span> <span id="filterCount" role="status"></span></summary>
 <div class="filter-grid">
@@ -98,7 +108,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="1.28.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<div id="exports" data-version="1.29.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option value="standard" data-ru="Стандартный отчёт">Standard report</option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -462,6 +472,11 @@ const messages = {
   rangeBounds:['Enter page numbers from 1 to ','Введите номера страниц от 1 до '],
   matched:['Matches','Совпадений'],
   noMatches:['No matches. Change or reset the filters.','Совпадений нет. Измените или сбросьте фильтры.'],
+  profileLoaded:['Profile applied. Redaction is on.','Профиль применён. Обезличивание включено.'],
+  profileLimited:['Profile applied. Sensitive fields are disabled while redaction is on.',
+    'Профиль применён. Чувствительные поля недоступны при обезличивании.'],
+  profileError:['Cannot load profile. Choose a valid FBCLID profile JSON file up to 16 KB.',
+    'Не удалось загрузить профиль. Выберите корректный JSON-профиль FBCLID размером до 16 КБ.'],
   noFormats:['Select at least one format','Выберите хотя бы один формат'],
   noPages:['Select at least one page','Выберите хотя бы одну страницу'],
   zipAll:['Download all pages as ZIP','Скачать все страницы в ZIP'],
@@ -592,7 +607,15 @@ function markColumns(keys) {
   for(const [key,{input}] of controls) input.checked=keys.includes(key);
   syncColumns();
 }
-$('layout').onchange=$('redact').onchange=syncColumns;
+$('layout').onchange=syncColumns;
+$('redact').onchange=()=>{
+  if(!redacting() && deferredFields.length) {
+    for(const key of deferredFields) controls.get(key).input.checked=true;
+    deferredFields=[];
+  }
+  showProfileStatus('');
+  syncColumns();
+};
 $('allColumns').onclick=()=>markColumns(allowedFields());
 $('noColumns').onclick=()=>markColumns([]);
 const originalText=new WeakMap();
@@ -617,6 +640,7 @@ function translate() {
   $('hint').textContent=tr($('source').value || 'txt');
   $('licenses').querySelector('summary').textContent=tr('licenses');
   syncScreen();
+  showProfileStatus(profileStatus);
   syncColumns();
   if ($('out').childElementCount) {
     const expanded=Array.from($('out').children,child=>child.open);
@@ -628,7 +652,7 @@ function reset() {
   $('out').replaceChildren();
   current=null;
   decoded=null;
-  $('filters').hidden=true;
+  $('filters').hidden=!profileFilters;
   $('filterCount').textContent='';
   $('save').disabled=$('copy').disabled=true;
   $('pdf').disabled=$('zip').disabled=true;
@@ -793,6 +817,8 @@ function changeFilters() {
 }
 for(const input of filters) input.onchange=changeFilters;
 $('resetFilters').onclick=()=>{
+  profileFilters=false;
+  showProfileStatus('');
   for(const input of filters) input.value='';
   changeFilters();
 };
@@ -896,8 +922,10 @@ function exportText() {
 let revision=0;
 function invalidate() {
   revision++;
-  for(const input of filters) input.value='';
-  $('filters').open=false;
+  if(!profileFilters) {
+    for(const input of filters) input.value='';
+    $('filters').open=false;
+  }
   previewOpen=false;
   pageInputs=[];
   exportPages=[];
@@ -922,6 +950,11 @@ $('decode').onclick=()=>render();
 $('source').onchange=invalidate;
 $('example').onclick=()=>{$('source').value='txt';invalidate();setInput(EXAMPLE);render()};
 $('clear').onclick=()=>{
+  profileTicket++;
+  profileFilters=false;
+  deferredFields=[];
+  showProfileStatus('');
+  $('format').value='json';
   setInput('');$('source').value='txt';$('redact').checked=true;
   $('layout').value='standard';
   markColumns(Object.keys(summaryFields));
@@ -962,6 +995,73 @@ $('file').onchange=async()=>{
   } catch {
     if(ticket===revision) el('p',tr('fileError'),$('out')).className='warn';
   }
+};
+// Profiles contain only enumerated settings, never the analysis or permission to export raw data.
+let profileTicket=0, profileStatus='', profileFilters=false, deferredFields=[];
+const profileFiltersAllowed={
+  filterResult:['','error','warning','recognized','clean'],
+  filterPlatform:['','Facebook','Instagram'],
+  filterFormat:['','modern','legacy','unknown/partial']
+};
+function showProfileStatus(key) {
+  profileStatus=key;
+  $('profileStatus').textContent=key?tr(key):'';
+}
+function exportProfile() {
+  return {
+    schema:'fbclid-export/v1',format:$('format').value || 'json',layout:$('layout').value || 'standard',
+    fields:[...selectedFields(),...deferredFields],reportFields:reportKeys,zipFormats:zipTypes,
+    filters:Object.fromEntries(Object.keys(profileFiltersAllowed).map(id=>[id,$(id).value || '']))
+  };
+}
+function validProfile(p) {
+  const exact=(obj,keys)=>obj && typeof obj==='object' && !Array.isArray(obj) &&
+    Object.keys(obj).length===keys.length && keys.every(k=>Object.hasOwn(obj,k));
+  const list=(values,allowed)=>Array.isArray(values) && values.length<=Object.keys(allowed).length &&
+    new Set(values).size===values.length && values.every(v=>typeof v==='string' && Object.hasOwn(allowed,v));
+  return exact(p,['schema','format','layout','fields','reportFields','zipFormats','filters']) &&
+    p.schema==='fbclid-export/v1' && ['standard','custom'].includes(p.layout) &&
+    Object.keys(formats).includes(p.format) && list(p.fields,fullFields) &&
+    list(p.reportFields,summaryFields) && list(p.zipFormats,zipLabels) &&
+    exact(p.filters,Object.keys(profileFiltersAllowed)) &&
+    Object.entries(profileFiltersAllowed).every(([id,values])=>values.includes(p.filters[id]));
+}
+function applyProfile(p) {
+  $('redact').checked=true;
+  $('layout').value=p.layout;
+  $('format').value=p.format;
+  deferredFields=p.fields.filter(key=>!Object.hasOwn(summaryFields,key));
+  markColumns(p.fields);
+  reportKeys=Object.keys(summaryFields).filter(key=>p.reportFields.includes(key));
+  zipTypes=Object.keys(zipLabels).filter(key=>p.zipFormats.includes(key));
+  profileFilters=true;
+  for(const [id,value] of Object.entries(p.filters)) $(id).value=value;
+  $('filters').hidden=false;
+  $('filters').open=filters.some(input=>input.value);
+  changeFilters();
+  if(!decoded) syncReportFields();
+  showProfileStatus(deferredFields.length?'profileLimited':'profileLoaded');
+}
+$('saveProfile').onclick=()=>{
+  showProfileStatus('');
+  download(textBlob('json',JSON.stringify(exportProfile(),null,2)),'fbclid-export-profile.json');
+};
+$('loadProfile').onclick=()=>$('profileFile').click();
+$('profileFile').onchange=async()=>{
+  const file=$('profileFile').files[0];
+  if(!file) return;
+  $('profileFile').value='';
+  const ticket=++profileTicket;
+  let profile;
+  try {
+    if(file.size>16384) throw Error();
+    profile=JSON.parse(await file.text());
+    if(!validProfile(profile)) throw Error();
+  } catch {
+    if(ticket===profileTicket) showProfileStatus('profileError');
+    return;
+  }
+  if(ticket===profileTicket) applyProfile(profile);
 };
 function download(blob,name) {
   const url=URL.createObjectURL(blob);

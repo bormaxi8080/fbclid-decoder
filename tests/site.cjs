@@ -299,6 +299,27 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await page.click('#allZip');
       await zip([['fbclid-redacted.pdf',reportPdf],[first,firstPng],[last,lastPng]],true);
       assert.equal(await page.inputValue('#pngPage'),'2');
+      await page.click('#profiles summary');
+      await page.selectOption('#format','md');
+      const profileReady=page.waitForEvent('download');
+      await page.click('#saveProfile');
+      const profile=await profileReady;
+      assert.equal(profile.suggestedFilename(),'fbclid-export-profile.json');
+      const buffer=fs.readFileSync(await profile.path());
+      assert.doesNotMatch(buffer.toString(),/https|IwY2|invalid|pageRanges/);
+      await page.click('#resetFilters');
+      await page.click('#noZip');
+      await page.click('#allReport');
+      await page.selectOption('#format','csv');
+      await page.setInputFiles('#profileFile',{name:'profile.json',mimeType:'application/json',buffer});
+      await page.waitForSelector('#profileStatus:not(:empty)');
+      assert.match(await page.innerText('#profileStatus'),/Профиль применён/);
+      assert.ok(await page.isChecked('#redact'));
+      assert.equal(await page.inputValue('#format'),'md');
+      assert.equal(await page.locator('#zipChoices input:checked').count(),5);
+      assert.equal(await page.locator('#reportChoices input:checked').count(),1);
+      assert.equal(await page.innerText('#filterCount'),'Совпадений 41 / 42');
+      assert.equal(await page.inputValue('#pageRanges'),'1–3');
       await page.selectOption('#language','en');
     }
     await page.selectOption('#format','json');
