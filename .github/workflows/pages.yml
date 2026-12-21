@@ -1,0 +1,74 @@
+name: Pages
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Previously published site tag (v1.7.1 or later)
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: public-site
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/downloads"
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Verify downloads and build only public assets
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          test "$TAG" = "v$(cat VERSION)"
+          test "$(git cat-file -t "refs/tags/$TAG")" = tag
+          python3 -B tools/release.py
+          for file in fbclid_decoder_en.py fbclid_decoder_en.html SHA256SUMS; do
+            cmp "dist/$file" "$RUNNER_TEMP/downloads/$file"
+          done
+          python3 -B tools/build_site.py
+          python3 -B tools/check.py build/site
+          node tests/ui.cjs build/site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Test deployed site
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" CHROME_BIN="$(which google-chrome)" node tests/site.cjs https://bormaxi8080.github.io/fbclid-decoder/

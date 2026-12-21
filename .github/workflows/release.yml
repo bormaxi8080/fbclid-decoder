@@ -45,3 +45,13 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then flags+=(--latest=false); fi
           gh release create "${flags[@]}" "$RELEASE_TAG" --verify-tag --notes-file dist/notes.md \
             --title "FBCLID Decoder $RELEASE_TAG" dist/fbclid_decoder_en.{html,py} dist/SHA256SUMS
+  site:
+    if: github.event_name == 'push'
+    needs: publish
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      tag: ${{ github.ref_name }}

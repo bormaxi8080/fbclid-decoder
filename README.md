@@ -1,5 +1,7 @@
 # FBCLID Decoder
 
+[Open the local-processing web app](https://bormaxi8080.github.io/fbclid-decoder/) · [Download offline tools](https://github.com/bormaxi8080/fbclid-decoder/releases/latest)
+
 Offline Facebook and Instagram click identifier inspection toolkit for OSINT, digital forensics and incident response (DFIR), URL provenance analysis, and privacy research.
 
 Two standalone implementations are provided: a browser-based HTML/JavaScript interface and a Python command-line utility with an importable decoding API. Neither implementation requires a Meta account, API credentials, a remote service, or third-party runtime dependencies.
@@ -32,7 +34,7 @@ Use this offline tool for research, education or authorized digital forensics. A
 
 Decoded fields cannot establish a person’s identity, account ownership or who clicked a link. This independent project has no affiliation with or endorsement from Meta, Facebook or Instagram.
 
-Decoding runs locally on the supplied URL. It does not log in, call private APIs or retrieve account records. The software license does not authorize access to third-party data. See the [privacy backlog](TODO.md) for proposed safeguards.
+Decoding runs locally on the supplied URL. It does not log in, call private APIs or retrieve account records. The software license does not authorize access to third-party data. See the [implementation roadmap](TODO.md) for privacy and release checks.
 
 ## Quick start
 

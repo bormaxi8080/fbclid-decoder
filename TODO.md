@@ -2,7 +2,7 @@
 
 **Privacy warning.** Full exports can retain complete URLs, click tokens and other sensitive fields. Review results before sharing them.
 
-Version targets are provisional. The website can be developed alongside the decoder. Finish the 1.1.0 privacy checks before publishing the interactive site. Later features can ship independently.
+Checked items track implemented features and automated checks. Each publication runs the release checks and the deployed site has a separate smoke test.
 
 ## 1.1.0 — Privacy and release checks
 
@@ -41,7 +41,7 @@ Version targets are provisional. The website can be developed alongside the deco
 
 ## GitHub Pages — OSINTech / FBCLID Decoder
 
-Proposed URL: https://bormaxi8080.github.io/fbclid-decoder/
+Site: https://bormaxi8080.github.io/fbclid-decoder/
 
 ### 1. Brand and layout
 
@@ -69,5 +69,5 @@ Proposed URL: https://bormaxi8080.github.io/fbclid-decoder/
 
 ### 6. Deployment
 
-- [ ] Build and deploy the static site through GitHub Actions from a tested release tag. Publish only the generated public files.
-- [ ] Verify the live version, synthetic example and downloads. Document how to redeploy the previous release without moving a tag.
+- [x] Build and deploy the static site through GitHub Actions from a tested release tag. Publish only the generated public files.
+- [x] Verify the live version, synthetic example and downloads. Document how to redeploy the previous release without moving a tag.
