@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [1.25.0] — 2026-12-21
+
+- Автономный Python CLI сохраняет обезличенные отчёты OSINTech в PNG, PDF с поиском и ZIP с изображениями PNG. Доступны оба языка, выбор полей, фильтры, диапазоны, чётные и нечётные страницы. Дополнительные пакеты для запуска не нужны.
+
 ## [1.24.0] — 2026-12-21
 
 - В Python CLI добавлены фильтры `--result`, `--platform` и `--token-format`. В обеих локализациях сохранены схемы данных, обезличивание, исходная нумерация и код завершения по всему вводу.
@@ -149,7 +153,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.24.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.25.0...main
+[1.25.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.21.0...v1.22.0

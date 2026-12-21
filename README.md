@@ -437,6 +437,18 @@ Leave platform and format unrestricted to include errors. A rejected URL becomes
 
 No matches produce an empty `results` array for single JSON reports, `[]` for JSON rows or headers only for CSV and Markdown. Exit status covers the entire input, including excluded results. A warning or error still returns `2`. An empty match set alone does not indicate an error. Filters do not enable redaction automatically. Use `--redacted` to share summaries.
 
+### Redacted PNG, PDF and ZIP reports
+
+    python3 fbclid_decoder_en.py --example --format png -o fbclid-redacted.png
+    python3 fbclid_decoder_en.py --input urls.txt --format pdf --lang en --result recognized --fields platform,format,warning_count -o fbclid-redacted.pdf
+    python3 fbclid_decoder_en.py --input urls.csv --format zip --pages odd -o fbclid-redacted.zip
+
+These formats require `-o FILE` and always apply redaction, even without `--redacted`. The five available fields are `platform`, `format`, `structure_valid`, `field_count` and `warning_count`. The layout follows the web report order. Other fields are rejected. The searchable PDF text contains only visible labels and values. ZIP contains only numbered PNGs (one unnumbered image for a single page). No browser, installed fonts, Python packages or network access are required.
+
+Filters run before pagination. Each page has up to 20 results. PNG defaults to the first page. Use `--page 2` for another page. PDF and ZIP default to all pages. Use `--pages "1–3, 5, 7–10"`, `--pages odd`, `--pages even` or `--pages all`. Page numbers start at 1. Overlaps are merged in report order. Choose ranges within the filtered report. Empty selections, no matches and invalid ranges return 2 and leave the destination untouched. An input warning or error can still give exit code 2 after a successful export.
+
+The standalone script embeds a raster subset of DejaVu Sans and the OSINTech lockup. Font notices are included in the source. Only maintainers regenerating this artwork need Pillow, Node.js and `@napi-rs/canvas`. Run `python3 tools/build_report_art.py /path/to/dejavu/ttf` from the repository root.
+
 ## Output schema
 
 Both implementations use the same conceptual JSON structure:
