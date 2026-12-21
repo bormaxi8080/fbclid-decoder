@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.8.1] — 2026-12-21
+
+- Deploy via the protected main branch. Bind Pages to the tested release commit and retain the existing environment rules.
+
 ## [1.8.0] — 2026-12-21
 
 - Publish the OSINTech site on GitHub Pages. Compare release downloads, deploy the public build and run live smoke tests. Document rollback by tag.
@@ -74,7 +78,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.8.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.8.1...main
+[1.8.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.6.1...v1.7.0
