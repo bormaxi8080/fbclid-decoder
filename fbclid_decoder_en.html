@@ -22,8 +22,9 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #url[data-private="true"]::placeholder {color:var(--os-muted,GrayText);opacity:1}
 .png-export {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;margin:1rem 0}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
-#png {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.15.0 · Facebook / Instagram</small>
+.png-export [role=status]:empty {display:none}
+#png,#zip {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.16.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -41,7 +42,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
-<div id="exports" data-version="1.15.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<div id="exports" data-version="1.16.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option value="standard" data-ru="Стандартный отчёт">Standard report</option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -62,7 +63,9 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <div class="png-export">
 <button id="png" disabled data-ru="Скачать обезличенный PNG">Download redacted PNG</button>
 <select id="pngPage" hidden data-label-en="PNG page" data-label-ru="Страница PNG"></select>
-<small data-ru="Сводка OSINTech без ссылок и токенов. Настройки экспорта выше на PNG не влияют.">OSINTech summary without URLs or tokens. PNG ignores the export settings above.</small>
+<button id="zip" disabled data-ru="Скачать все страницы в ZIP">Download all pages as ZIP</button>
+<small data-ru="PNG и ZIP содержат только обезличенные сводки OSINTech независимо от настроек экспорта.">PNG and ZIP always contain only redacted OSINTech summaries, regardless of export settings.</small>
+<span id="zipStatus" role="status"></span>
 </div>
 <div id="out" aria-live="polite"></div></main>
 <footer><small><span data-ru="Источники:">Sources:</span> <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer"><span data-ru="Райан Бенсон, 8 октября 2026 года">Ryan Benson, October 8, 2026</span></a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. <span data-ru="Независимая реализация.">Independent implementation.</span></small>
@@ -342,6 +345,11 @@ const messages = {
   rows:['Records','Записей'], errors:['With errors','С ошибками'], row:['Record','Запись'],
   tokens:['Tokens','Токенов'], status:['Status','Статус'], ok:['OK','Готово'], error:['Error','Ошибка'],
   decode:['Decode','Разобрать'], example:['Synthetic example','Учебный пример'], clear:['Clear','Очистить'],
+  zipProgress:['Preparing ZIP · page','Подготовка ZIP · страница'],
+  zipError:['Could not create the ZIP. Try downloading individual pages.',
+    'Не удалось создать ZIP. Попробуйте скачать страницы по отдельности.'],
+  zipLimit:['Report too large for a standard ZIP. Split the batch and retry.',
+    'Отчёт слишком велик для обычного ZIP. Разделите пакет и повторите попытку.'],
   pngError:['Could not create the PNG. Try another browser.','Не удалось создать PNG. Попробуйте другой браузер.'],
   page:['Page','Страница'],
   privacy:['Redact exports','Обезличить экспорт'], save:['Download','Скачать'], copy:['Copy','Копировать'], output:['Export format','Формат экспорта'],
@@ -470,6 +478,8 @@ function reset() {
   $('out').replaceChildren();
   current=null;
   $('save').disabled=$('copy').disabled=true;
+  $('zip').disabled=true;
+  $('zipStatus').textContent='';
   $('png').disabled=true;
   $('pngPage').hidden=true;
 }
@@ -746,13 +756,16 @@ function updatePngPages(page) {
   }
   select.value=String(Math.min(Number(page)||0,pages-1));
   select.hidden=pages<=1;
+  $('zip').disabled=false;
   $('png').disabled=false;
 }
 
 // Only structural summaries cross the image boundary. Never capture the page or
 // read text-export settings, raw diagnostics, file names or analysis timestamps.
 function pngSummary(report,page) {
-  const rows=tableRows(safeReport(report));
+  return pngPage(tableRows(safeReport(report)),page);
+}
+function pngPage(rows,page) {
   const start=page*pageSize;
   return {page,pages:Math.ceil(rows.length/pageSize),total:rows.length,
     rows:rows.slice(start,start+pageSize).map(row=>({
@@ -866,21 +879,107 @@ function drawSummary(canvas,summary,ru,version) {
   const part=pages>1?'   ·   '+(page+1)+' / '+pages:'';
   text('FBCLID Decoder   v'+version+part,1368,height-42,25,muted,500,'right',550);
 }
-$('png').onclick=()=>{
+function renderPng(canvas,summary,ru,version) {
+  drawSummary(canvas,summary,ru,version);
+  return new Promise((resolve,reject)=>{
+    canvas.toBlob(blob=>blob?resolve(blob):reject(Error('pngError')),'image/png');
+  });
+}
+function pngName(page,pages) {
+  const suffix=pages>1?'-'+(page+1)+'-of-'+pages:'';
+  return 'fbclid-redacted'+suffix+'.png';
+}
+$('png').onclick=async()=>{
   if(!current) return;
   const report=current;
   const page=Number($('pngPage').value)||0;
-  const summary=pngSummary(report,page);
-  const canvas=el('canvas',null);
   try {
-    drawSummary(canvas,summary,$('language').value==='ru',$('exports').dataset.version);
-    canvas.toBlob(blob=>{
-      if(current!==report) return;
-      if(!blob) { alert(tr('pngError')); return; }
-      const suffix=summary.pages>1?'-'+(page+1)+'-of-'+summary.pages:'';
-      download(blob,'fbclid-redacted'+suffix+'.png');
-    },'image/png');
-  } catch { alert(tr('pngError')); }
+    const summary=pngSummary(report,page);
+    const blob=await renderPng(el('canvas',null),summary,$('language').value==='ru',$('exports').dataset.version);
+    if(current===report) download(blob,pngName(page,summary.pages));
+  } catch { if(current===report) alert(tr('pngError')); }
+};
+
+// PNG is already compressed. ZIP "store" keeps page bytes unchanged and
+// requires no external scripts. Only generated ASCII names enter the archive.
+const crcTable=Uint32Array.from({length:256},(_,n)=>{
+  for(let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0);
+  return n;
+});
+function crc32(bytes) {
+  let crc=0xffffffff;
+  for(const byte of bytes) crc=(crc>>>8)^crcTable[(crc^byte)&255];
+  return (crc^0xffffffff)>>>0;
+}
+function zipHeader(central,name,size,checksum,offset) {
+  const base=central?46:30;
+  const bytes=new Uint8Array(base+name.length);
+  const view=new DataView(bytes.buffer);
+  view.setUint32(0,central?0x02014b50:0x04034b50,true);
+  if(central) {
+    view.setUint16(4,20,true);
+    view.setUint32(42,offset,true);
+  }
+  const start=central?6:4;
+  view.setUint16(start,20,true);
+  // Fixed DOS date 1980-01-01. Do not include file or analysis timestamps.
+  view.setUint16(start+8,33,true);
+  view.setUint32(start+10,checksum,true);
+  view.setUint32(start+14,size,true);
+  view.setUint32(start+18,size,true);
+  view.setUint16(start+22,name.length,true);
+  bytes.set(name,base);
+  return bytes;
+}
+async function pngArchive(pages,makePage,active) {
+  if(pages>=0xffff) throw Error('zipLimit');
+  const parts=[],directory=[];
+  let offset=0,length=0;
+  for(let page=0;page<pages;page++) {
+    if(!active()) return;
+    const png=await makePage(page);
+    if(!active()) return;
+    const checksum=crc32(new Uint8Array(await png.arrayBuffer()));
+    const name=new TextEncoder().encode(pngName(page,pages));
+    const header=zipHeader(false,name,png.size,checksum,offset);
+    const entry=zipHeader(true,name,png.size,checksum,offset);
+    offset+=header.length+png.size;
+    length+=entry.length;
+    if(offset+length+22>=0xffffffff) throw Error('zipLimit');
+    parts.push(header,png);
+    directory.push(entry);
+  }
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);
+  end.setUint16(8,pages,true);
+  end.setUint16(10,pages,true);
+  end.setUint32(12,length,true);
+  end.setUint32(16,offset,true);
+  return new Blob([...parts,...directory,end],{type:'application/zip'});
+}
+$('zip').onclick=async()=>{
+  if(!current || $('zip').disabled) return;
+  const report=current;
+  const active=()=>report===current;
+  $('zip').disabled=true;
+  try {
+    const rows=tableRows(safeReport(report));
+    const pages=Math.ceil(rows.length/pageSize);
+    const canvas=el('canvas',null);
+    const ru=$('language').value==='ru', version=$('exports').dataset.version;
+    const archive=await pngArchive(pages,page=>{
+      $('zipStatus').textContent=tr('zipProgress')+' '+(page+1)+' / '+pages;
+      return renderPng(canvas,pngPage(rows,page),ru,version);
+    },active);
+    if(active() && archive) download(archive,'fbclid-redacted.zip');
+  } catch(error) {
+    if(active()) alert(tr(error.message==='zipLimit'?'zipLimit':'zipError'));
+  } finally {
+    if(active()) {
+      $('zip').disabled=false;
+      $('zipStatus').textContent='';
+    }
+  }
 };
 $('copy').onclick=async()=>{
   const text=exportText();

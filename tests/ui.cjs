@@ -252,3 +252,36 @@ assert.equal(run('pngSummary(current,1).rows[0].index'),'21 / 1');
 assert.equal(get('pngPage').hidden,false);
 get('clear').onclick();
 assert.ok(get('png').disabled && get('pngPage').hidden);
+
+// Exercise the embedded ZIP writer independently of a browser download.
+context.Blob=Blob;
+context.TextEncoder=TextEncoder;
+async function checkArchive() {
+  assert.equal(get('zip').disabled,true);
+  assert.equal(run("crc32(new TextEncoder().encode('123456789'))"),0xcbf43926);
+  const archive=await run("pngArchive(3,i=>new Blob(['page-'+i]),()=>true)");
+  assert.equal(archive.type,'application/zip');
+  require('node:child_process').execFileSync('python3',['-c',`
+import io, sys, zipfile
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as report:
+    assert report.testzip() is None
+    assert report.namelist() == [f'fbclid-redacted-{i+1}-of-3.png' for i in range(3)]
+    assert [report.read(n) for n in report.namelist()] == [b'page-0',b'page-1',b'page-2']
+`],{input:Buffer.from(await archive.arrayBuffer())});
+  await assert.rejects(run("pngArchive(65535,null,()=>true)"),/zipLimit/);
+  assert.equal(await run("pngArchive(3,()=>{throw Error('unexpected')},()=>false)"),undefined);
+
+  get('example').onclick();
+  assert.equal(get('zip').disabled,false);
+  let finish;
+  document.createElement=()=>({getContext:()=>drawing,toBlob:fn=>{finish=fn}});
+  const task=get('zip').onclick();
+  assert.ok(get('zip').disabled);
+  assert.match(get('zipStatus').textContent,/1 \/ 1/);
+  get('clear').onclick();
+  finish(new Blob(['cancelled']));
+  await task;
+  assert.equal(get('zipStatus').textContent,'');
+  assert.ok(get('zip').disabled);
+}
+checkArchive().catch(error=>{console.error(error);process.exitCode=1});

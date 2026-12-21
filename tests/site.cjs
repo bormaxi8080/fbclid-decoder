@@ -1,6 +1,8 @@
 // CI-only browser tests. Serve the allowlisted build at the actual project prefix.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const {execFileSync} = require('node:child_process');
+const {createHash} = require('node:crypto');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium} = require('playwright-core');
@@ -47,6 +49,23 @@ async function test(browser,url,width,scale) {
     assert.ok(bytes.length>5000);
     return bytes;
   }
+  async function zip(pages) {
+    const ready=page.waitForEvent('download');
+    await page.click('#zip');
+    const file=await ready;
+    assert.equal(file.suggestedFilename(),'fbclid-redacted.zip');
+    const bytes=fs.readFileSync(await file.path());
+    const entries=JSON.parse(execFileSync('python3',['-c',`
+import hashlib, io, json, sys, zipfile
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
+    assert data.testzip() is None and not data.comment
+    assert all(not f.extra and not f.comment and f.date_time == (1980,1,1,0,0,0) for f in data.infolist())
+    print(json.dumps([[f.filename,hashlib.sha256(data.read(f)).hexdigest()] for f in data.infolist()]))
+`],{input:bytes,encoding:'utf8'}));
+    assert.deepEqual(entries,pages.map(([name,body])=>[name,createHash('sha256').update(body).digest('hex')]));
+    return bytes;
+  }
+  assert.ok(await page.isDisabled('#zip'));
   assert.ok(await page.isDisabled('#png'));
   requests.length=0;
   await ctx.setOffline(true);
@@ -77,6 +96,7 @@ async function test(browser,url,width,scale) {
     assert.match(await page.innerText('#out'),/Field count: 3/);
     const checkPng=width===1280 && scale===100 && theme==='light';
     const single=checkPng ? await png(810) : null;
+    const singleZip=checkPng ? await zip([['fbclid-redacted.png',single]]) : null;
     const pending=page.waitForEvent('download');
     await page.click('#save');
     const download=await pending;
@@ -164,18 +184,27 @@ async function test(browser,url,width,scale) {
       await page.fill('#url',replacement);
       await page.click('#decode');
       assert.deepEqual(await png(810),single);
+      assert.deepEqual(await zip([['fbclid-redacted.png',single]]),singleZip);
       await page.fill('#url',Array(21).fill(sample).join('\n'));
       await page.click('#decode');
       assert.equal(await page.locator('#pngPage option').count(),2);
       await page.selectOption('#pngPage','1');
       await page.selectOption('#language','ru');
       assert.equal(await page.inputValue('#pngPage'),'1');
-      await png(580,'fbclid-redacted-2-of-2.png');
+      assert.equal(await page.innerText('#zip'),'Скачать все страницы в ZIP');
+      const first='fbclid-redacted-1-of-2.png',last='fbclid-redacted-2-of-2.png';
+      await page.selectOption('#pngPage','0');
+      const firstPng=await png(2024,first);
+      await page.selectOption('#pngPage','1');
+      const lastPng=await png(580,last);
+      await zip([[first,firstPng],[last,lastPng]]);
+      assert.equal(await page.inputValue('#pngPage'),'1');
       await page.selectOption('#language','en');
     }
     await page.selectOption('#format','json');
     await page.click('#clear');
     assert.ok(await page.isDisabled('#png'));
+    assert.ok(await page.isDisabled('#zip'));
     await page.fill('#url','invalid');
     await page.click('#decode');
     assert.ok(await page.isDisabled('#save'));
