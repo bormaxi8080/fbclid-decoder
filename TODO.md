@@ -1,5 +1,7 @@
 # FBCLID Decoder roadmap
 
+**English** · [Русский](TODO.ru.md)
+
 **Privacy warning.** Full exports can retain complete URLs, click tokens and other sensitive fields. Review results before sharing them.
 
 Checked items track implemented features and automated checks. Each publication runs the release checks and the deployed site has a separate smoke test.
@@ -77,4 +79,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 
 - [x] 1.9.0 — Parse pasted lists and local UTF-8 TXT/CSV, preserving record order and row errors.
 - [x] 1.10.0 — Offer CSV and Markdown alongside JSON for full and redacted web exports.
-- [x] Localize the full website and documentation in English and Russian.
+- [x] 1.11.0 — Localize the full website and documentation in English and Russian.

@@ -1,8 +1,14 @@
 const theme = document.getElementById('theme');
+function updateThemeLabel() {
+  const dark = document.body.dataset.theme === 'dark';
+  const ru = document.documentElement.lang === 'ru';
+  theme.setAttribute('aria-pressed', String(dark));
+  theme.setAttribute('aria-label', ru ? 'Тёмная тема' : 'Dark theme');
+  theme.textContent = ru ? (dark ? 'Светлая' : 'Тёмная') : (dark ? 'Light' : 'Dark');
+}
 function setTheme(dark) {
   document.body.dataset.theme = dark ? 'dark' : 'light';
-  theme.setAttribute('aria-pressed', String(dark));
-  theme.textContent = dark ? 'Light' : 'Dark';
+  updateThemeLabel();
 }
 setTheme(matchMedia('(prefers-color-scheme: dark)').matches);
 theme.onclick = () => setTheme(document.body.dataset.theme !== 'dark');

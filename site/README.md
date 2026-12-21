@@ -1,5 +1,7 @@
 # OSINTech site
 
+**English** · [Русский](README.ru.md)
+
 Run python3 -B tools/build_site.py from the repository root. Only build/site is public.
 Brand baseline: osintech-brand 1.16.0 (ba08513). The two lockups and favicon
 match source/approved.json. The CSS files come from design-system.

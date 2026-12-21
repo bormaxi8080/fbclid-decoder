@@ -1,6 +1,12 @@
 # Changelog
 
+**English** · [Русский](CHANGELOG.ru.md)
+
 ## [Unreleased]
+
+## [1.11.0] — 2026-12-21
+
+- Localize the website and documentation. Switch guides, controls, attribution and release history between English and Russian. Add bilingual project manuals and release notes.
 
 ## [1.10.0] — 2026-12-21
 
@@ -91,7 +97,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.10.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.11.0...main
+[1.11.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.8.2...v1.9.0
 [1.8.2]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.8.1...v1.8.2

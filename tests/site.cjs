@@ -60,6 +60,16 @@ async function test(browser,url,width,scale) {
     assert.equal(await page.locator('#out > details').count(),2);
     await page.click('#out > details:first-of-type summary');
     await page.waitForSelector('#out section');
+    await page.selectOption('#language','ru');
+    assert.equal(await page.getAttribute('html','lang'),'ru');
+    assert.equal(await page.innerText('h1'),'Разбор FBCLID');
+    assert.match(await page.innerText('#guide'),/Пакетный разбор и экспорт/);
+    assert.match(await page.innerText('#history + h3 + p'),/[А-Яа-я]/);
+    await page.waitForSelector('#out section');
+    assert.match(await page.innerText('#out'),/Предполагаемое время клика/);
+    assert.match(await page.getAttribute('#manual','href'),/README.ru.md$/);
+    assert.match(await page.innerText('#theme'),/Светлая|Тёмная/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     for(const ext of ['csv','md']){
       await page.selectOption('#format',ext);
       const ready=page.waitForEvent('download');
@@ -70,6 +80,11 @@ async function test(browser,url,width,scale) {
       assert.ok(table.includes('Facebook') && table.includes('error'));
       assert.ok(!table.includes(sample.split('=')[1]));
     }
+    await page.selectOption('#language','en');
+    assert.equal(await page.innerText('h1'),'FBCLID Decoder');
+    assert.match(await page.getAttribute('#manual','href'),/README.md$/);
+    await page.waitForSelector('#out section');
+    assert.match(await page.innerText('#out'),/Estimated click time/);
     await page.selectOption('#format','json');
     await page.click('#clear');
     await page.fill('#url','invalid');

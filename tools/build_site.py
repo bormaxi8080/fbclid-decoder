@@ -27,16 +27,28 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
             .replace('<!-- language -->', extract(r'(<select id="language".*?</select>)'))
             .replace('<!-- decoder -->', extract(r'<main id="decoder">(.*?)</main>'))
             .replace('<!-- licenses -->', extract(r'(<details id="licenses".*?</details>)')))
+    def read_history(filename):
+        releases = {}
+        for line in Path(filename).read_text().splitlines():
+            heading = re.fullmatch(r'## \[([0-9.]+)\] — ([0-9-]+)', line)
+            if heading:
+                key = heading.groups()
+                releases[key] = []
+            elif releases and line.startswith('- '):
+                releases[key].append(re.sub(r'\[([^]]+)\]\([^)]+\)', r'\1', line[2:]))
+        return releases
+
+    english = read_history('CHANGELOG.md')
+    russian = read_history('CHANGELOG.ru.md')
+    if list(english) != list(russian) or next(iter(english))[0] != version:
+        raise SystemExit('Release numbers and dates must match in both languages')
     history = []
-    for line in Path('CHANGELOG.md').read_text().splitlines():
-        heading = re.fullmatch(r'## \[([0-9.]+)\] — ([0-9-]+)', line)
-        if heading:
-            number, date = heading.groups()
-            url = 'https://github.com/bormaxi8080/fbclid-decoder/tree/v' + number
-            history.append(f'<h3><a href="{url}">v{number}</a> · {date}</h3>')
-        elif history and line.startswith('- '):
-            label = re.sub(r'\[([^]]+)\]\([^)]+\)', r'\1', line[2:])
-            history.append(f'<p>{escape(label)}</p>')
+    for key, bullets in english.items():
+        number, date = key
+        url = 'https://github.com/bormaxi8080/fbclid-decoder/tree/v' + number
+        history.append(f'<h3><a href="{url}">v{number}</a> · {date}</h3>')
+        for en, ru in zip(bullets, russian[key], strict=True):
+            history.append(f'<p data-ru="{escape(ru)}">{escape(en)}</p>')
     page = page.replace('<!-- history -->', '\n'.join(history))
     (root/'index.html').write_text(page)
     if target.is_symlink():

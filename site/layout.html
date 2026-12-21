@@ -20,59 +20,60 @@
     <img class="light" src="./assets/lockup-on-light.svg" alt="OSINTech" width="168" height="35">
     <img class="dark" src="./assets/lockup-on-dark.svg" alt="OSINTech" width="168" height="35">
   </a>
-  <nav aria-label="Resources">
-    <a href="#guide">Guide</a>
-    <a href="#privacy-guide">Privacy</a>
-    <a href="#history">Releases</a>
+  <nav aria-label="Resources" data-label-en="Resources" data-label-ru="Навигация">
+    <a href="#guide"><span data-ru="Руководство">Guide</span></a>
+    <a href="#privacy-guide"><span data-ru="Конфиденциальность">Privacy</span></a>
+    <a href="#history"><span data-ru="Версии">Releases</span></a>
   </nav>
   <!-- language -->
   <button id="theme" aria-label="Dark theme" aria-pressed="true">Light</button>
-  <a class="os-coffee" href="https://buymeacoffee.com/osintech" target="_blank" rel="noopener noreferrer"><img src="./assets/buy-me-a-coffee.svg" width="200" height="48" alt="Buy Me a Coffee"></a>
+  <a class="os-coffee" data-label-en="Buy Me a Coffee" data-label-ru="Поддержать проект на Buy Me a Coffee" href="https://buymeacoffee.com/osintech" target="_blank" rel="noopener noreferrer"><img src="./assets/buy-me-a-coffee.svg" width="200" height="48" alt="Buy Me a Coffee"></a>
 </header>
 <main id="decoder">
-  <noscript>Enable JavaScript locally or use the offline Python download.</noscript>
-  <div class="eyebrow">URL FORENSICS &nbsp; / &nbsp; v@VERSION@</div>
+  <noscript>Enable JavaScript locally or use the offline Python download. Включите JavaScript или скачайте автономную программу Python.</noscript>
+  <div class="eyebrow"><span data-ru="АНАЛИЗ ССЫЛОК">URL FORENSICS</span> &nbsp; / &nbsp; v@VERSION@</div>
   <!-- decoder -->
-  <nav class="downloads" aria-label="Offline downloads">
-    <strong>Offline · v@VERSION@</strong>
+  <nav class="downloads" aria-label="Offline downloads" data-label-en="Offline downloads" data-label-ru="Скачать для автономной работы">
+    <strong><span data-ru="Скачать ·">Offline ·</span> v@VERSION@</strong>
     <a href="@DOWNLOAD@/fbclid_decoder_en.html">HTML ↓</a>
     <a href="@DOWNLOAD@/fbclid_decoder_en.py">Python ↓</a>
     <a href="@DOWNLOAD@/SHA256SUMS">SHA-256</a>
   </nav>
 </main>
 <article id="guide">
-  <h2>Reading a result</h2>
-  <p>Choose <strong>Synthetic example</strong> above. The first eight bytes are
-  the four-letter field <code>clck</code> and a four-byte integer. The sample
+  <h2><span data-ru="Как читать результат">Reading a result</span></h2>
+  <p data-ru="Нажмите «Учебный пример». Первые восемь байтов содержат имя clck и четырёхбайтовое целое число. К экспериментальному началу отсчёта 1 704 140 976 прибавляем 86 400 секунд и получаем 2 января 2024 года, 20:29:36 UTC. Это оценка времени перехода. Она не доказывает факт посещения.">Choose Synthetic example above. The first eight bytes are
+  the four-letter field clck and a four-byte integer. The sample
   contains 86,400 seconds. Adding the experimental epoch of 1,704,140,976
   gives 2024-01-02 20:29:36 UTC. This is a possible click time, not proof of a visit.</p>
-  <p>The two-character header suggests a platform. The decoder reads the Base64URL
+  <p data-ru="Заголовок из двух символов указывает на предполагаемую платформу. Декодер читает данные Base64URL по порядку и останавливается на первом неизвестном поле. Нумерация байтов начинается с нуля. Обе границы диапазона включены. Необязательный суффикс AEM показан отдельно.">The two-character header suggests a platform. The decoder reads the Base64URL
   payload in order and stops at the first unknown field. Byte ranges start at zero
   and include both endpoints. The optional AEM suffix is shown separately.</p>
-  <h2>Batch analysis and export</h2>
-  <p>Paste one URL per line or open a local UTF-8 TXT or CSV file. CSV requires a
-  <code>url</code> column. Expand any record to inspect its results. Choose JSON for
+  <h2><span data-ru="Пакетный разбор и экспорт">Batch analysis and export</span></h2>
+  <p data-ru="Вставьте ссылки по одной на строку или откройте локальный TXT или CSV в UTF-8. В CSV нужен столбец url. Разверните запись, чтобы проверить результат. Выберите JSON для вложенных данных, CSV для электронных таблиц или Markdown для текстовой таблицы. Можно скопировать или скачать весь пакет, включая ошибки.">Paste one URL per line or open a local UTF-8 TXT or CSV file. CSV requires a
+  url column. Expand any record to inspect its results. Choose JSON for
   nested records, CSV for spreadsheets or Markdown for a table. Copy or download
   the entire batch, including errors.</p>
-  <h2 id="privacy-guide">Before sharing</h2>
-  <p>Use only your own data or material you have permission to inspect.
+  <h2 id="privacy-guide"><span data-ru="Перед отправкой отчёта">Before sharing</span></h2>
+  <p data-ru="Анализируйте только свои данные или материалы, которые вы вправе исследовать. Разбор выполняется на устройстве. Обезличенный экспорт сохраняет лишь сводку о структуре. На экране и в полном отчёте могут быть видны исходная ссылка, токены и идентификаторы. Очистите форму после работы. Отдельно проверьте буфер обмена и скачанные файлы.">Use only your own data or material you have permission to inspect.
   Decoding stays in this tab. Redacted export keeps structural summaries only.
   The inspector and full JSON can expose the original URL, tokens and identifiers.
   Clear the form after use. Check your clipboard and downloaded files separately.</p>
-  <h2>Offline and command line</h2>
-  <p>Download the self-contained HTML for offline use or run Python 3.10+
+  <h2><span data-ru="Автономная работа и командная строка">Offline and command line</span></h2>
+  <p data-ru="Для автономной работы скачайте HTML или используйте Python 3.10 и новее без сторонних зависимостей. Не оставляйте реальные ссылки в истории команд. Для CSV укажите столбец url.">Download the self-contained HTML for offline use or run Python 3.10+
   without dependencies. Keep real URLs out of shell history. For CSV input,
-  supply a column named <code>url</code>.</p>
+  supply a column named url.</p>
   <pre><code>python3 fbclid_decoder_en.py --example --redacted
 python3 fbclid_decoder_en.py --input urls.csv --redacted --format csv -o summary.report.csv</code></pre>
-  <p>Compare both downloads against SHA256SUMS with <code>shasum -a 256 -c SHA256SUMS</code>.</p>
-  <nav><a href="https://github.com/bormaxi8080/fbclid-decoder">Source and field reference</a>
-  <a href="https://github.com/bormaxi8080/fbclid-decoder/releases">All downloads</a></nav>
+  <p data-ru="Сверьте оба файла с SHA256SUMS командой shasum -a 256 -c SHA256SUMS.">Compare both downloads against SHA256SUMS with shasum -a 256 -c SHA256SUMS.</p>
+  <nav><a id="manual" data-base="https://github.com/bormaxi8080/fbclid-decoder/blob/main/" href="https://github.com/bormaxi8080/fbclid-decoder/blob/main/README.md"><span data-ru="Полная документация">Full documentation</span></a>
+  <a href="https://github.com/bormaxi8080/fbclid-decoder"><span data-ru="Исходный код">Source code</span></a>
+  <a href="https://github.com/bormaxi8080/fbclid-decoder/releases"><span data-ru="Все файлы">All downloads</span></a></nav>
   <!-- licenses -->
-  <h2 id="history">Release history</h2>
+  <h2 id="history"><span data-ru="История версий">Release history</span></h2>
   <!-- history -->
 </article>
-<footer>OSINTech · Independent research tool · Apache 2.0</footer>
+<footer>OSINTech · <span data-ru="Независимый исследовательский инструмент">Independent research tool</span> · Apache 2.0</footer>
 </div>
 </body>
 </html>

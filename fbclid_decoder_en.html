@@ -4,10 +4,10 @@
 header{justify-content:space-between}#exports label{margin:0 auto 0 0}
 button,select,summary{min-height:44px}select{font:inherit}
 button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
-.batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.75rem 0}</style><body><header><small id="version">Offline URL forensics · v1.10.0 · Facebook / Instagram</small>
+.batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.75rem 0}</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.11.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
-<h1>FBCLID Decoder</h1>
+<h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
 <p id="intro"></p>
 <label id="prompt" for="url"></label>
 <div class="batch">
@@ -21,18 +21,18 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <select id="format"><option value="json">JSON</option><option value="csv">CSV</option><option value="md">Markdown</option></select>
 <button id="save" disabled></button> <button id="copy" disabled></button></div>
 <div id="out" aria-live="polite"></div></main>
-<footer><small>Sources: <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer">Ryan Benson, October 8, 2026</a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. Independent implementation.</small>
+<footer><small><span data-ru="Источники:">Sources:</span> <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer"><span data-ru="Райан Бенсон, 8 октября 2026 года">Ryan Benson, October 8, 2026</span></a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. <span data-ru="Независимая реализация.">Independent implementation.</span></small>
 <details id="licenses">
 <summary>About / Licenses</summary>
-<h2>Intended use</h2>
-<p>Use this offline tool for research, education or authorized digital forensics. Analyze only your own data or material you lawfully obtained and have permission to examine. Stay within the scope of your authorization and follow applicable law and platform terms.</p>
-<p>Decoded fields cannot establish a person’s identity, account ownership or who clicked a link. This independent project has no affiliation with or endorsement from Meta, Facebook or Instagram.</p>
-<h2>Attribution and license</h2>
-<p>This independent offline decoder draws on
-<a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer">Ryan Benson’s research</a>
-and the <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl Facebook parser</a>.
-The complete notice and license below are available without a network connection.</p>
-<pre id="license-text" style="white-space:pre-wrap;overflow-wrap:anywhere">FBCLID Decoder
+<h2><span data-ru="Назначение">Intended use</span></h2>
+<p><span data-ru="Используйте программу для обучения, исследований или разрешённой цифровой экспертизы. Работайте только со своими данными или материалами, которые получили законно и вправе исследовать. Соблюдайте границы разрешения, законодательство и правила платформ.">Use this offline tool for research, education or authorized digital forensics. Analyze only your own data or material you lawfully obtained and have permission to examine. Stay within the scope of your authorization and follow applicable law and platform terms.</span></p>
+<p><span data-ru="Поля не устанавливают личность, владельца аккаунта или того, кто перешёл по ссылке. Это независимый проект без связи с Meta, Facebook и Instagram и без их официального одобрения.">Decoded fields cannot establish a person’s identity, account ownership or who clicked a link. This independent project has no affiliation with or endorsement from Meta, Facebook or Instagram.</span></p>
+<h2><span data-ru="Источники и лицензия">Attribution and license</span></h2>
+<p><span data-ru="В основе декодера лежат">This independent offline decoder draws on</span>
+<a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer"><span data-ru="исследование Райана Бенсона">Ryan Benson’s research</span></a>
+<span data-ru="и">and the</span> <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer"><span data-ru="модуль разбора Facebook из Unfurl">Unfurl Facebook parser</span></a>.
+<span data-ru="Оригиналы уведомления и лицензии Apache 2.0 на английском языке доступны ниже без подключения к сети.">The complete notice and license below are available without a network connection.</span></p>
+<pre id="license-text" lang="en" style="white-space:pre-wrap;overflow-wrap:anywhere">FBCLID Decoder
 Copyright 2026 bormaxi8080
 
 The decoding approach, field registry and application ID mappings are based
@@ -289,7 +289,7 @@ const messages = {
   tokens:['Tokens','Токенов'], status:['Status','Статус'], ok:['OK','Готово'], error:['Error','Ошибка'],
   decode:['Decode','Разобрать'], example:['Synthetic example','Учебный пример'], clear:['Clear','Очистить'],
   privacy:['Redact exports','Обезличить экспорт'], save:['Download','Скачать'], copy:['Copy','Копировать'], output:['Export format','Формат экспорта'],
-  copied:['Copied','Скопировано'], licenses:['About / Licenses','О проекте и лицензиях (EN)'],
+  copied:['Copied','Скопировано'], licenses:['About / Licenses','О проекте и лицензиях'],
   confirm:['Full exports include sensitive URLs and tokens. Continue?',
     'Полный отчёт содержит исходные ссылки и токены. Продолжить?'],
   unavailable:['Clipboard unavailable. Download the file instead.','Буфер обмена недоступен. Скачайте файл.'],
@@ -310,15 +310,32 @@ const messages = {
   modern:['modern','современный формат'], legacy:['legacy','старый формат'], 'unknown/partial':['partial','частичный разбор']
 };
 const tr=key=>messages[key][$('language').value==='ru'?1:0];
+const originalText=new WeakMap();
 function translate() {
-  document.documentElement.lang=$('language').value;
+  const lang=$('language').value || 'en';
+  document.documentElement.lang=lang;
+  const ru=lang==='ru';
+  for(const node of document.querySelectorAll('[data-ru]')) {
+    if(!originalText.has(node)) originalText.set(node,node.textContent);
+    node.textContent=ru?node.dataset.ru:originalText.get(node);
+  }
+  for(const node of document.querySelectorAll('[data-label-ru]'))
+    node.setAttribute('aria-label',ru?node.dataset.labelRu:node.dataset.labelEn);
+  const manual=$('manual');
+  if(manual) manual.href=manual.dataset.base+(ru?'README.ru.md':'README.md');
+  globalThis.updateThemeLabel?.();
+  document.title=(ru?'Разбор FBCLID':'FBCLID Decoder')+(manual?' · OSINTech':'');
   for (const key of ['intro','prompt','load','decode','example','clear','privacy','save','copy'])
     $(key).textContent=tr(key);
   $('format').setAttribute('aria-label',tr('output'));
   $('source').setAttribute('aria-label',tr('source'));
   $('hint').textContent=tr($('source').value || 'txt');
   $('licenses').querySelector('summary').textContent=tr('licenses');
-  if ($('out').childElementCount) render();
+  if ($('out').childElementCount) {
+    const expanded=Array.from($('out').children,child=>child.open);
+    render();
+    Array.from($('out').children).forEach((child,i)=>{if(expanded[i]) child.open=true});
+  }
 }
 function reset() {
   $('out').replaceChildren();
@@ -327,7 +344,7 @@ function reset() {
 }
 function inspectToken(r,out) {
   const section=el('section',null,out);
-  if(r.error) { el('p',tr('invalid'),section).className='warn'; return; }
+  if(r.error) { el('p',tr(r.error==='Invalid URL'?'badUrl':'invalid'),section).className='warn'; return; }
   el('h2',r.platform+' · '+tr(r.format),section);
   el('p',tr(r.structure_valid?'recognized':'partial'),section);
   if(r.warnings.some(w=>w.includes('AEM'))) el('p',tr('suffix'),section).className='warn';

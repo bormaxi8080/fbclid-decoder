@@ -5,16 +5,21 @@ import re
 import shutil
 
 
-def package():
+def release_notes(filename):
     version = Path('VERSION').read_text().strip()
-    changelog = Path('CHANGELOG.md').read_text()
-    entry = re.search(r'^## \[' + re.escape(version) + r'\] [^\n]+\n(.*?)(?=^## |^\[Unreleased\]:|\Z)',
+    changelog = Path(filename).read_text()
+    entry = re.search(r'^## \[' + re.escape(version) + r'\] [^\n]+\n(.*?)(?=^## |^\[.+?\]: https://|\Z)',
                       changelog, re.M | re.S)
     if not entry or not entry[1].strip():
         raise SystemExit('Missing release notes')
+    return entry[1].strip()
+
+
+def package():
+    notes = release_notes('CHANGELOG.md') + '\n\n### Русский\n\n' + release_notes('CHANGELOG.ru.md')
     dist = Path('dist')
     dist.mkdir(exist_ok=True)
-    (dist/'notes.md').write_text(entry[1].strip() + '\n')
+    (dist/'notes.md').write_text(notes + '\n')
     sums = []
     for ext in ('html', 'py'):
         name = 'fbclid_decoder_en.' + ext

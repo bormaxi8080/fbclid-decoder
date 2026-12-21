@@ -1,5 +1,7 @@
 # FBCLID Decoder
 
+**English** · [Русский](README.ru.md)
+
 [![Buy Me a Coffee](site/assets/buy-me-a-coffee.svg)](https://buymeacoffee.com/osintech)
 
 [Open the local-processing web app](https://bormaxi8080.github.io/fbclid-decoder/) · [Download offline tools](https://github.com/bormaxi8080/fbclid-decoder/releases/latest)
@@ -47,6 +49,9 @@ fbclid-decoder/
 ├── LICENSE
 ├── NOTICE
 ├── README.md
+├── README.ru.md
+├── site/
+├── tools/
 ├── TODO.md
 ├── VERSION
 ├── VERSIONING.md
@@ -57,7 +62,10 @@ fbclid-decoder/
     ├── js_decoder.cjs
     ├── test_cli.py
     ├── test_decoders.py
-    └── test_licenses.py
+    ├── test_licenses.py
+    ├── test_reports.py
+    ├── ui.cjs
+    └── site.cjs
 ```
 
 | Implementation | Requirements | Usage |
@@ -65,7 +73,7 @@ fbclid-decoder/
 | HTML + JavaScript | Modern browser with JavaScript, BigInt and standard Web APIs | Open the HTML file locally |
 | Python | Python 3.10 or newer | `python3 fbclid_decoder_en.py --example --json` |
 
-No package installation is required. The HTML file contains its own CSS and JavaScript. Python uses only the standard library. Both implementations provide English-language interfaces, output, warnings and error messages.
+No package installation is required. The HTML file contains its own CSS and JavaScript. Python uses only the standard library. The browser interface supports English and Russian. CLI diagnostics and machine-readable output remain in English.
 
 ## Background
 
@@ -266,9 +274,9 @@ On Windows, double-click the file or open it from the browser's File menu.
 3. Inspect the platform, format, field offsets, extracted values and warnings.
 4. Inspect the trailer in the table and expand AEM, payload HEX or full JSON as needed.
 5. Select **JSON**, **CSV** or **Markdown**, then **Copy** or **Download**. CSV and Markdown use one row per token or rejected URL. JSON preserves nested records. Downloaded CSV includes a UTF-8 BOM. Potential formula cells receive a leading apostrophe. Redaction applies before serialization in all three formats.
-6. Use **Example** to load a synthetic example, or **Clear** to reset the interface.
+6. Use **Synthetic example** to load a synthetic example, or **Clear** to reset the interface.
 
-Switch between English and Russian in the header. Byte ranges start at zero in the decoded payload and include both endpoints. Raw JSON keys and licenses stay in English. Editing the URL clears the previous result.
+Switch between English and Russian in the header. Byte ranges start at zero in the decoded payload and include both endpoints. Raw JSON, table keys and the original license stay in English. For the website, the same language switch updates the guide and version history. Editing the URL clears the previous result.
 
 The page supports the system light/dark color scheme. It does not submit forms to a server or load external scripts. Clipboard permissions vary by browser and local-file security policy; use file download if copying fails.
 
@@ -276,7 +284,7 @@ The page supports the system light/dark color scheme. It does not submit forms t
 
 The inline script defines `decodeUrl(url)` and `decodeToken(token)`. These functions can be extracted for reuse in a JavaScript environment with compatible standard APIs. The page itself is not packaged as an ES module or npm library.
 
-It uses `URL`/`URLSearchParams` for query extraction, `atob` for decoding, typed arrays for binary parsing, and `BigInt` for exact 64-bit arithmetic. Values are converted to strings before JSON serialization. Output is rendered as text rather than interpreted HTML. The JSON download uses a local Blob URL, not a remote endpoint.
+It uses `URL`/`URLSearchParams` for query extraction, `atob` for decoding, typed arrays for binary parsing, and `BigInt` for exact 64-bit arithmetic. Values are converted to strings before JSON serialization. Output is rendered as text rather than interpreted HTML. File download uses a local Blob URL, not a remote endpoint.
 
 ## Python implementation
 
@@ -349,7 +357,7 @@ record = decode_token(raw_token)
 
 ### Batch integration
 
-The CLI is a single-URL tool. For authorized offline datasets, call the importable function in a loop rather than starting a process for every URL. This example produces JSON Lines while retaining URL-level failures:
+Use `--input` for built-in TXT and CSV support. For custom output from authorized offline datasets, call the importable function in a loop rather than starting a process for every URL. This example produces JSON Lines while retaining URL-level failures:
 
 ```python
 import json
@@ -404,6 +412,8 @@ Both implementations use the same conceptual JSON structure:
 | `error` | Fatal token-specific failure, when applicable |
 
 Each field has `name`, `type`, `offset`, `value` and `hex`. Offsets count bytes from the beginning of the decoded payload, not positions in the URL string. Timestamp values contain `raw`, `unix`, `utc` and `meaning`. The `u64` values are decimal strings to preserve precision across JavaScript and Python. Map entries have `key` and `value`, with `app_name` added to `app_id` entries.
+
+Browser batch JSON wraps numbered records in `records` with status `ok`, `partial` or `error`. Table exports number tokens within each row using `token_index`. Redacted summaries omit URLs, raw values, tokens and byte representations.
 
 JSON is an output format, not a signed evidence container. Preserve the original acquisition separately.
 
@@ -506,7 +516,7 @@ Potential extensions include a versioned field registry, dataset-level statistic
 
 ## Testing and development
 
-Run the offline regression suite from the project root:
+See the [site build and deployment guide](site/README.md). Run the offline regression suite from the project root:
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -514,7 +524,7 @@ python3 -m unittest discover -s tests -v
 
 Default discovery also works: `python3 -m unittest discover -v`. Run only the CLI tests with `python3 -m unittest tests.test_cli -v`.
 
-Python 3.10+ and Node.js 18+ are required for the complete suite; no packages need to be installed. Without Node.js, JavaScript parity tests are reported as skipped. Node.js is only a development requirement, not a requirement for using either decoder.
+Python 3.10+ and Node.js 18+ are required for the complete suite; no packages need to be installed. Run `node tests/ui.cjs` and `python3 -B tools/check.py` for the interface and publication checks. Node.js is only a development requirement, not a requirement for using either decoder.
 
 The suite checks the synthetic example, agreement between Python and the actual inline HTML parser, every field type, unsigned 64-bit precision, both platforms and trailer versions, AEM lengths, duplicate query parameters, malformed input, truncation at every byte offset in a synthetic payload, and CLI file output and exit statuses. The JavaScript test adapter evaluates the parser portion of the HTML script in Node.js; browser UI behavior is checked separately.
 

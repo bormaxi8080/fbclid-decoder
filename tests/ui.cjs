@@ -6,6 +6,7 @@ const filename = process.argv[2] || 'fbclid_decoder_en.html';
 const page = fs.readFileSync(filename,'utf8');
 class Element {
   children = [];
+  dataset = {};
   append(child){ this.children.push(child); }
   replaceChildren(){ this.children=[]; }
   get childElementCount(){ return this.children.length; }
@@ -15,7 +16,7 @@ class Element {
 }
 const elements = new Map(Array.from(page.matchAll(/ id="([^"]+)"/g),m=>[m[1],new Element()]));
 const get = key=>elements.get(key);
-const document = {getElementById:get, documentElement:{}, createElement:()=>new Element()};
+const document = {querySelectorAll:()=>[],getElementById:get, documentElement:{}, createElement:()=>new Element()};
 const context = vm.createContext({document, URL, atob, confirm:()=>false});
 const run = code=>vm.runInContext(code,context);
 const inline = html=>html.match(/<script>([\s\S]*?)<\/script>/)[1];
