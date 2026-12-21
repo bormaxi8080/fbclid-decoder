@@ -349,6 +349,71 @@ for(const ru of [false,true]) {
 get('clear').onclick();
 assert.ok(reportInputs.every(input=>input.checked));
 
+// Filters match individual results, including mixed URLs and partial tokens.
+const igLegacy='https://example.com/?fbclid=PA'+Buffer.from([1,166,...Array(42).fill(0)]).toString('base64url');
+const igPartial='https://example.com/?fbclid=PAAQ';
+get('url').value=['invalid',sample+'!',sample+'&fbclid=bad',igLegacy,igPartial].join('\n');
+get('format').value='json';
+get('decode').onclick();
+function filter(result='',platform='',format='') {
+  get('filterResult').value=result;
+  get('filterPlatform').value=platform;
+  get('filterFormat').value=format;
+  get('filterResult').onchange();
+  return Array.from(run('current?pngSummary(current,0).rows:[]'),r=>r.index);
+}
+assert.deepEqual(filter('error'),['1 / 1','3 / 2']);
+assert.deepEqual(filter('warning'),['2 / 1','5 / 1']);
+assert.deepEqual(filter('recognized'),['2 / 1','3 / 1','4 / 1']);
+assert.deepEqual(filter('clean'),['3 / 1','4 / 1']);
+assert.deepEqual(filter('','Instagram'),['4 / 1','5 / 1']);
+assert.deepEqual(filter('warning','Instagram','unknown/partial'),['5 / 1']);
+assert.deepEqual(filter('recognized','Instagram','legacy'),['4 / 1']);
+assert.deepEqual(filter('clean','Instagram','modern'),[]);
+for(const id of ['pdf','zip','png','save','copy','previewToggle']) assert.ok(get(id).disabled);
+assert.equal(run('exportText()'),undefined);
+assert.deepEqual(filter('clean','Facebook','modern'),['3 / 1']);
+const filtered=JSON.parse(run('exportText()'));
+assert.equal(filtered.records.length,1);
+assert.equal(filtered.records[0].row,3);
+assert.equal(filtered.records[0].status,'ok');
+assert.doesNotMatch(JSON.stringify(filtered),/https|invalid|payload_hex|IwY2/);
+get('redact').checked=false;
+context.confirm=()=>true;
+assert.doesNotMatch(run('exportText()'),/fbclid=bad/);
+get('redact').checked=true;
+filter('error');
+for(const ext of ['csv','md']) {
+  get('format').value=ext;
+  const text=run('exportText()');
+  assert.doesNotMatch(text,/Facebook|Instagram|https|fbclid/);
+  assert.equal(text.trim().split('\n').length,ext==='csv'?3:4);
+}
+get('format').value='json';
+get('layout').value='custom';
+get('layout').onchange();
+assert.deepEqual(JSON.parse(run('exportText()')).map(x=>[x.row,x.token_index]),[[1,1],[3,2]]);
+get('resetFilters').onclick();
+assert.equal(JSON.parse(run('exportText()')).length,6);
+get('clear').onclick();
+get('url').value=Array.from({length:162},(_,i)=>i%2?sample:'invalid').join('\n');
+get('decode').onclick();
+filter('recognized');
+assert.equal(ranges.value,'1–5');
+get('evenPages').onclick();
+assert.equal(ranges.value,'2, 4');
+assert.deepEqual(Array.from(run('exportPages')),[1,3]);
+get('oddPages').onclick();
+assert.equal(ranges.value,'1, 3, 5');
+get('language').value='en';
+get('language').onchange();
+assert.equal(ranges.value,'1, 3, 5');
+assert.equal(run("pngSummary(current,4).rows[0].index"),'162 / 1');
+filter('error');
+assert.equal(ranges.value,'1–5');
+get('clear').onclick();
+assert.equal(get('filterResult').value,'');
+
 // Exercise the embedded ZIP writer independently of a browser download.
 context.Blob=Blob;
 context.TextEncoder=TextEncoder;

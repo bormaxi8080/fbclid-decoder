@@ -5,6 +5,12 @@ header{justify-content:space-between}#exports label{margin:0 auto 0 0}
 button,select,summary{min-height:44px}select{font:inherit}
 button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.75rem 0}
+#filters {margin:1rem 0;padding:.75rem 1rem;border:1px solid var(--os-border,#8888);border-radius:10px;background:var(--os-panel,#8881)}
+#filters summary {cursor:pointer;font-weight:700}
+#filterCount {margin-inline-start:.65rem;color:var(--os-muted,inherit);font-weight:500}
+.filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:.75rem 0}
+.filter-grid label {display:grid;gap:.35rem;min-width:0;margin:0}
+.filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
 #columns,#reportFields {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
 .field-grid {display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
@@ -44,7 +50,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.22.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.23.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -62,7 +68,36 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
-<div id="exports" data-version="1.22.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<details id="filters" hidden>
+<summary><span data-ru="Фильтры отчёта">Report filters</span> <span id="filterCount" role="status"></span></summary>
+<div class="filter-grid">
+<label><span data-ru="Результат">Result</span>
+<select id="filterResult">
+<option value="" data-ru="Все результаты">All results</option>
+<option value="error" data-ru="Ошибки">Errors</option>
+<option value="warning" data-ru="С предупреждениями">With warnings</option>
+<option value="recognized" data-ru="Структура распознана">Structure recognized</option>
+<option value="clean" data-ru="Распознано без предупреждений">Recognized without warnings</option>
+</select></label>
+<label><span data-ru="Платформа">Platform</span>
+<select id="filterPlatform">
+<option value="" data-ru="Все платформы">All platforms</option>
+<option value="Facebook">Facebook</option><option value="Instagram">Instagram</option>
+</select></label>
+<label><span data-ru="Формат токена">Token format</span>
+<select id="filterFormat">
+<option value="" data-ru="Все форматы">All formats</option>
+<option value="modern" data-ru="Современный">Modern</option>
+<option value="legacy" data-ru="Старый">Legacy</option>
+<option value="unknown/partial" data-ru="Частичный разбор">Partial</option>
+</select></label>
+</div>
+<div class="selection">
+<button id="resetFilters" data-ru="Сбросить фильтры">Reset filters</button>
+<small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
+</div>
+</details>
+<div id="exports" data-version="1.23.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option value="standard" data-ru="Стандартный отчёт">Standard report</option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -109,6 +144,8 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <div class="selection">
 <button id="allPages" data-ru="Выбрать все">Select all</button>
 <button id="currentPage" data-ru="Только текущая">Current page only</button>
+<button id="oddPages" data-ru="Нечётные">Odd pages</button>
+<button id="evenPages" data-ru="Чётные">Even pages</button>
 <button id="noPages" data-ru="Снять все">Deselect all</button>
 <span id="pageCount" role="status"></span>
 </div>
@@ -413,6 +450,8 @@ const messages = {
   rangeSyntax:['Separate pages or ranges with commas, e.g. 1–3, 5.','Разделяйте номера и диапазоны запятыми, например 1–3, 5.'],
   rangeOrder:['Start each range with the smaller number.','Начните диапазон с меньшего номера.'],
   rangeBounds:['Enter page numbers from 1 to ','Введите номера страниц от 1 до '],
+  matched:['Matches','Совпадений'],
+  noMatches:['No matches. Change or reset the filters.','Совпадений нет. Измените или сбросьте фильтры.'],
   noPages:['Select at least one page','Выберите хотя бы одну страницу'],
   zipAll:['Download all pages as ZIP','Скачать все страницы в ZIP'],
   pdfAll:['Download all pages as PDF','Скачать все страницы в PDF'],
@@ -577,6 +616,9 @@ function translate() {
 function reset() {
   $('out').replaceChildren();
   current=null;
+  decoded=null;
+  $('filters').hidden=true;
+  $('filterCount').textContent='';
   $('save').disabled=$('copy').disabled=true;
   $('pdf').disabled=$('zip').disabled=true;
   $('pageStatus').textContent='';
@@ -633,6 +675,10 @@ function csvUrls(text) {
   if(quoted || index<0 || index!==headers.lastIndexOf('url') || !rows.length) throw Error('csvError');
   return rows.map(fields=>fields[index] || '');
 }
+function recordStatus(results) {
+  return results.some(r=>r.error) ? 'error' :
+    results.some(r=>r.warnings.length) ? 'partial' : 'ok';
+}
 function parseInput(text,csv) {
   text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
   const urls=csv ? csvUrls(text) : text.split('\n').filter(u=>u.trim());
@@ -641,8 +687,7 @@ function parseInput(text,csv) {
     let report;
     try { report=decodeUrl(url); }
     catch { report={url,results:[{error:'Invalid URL'}]}; }
-    const status=report.results.some(r=>r.error) ? 'error' :
-      report.results.some(r=>r.warnings.length) ? 'partial' : 'ok';
+    const status=recordStatus(report.results);
     return {row:i+1,status,...report};
   });
   if(csv || records.length>1) return {records};
@@ -683,26 +728,87 @@ function showRecords(records,out) {
     };
   }
 }
-let analysisTime;
+let analysisTime, decoded=null;
+const filters=[$('filterResult'),$('filterPlatform'),$('filterFormat')];
+function matchesResult(item,result,platform,format) {
+  if(platform && item.platform!==platform) return false;
+  if(format && item.format!==format) return false;
+  switch(result) {
+    case 'error': return !!item.error;
+    case 'warning': return !!item.warnings?.length;
+    case 'recognized': return !!item.structure_valid;
+    case 'clean': return item.structure_valid && !item.warnings.length;
+    default: return true;
+  }
+}
+function applyFilters(page=0) {
+  if(!decoded) return;
+  const values=filters.map(input=>input.value);
+  const active=values.some(Boolean);
+  const records=decoded.records || [decoded];
+  let total=0, count=0;
+  const matches=[];
+  for(const record of records) {
+    total+=record.results.length;
+    if(!active) continue;
+    const results=[];
+    record.results.forEach((item,index)=>{
+      if(matchesResult(item,...values)) results.push({...item,token_index:index+1});
+    });
+    if(!results.length) continue;
+    count+=results.length;
+    const match={...record,results};
+    // A source URL may contain tokens excluded by the filters.
+    if(results.length!==record.results.length) delete match.url;
+    if(decoded.records) match.status=recordStatus(results);
+    matches.push(match);
+  }
+  if(!active) count=total;
+  current=active ? (decoded.records?{records:matches}:matches[0]) : decoded;
+  $('filters').hidden=false;
+  $('filterCount').textContent=tr('matched')+' '+count+' / '+total;
+  $('out').replaceChildren();
+  if(!count) {
+    current=null;
+    el('p',tr('noMatches'),$('out'));
+  } else if(current.records) showRecords(current.records,$('out'));
+  else inspectReport(current,$('out'));
+  syncColumns();
+  updatePngPages(page,count);
+}
+function changeFilters() {
+  pageInputs=[];
+  applyFilters();
+}
+for(const input of filters) input.onchange=changeFilters;
+$('resetFilters').onclick=()=>{
+  for(const input of filters) input.value='';
+  changeFilters();
+};
 function render(translating=false) {
   const page=translating ? $('pngPage').value : '0';
   reset();
-  try { current=parseInput(readInput(),$('source').value==='csv'); }
+  try { decoded=parseInput(readInput(),$('source').value==='csv'); }
   catch(e) {
     el('p',tr(e.message==='csvError'?'csvError':'badUrl'),$('out')).className='warn';
     syncReportFields();
     return;
   }
   if(translating!==true) analysisTime=new Date().toISOString().replace(/\.\d{3}Z$/,'+00:00');
-  if(current.records) showRecords(current.records,$('out'));
-  else inspectReport(current,$('out'));
-  syncColumns();
-  updatePngPages(page);
+  applyFilters(page);
 }
 function safeReport(report) {
-  if(!report.records) return redact(report);
+  function safeResults(record) {
+    const {results}=redact(record);
+    results.forEach((item,i)=>{
+      const index=record.results[i].token_index;
+      if(Number.isInteger(index)) item.token_index=index;
+    });
+    return results;
+  }
+  if(!report.records) return {redacted:true,results:safeResults(report)};
   return {redacted:true,records:report.records.map(r=>({
-    row:r.row,status:r.status,results:redact(r).results
+    row:r.row,status:r.status,results:safeResults(r)
   }))};
 }
 const formats={
@@ -712,7 +818,7 @@ function tableRows(report) {
   const records=report.records || [report];
   return records.flatMap((record,i)=>record.results.map((item,j)=>{
     const row={
-      row:i+1, token_index:j+1,
+      row:record.row??i+1, token_index:item.token_index??j+1,
       status:item.error?'error':(item.warning_count || item.warnings?.length)?'partial':'ok',
       platform:item.platform, format:item.format, structure_valid:item.structure_valid,
       field_count:item.field_count ?? item.fields?.length,
@@ -779,6 +885,8 @@ function exportText() {
 let revision=0;
 function invalidate() {
   revision++;
+  for(const input of filters) input.value='';
+  $('filters').open=false;
   previewOpen=false;
   pageInputs=[];
   exportPages=[];
@@ -973,19 +1081,20 @@ function markPages(include) {
   syncPageSelection();
 }
 $('allPages').onclick=()=>markPages(()=>true);
+$('oddPages').onclick=()=>markPages(i=>i%2===0);
+$('evenPages').onclick=()=>markPages(i=>i%2===1);
 $('noPages').onclick=()=>markPages(()=>false);
 $('currentPage').onclick=()=>markPages(i=>i===Number($('pngPage').value));
 
 const pageSize=20;
-function updatePngPages(page) {
-  const count=(current.records || [current]).reduce((n,r)=>n+r.results.length,0);
+function updatePngPages(page,count) {
   const pages=Math.ceil(count/pageSize);
   const select=$('pngPage');
   select.replaceChildren();
-  const rebuild=pageInputs.length!==pages;
+  const rebuild=!pages || pageInputs.length!==pages;
   if(rebuild) {
     rangeError='';
-    $('pageRanges').value=pages===1?'1':'1–'+pages;
+    $('pageRanges').value=!pages?'':pages===1?'1':'1–'+pages;
     $('pageChoices').replaceChildren();
     pageInputs=[];
   }
@@ -1003,7 +1112,7 @@ function updatePngPages(page) {
     const option=el('option',tr('page')+' '+(i+1)+' / '+pages,select);
     option.value=String(i);
   }
-  select.value=String(Math.min(Number(page)||0,pages-1));
+  select.value=pages?String(Math.min(Number(page)||0,pages-1)):'';
   select.hidden=pages<=1;
   syncReportFields();
 }
@@ -1011,11 +1120,11 @@ function updatePngPages(page) {
 // Only structural summaries cross the image boundary. Never capture the page or
 // read text-export settings, raw diagnostics, file names or analysis timestamps.
 function pngSummary(report,page) {
-  return pngPage(tableRows(safeReport(report)),page);
+  return pngPage(tableRows(safeReport(report)),page,reportKeys,report!==decoded);
 }
-function pngPage(rows,page,keys=reportKeys) {
+function pngPage(rows,page,keys=reportKeys,filteredBatch=false) {
   const start=page*pageSize;
-  return {keys,page,pages:Math.ceil(rows.length/pageSize),total:rows.length,
+  return {keys,page,filteredBatch,pages:Math.ceil(rows.length/pageSize),total:rows.length,
     rows:rows.slice(start,start+pageSize).map(row=>({
       index:row.row+' / '+row.token_index,
       platform:row.platform, format:row.format, valid:row.structure_valid,
@@ -1048,7 +1157,7 @@ function drawLockup(ctx) {
 
 function drawSummary(canvas,summary,ru,version,capture) {
   const {rows,total,page,pages,keys}=summary;
-  const single=total===1;
+  const single=total===1 && !summary.filteredBatch;
   const width=1440, height=single?810:504+rows.length*76;
   canvas.width=width;
   canvas.height=height;
@@ -1387,7 +1496,7 @@ async function downloadPages(kind) {
     const render=kind==='pdf'?renderPdfPage:renderPng;
     const makePage=(i,font)=>{
       $('pageStatus').textContent=tr(kind+'Progress')+' '+(i+1)+' / '+selected.length;
-      return render(canvas,pngPage(rows,selected[i],keys),ru,version,font);
+      return render(canvas,pngPage(rows,selected[i],keys,report!==decoded),ru,version,font);
     };
     const file=kind==='pdf'
       ? await pdfDocument(selected.length,makePage,active,ru)

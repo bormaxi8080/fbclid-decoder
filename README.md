@@ -278,9 +278,15 @@ On Windows, double-click the file or open it from the browser's File menu.
 
 **Choose fields** switches JSON, CSV and Markdown to the same row layout as CLI `--fields`. Select at least one field. Redaction allows `platform`, `format`, `structure_valid`, `field_count` and `warning_count`. Turning it off also permits `url`, `token`, `fields`, `warnings`, `trailer` and `aem`. Turning it back on clears sensitive selections. Numbers, status, generic error, version, UTC analysis time, redaction flag and interpretation basis remain in each row. **Standard report** restores the original export layout. Export settings alone do not hide the inspector.
 
+Open “Report filters” after decoding to combine result, platform and token format. Each token or invalid URL is evaluated separately. “Structure recognized” includes valid structures with warnings. Choose “Recognized without warnings” to exclude them. Filters apply to the screen and all web exports. A filter change rebuilds the pages and selects all of them.
+
+Errors have no known platform or format. Leave those filters unrestricted to see errors. Original record and token numbers are retained. If a filter excludes some tokens from a URL, the full export omits that URL to avoid including the excluded tokens. Reset the filters to restore all results.
+
 Open **PNG, PDF and ZIP fields** to choose the platform, token format, recognition status, field count and warning count. Select at least one. The same selection applies to every page and the searchable PDF text. Batch row and token numbers and generic error indicators remain visible. Changing the selection cancels an export in progress. Clear restores all five fields.
 
 Choose **Preview PNG and PDF** to see the redacted page before downloading. Change the fields, language or page to update the preview. Use **Actual size** to inspect small text. PNG saves the displayed page.
+
+Use “Odd pages” or “Even pages” in the preview to select pages 1, 3, 5… or 2, 4, 6… of the filtered report for PDF and ZIP. Adjust the selection using checkboxes or ranges.
 
 Enter page numbers and ranges in “Page ranges”, for example 1–3, 5, 7–10. You can also use a hyphen. The checkboxes update as you type. Overlaps and duplicates count once. Clear the field to deselect all pages. Invalid ranges block PDF and ZIP downloads until corrected.
 
