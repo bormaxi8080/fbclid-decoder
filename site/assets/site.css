@@ -55,3 +55,6 @@ article pre {background:var(--os-panel)}
   .shell header .brand {max-width:100%;min-height:44px}
   .shell header select,.shell header button {max-width:100%}
 }
+a.os-coffee { display:inline-flex; align-items:center; justify-content:center; min-height:44px; max-width:100%; border-radius:8px }
+a.os-coffee img { display:block; width:170px; max-width:100%; height:auto; border-radius:8px }
+a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }

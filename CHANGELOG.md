@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.8.2] — 2026-12-21
+
+- Add the OSINTech support button to the website and README and validate the local artwork before deployment.
+
 ## [1.8.1] — 2026-12-21
 
 - Deploy via the protected main branch. Bind Pages to the tested release commit and retain the existing environment rules.

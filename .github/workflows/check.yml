@@ -21,6 +21,7 @@ jobs:
       - run: python3 -B -m unittest discover -s tests
       - run: node tests/ui.cjs
       - run: python3 -B tools/build_site.py
+      - run: python3 -I .github/check_coffee.py --site build/site/index.html
       - run: node tests/ui.cjs build/site/index.html
       - run: python3 -B tools/check.py build/site
       - name: Test mobile, desktop and offline use

@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
     root = Path(tmp)
     assets = root/'assets'
     assets.mkdir()
-    for name in ('favicon.png', 'lockup-on-light.svg', 'lockup-on-dark.svg',
+    for name in ('buy-me-a-coffee.svg', 'favicon.png', 'lockup-on-light.svg', 'lockup-on-dark.svg',
                  'tokens.css', 'responsive.css', 'site.css', 'theme.js'):
         shutil.copyfile(source/'assets'/name, assets/name)
     page = (source/'layout.html').read_text()
