@@ -412,6 +412,21 @@ with open('urls.txt', encoding='utf-8') as src, \
 
 Если совпадений нет, обычный JSON содержит пустой массив `results`, построчный JSON — `[]`, а CSV и Markdown — только заголовки. Код завершения учитывает весь ввод, включая отфильтрованные результаты. При ошибках или предупреждениях возвращается `2`. Пустая выборка сама по себе ошибкой не считается. Для обезличивания укажите `--redacted`.
 
+### Профили веб-экспорта в CLI
+
+    python3 fbclid_decoder_en.py --lang ru --save-profile summary.json --redacted --format csv --fields platform,format --report-fields format,warning_count --zip-formats json,markdown,pdf,png --result recognized
+    python3 fbclid_decoder_en.py --lang ru --profile summary.json --input urls.csv -o results.csv
+    python3 fbclid_decoder_en.py --lang ru --profile summary.json --input urls.csv --format zip -o results.zip
+    python3 fbclid_decoder_en.py --lang ru --example --fields token,timestamps --save-profile selected.json -o selected.report.json
+
+Если не указаны источник данных и `-o`, параметр `--save-profile ФАЙЛ` сохраняет только настройки. Если задать URL, `--input`, `--example` или `-o`, команда также выполнит экспорт. В профиль не входят исходные данные, результаты, пути к файлам и номера страниц. Для профиля и отчёта используйте разные файлы.
+
+Чтобы загрузить локальный JSON-профиль размером до 16 КБ, укажите `--profile ФАЙЛ` или `--load-profile ФАЙЛ`. CLI сохраняет профили v2. Старые профили v1 включают обезличивание, а v2 восстанавливают выбранный режим. Без профиля по умолчанию сохраняются полные данные. Флаг `--redacted` включает обезличивание, а `--full` отключает его для загруженного профиля. При обезличивании чувствительные поля недоступны.
+
+Параметры команды важнее настроек профиля. `--reset-filters` сбрасывает сохранённые фильтры перед применением новых. Параметр `--fields` задаёт поля для всех форматов. При обезличивании `--report-fields` позволяет отдельно выбрать поля для PNG, PDF и ZIP, включая таблицы в архиве. Пустой набор отключает соответствующий экспорт.
+
+Общий профиль хранит один текстовый формат (первый из указанных), состав ZIP, режим отчёта, поля, фильтры и признак обезличивания. По умолчанию CLI использует сохранённый текстовый формат и свою обычную построчную схему. Для PNG, PDF, ZIP или нескольких отдельных файлов укажите `--format` явно. Изменить состав архива можно через `--zip-formats`. Номера страниц задавайте через `--pages` при каждом запуске.
+
 ### Экспорт в несколько форматов за один запуск
 
     python3 fbclid_decoder_en.py --lang ru --input urls.csv --format json,csv,markdown,png,pdf,zip --result clean --fields platform,format,field_count -o summary.report

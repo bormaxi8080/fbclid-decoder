@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.1.0] — 2026-12-21
+
+- Save web-compatible v2 profiles with `--save-profile` and load v1 or v2 with `--profile` or `--load-profile`. CLI options override saved settings. Redacted tables and visual reports can use separate field selections.
+
 ## [2.0.0] — 2026-12-21
 
 - Breaking change. All formats now default to full data, including PNG, PDF, ZIP and mixed exports. Check Redact exports or add `--redacted` for summaries. Custom fields apply across confidential formats. Profiles remember redaction. Screenshot mode always enforces it.
@@ -173,7 +177,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.0.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.1.0...main
+[2.1.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.29.0...v2.0.0
 [1.29.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.27.0...v1.28.0

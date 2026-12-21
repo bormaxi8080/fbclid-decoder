@@ -31,6 +31,13 @@ if (page.includes('./assets/decoder.js')) {
   assert.doesNotMatch(js,/localStorage|sessionStorage|indexedDB|fetch\(|XMLHttpRequest|sendBeacon|document\.cookie|location\./);
   run(js);
 } else run(inline(page));
+if(process.argv[3]==='--profile-roundtrip') {
+  context.profile=JSON.parse(fs.readFileSync(0,'utf8'));
+  assert.ok(run('validProfile(profile)'));
+  run('applyProfile(profile)');
+  console.log(run('JSON.stringify(exportProfile())'));
+  process.exit(0);
+}
 get('example').onclick();
 assert.match(JSON.stringify(get('out')),/0–7/);
 get('language').value='ru';

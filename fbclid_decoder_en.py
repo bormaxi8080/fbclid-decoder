@@ -26,7 +26,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.0.0'
+VERSION = '2.1.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -975,17 +975,23 @@ def visual_report(output, rows, keys, fmt, spec, ru, filtered, *, first_png=Fals
         write_pdf(output, pages, render, art, ru)
 
 
-def export_formats(args, rows, columns, filtered, ru):
-    # One analysis supplies the same row numbers, timestamp and filters to every file.
-    multiple = len(args.format) > 1
+def output_paths(args):
+    if not args.output:
+        return {}
+    if len(args.format) <= 1:
+        return {args.format[0] if args.format else 'json': args.output}
     prefix = args.output
-    if multiple and os.path.isdir(prefix):
+    if os.path.isdir(prefix):
         prefix = os.path.join(prefix, 'fbclid-report')
-    keys = [key for key in FULL if key in columns]
+    return {fmt: prefix + ('.md' if fmt == 'markdown' else '.'+fmt) for fmt in args.format}
+
+
+def export_formats(args, rows, columns, filtered, ru):
+    # Redacted web profiles may specify different text and visual columns.
+    multiple = len(args.format) > 1
+    keys = [key for key in FULL if key in args.visual_columns]
     with ExitStack() as staged:
-        for fmt in args.format:
-            extension = 'md' if fmt == 'markdown' else fmt
-            path = f'{prefix}.{extension}' if multiple else prefix
+        for fmt, path in output_paths(args).items():
             if (multiple or fmt == 'zip') and args.input and os.path.exists(path) and os.path.samefile(path, args.input):
                 raise ReportError('Выходной файл совпадает с входным. Измените путь вывода.'
                                   if ru else 'Output matches the input file. Choose a different output path.')
@@ -999,8 +1005,124 @@ def export_formats(args, rows, columns, filtered, ru):
                 visual_report(output, rows, keys, fmt, spec.strip().lower(), ru, filtered,
                               first_png=multiple, zip_formats=args.zip_formats)
             else:
-                output.write((serialize(rows, fmt, columns) + '\n').encode('utf-8'))
+                output.write((serialize(text_rows(rows, columns), fmt, columns) + '\n').encode('utf-8'))
             output.flush()
+
+
+def text_rows(rows, columns):
+    keys = (*ROW_METADATA, *columns)
+    return [{key: row[key] for key in keys} for row in rows]
+
+
+PROFILE_FILTERS = {
+    'filterResult': ('', 'error', 'warning', 'recognized', 'clean'),
+    'filterPlatform': ('', 'Facebook', 'Instagram'),
+    'filterFormat': ('', 'modern', 'legacy', 'unknown/partial'),
+}
+TEXT_FORMATS = {'json': 'json', 'csv': 'csv', 'markdown': 'md'}
+ZIP_FORMATS = {**TEXT_FORMATS, 'pdf': 'pdf', 'png': 'png'}
+
+
+def load_profile(path, ru):
+    """Accept only web settings. Neither input nor output paths can come from a profile."""
+    def selection(values, allowed):
+        return (isinstance(values, list) and all(isinstance(v, str) and v in allowed for v in values)
+                and len(values) == len(set(values)))
+
+    try:
+        with open(path, 'rb') as source:
+            data = source.read(16385)
+        if len(data) > 16384:
+            raise ValueError
+        profile = json.loads(data.decode('utf-8-sig'))
+        if not isinstance(profile, dict):
+            raise ValueError
+        keys = {'schema', 'format', 'layout', 'fields', 'reportFields', 'zipFormats', 'filters'}
+        legacy = profile.get('schema') == 'fbclid-export/v1'
+        if not legacy:
+            keys.add('redacted')
+            if profile.get('schema') != 'fbclid-export/v2' or not isinstance(profile.get('redacted'), bool):
+                raise ValueError
+        filters = profile.get('filters')
+        if (profile.keys() != keys or profile['format'] not in TEXT_FORMATS.values()
+                or profile['layout'] not in ('standard', 'custom')
+                or not selection(profile['fields'], FULL) or not selection(profile['reportFields'], SUMMARY)
+                or not selection(profile['zipFormats'], ZIP_FORMATS.values())
+                or not isinstance(filters, dict) or filters.keys() != PROFILE_FILTERS.keys()
+                or any(filters[k] not in values for k, values in PROFILE_FILTERS.items())):
+            raise ValueError
+        if legacy:
+            profile.update(schema='fbclid-export/v2', redacted=True)
+        return profile
+    except (OSError, ValueError, RecursionError):
+        raise ReportError('Не удалось загрузить профиль. Нужен JSON-профиль FBCLID до 16 КБ.'
+                          if ru else 'Cannot load profile. Use an FBCLID JSON profile up to 16 KB.') from None
+
+
+def profile_settings(args, parser, ru):
+    profile = load_profile(args.profile, ru) if args.profile else {
+        'schema': 'fbclid-export/v2', 'redacted': False, 'format': 'json', 'layout': 'standard',
+        'fields': list(SUMMARY), 'reportFields': list(SUMMARY), 'zipFormats': ['png'],
+        'filters': {key: '' for key in PROFILE_FILTERS},
+    }
+    if args.full and args.redacted:
+        parser.error('Нельзя сочетать --full и --redacted' if ru else 'Cannot combine --full and --redacted')
+    args.redacted = args.redacted or (profile['redacted'] and not args.full)
+    profile['redacted'] = args.redacted
+    filters = profile['filters']
+    if args.reset_filters:
+        filters = dict.fromkeys(PROFILE_FILTERS, '')
+    profile['filters'] = {
+        'filterResult': args.result or filters['filterResult'],
+        'filterPlatform': args.platform.capitalize() if args.platform else filters['filterPlatform'],
+        'filterFormat': ('unknown/partial' if args.token_format == 'partial' else args.token_format)
+                        or filters['filterFormat'],
+    }
+
+    def parse_fields(value, allowed):
+        selected = [key.strip() for key in value.split(',')]
+        if not set(selected).issubset(allowed):
+            parser.error('Недопустимое поле для этого режима экспорта' if ru else
+                         'Unsupported field for this export mode')
+        return list(dict.fromkeys(selected))
+
+    allowed = SUMMARY if args.redacted else FULL
+    if args.fields is not None:
+        profile['layout'] = 'custom'
+        profile['fields'] = parse_fields(args.fields, allowed)
+        if args.redacted:
+            profile['reportFields'] = profile['fields']
+    if args.report_fields is not None:
+        profile['reportFields'] = parse_fields(args.report_fields, SUMMARY)
+    if args.json:
+        profile['format'] = 'json'
+    if args.zip_formats:
+        profile['zipFormats'] = [ZIP_FORMATS[fmt] for fmt in args.zip_formats]
+    else:
+        args.zip_formats = ['markdown' if fmt == 'md' else fmt for fmt in profile['zipFormats']]
+    if args.profile and not args.format:
+        args.format = ['markdown' if profile['format'] == 'md' else profile['format']]
+    profile['format'] = next((TEXT_FORMATS[f] for f in args.format if f in TEXT_FORMATS), profile['format'])
+    columns = [k for k in profile['fields'] if k in allowed] if profile['layout'] == 'custom' else list(allowed)
+    args.visual_columns = profile['reportFields'] if args.redacted else columns
+    return profile, columns
+
+
+def check_profile_paths(args, ru):
+    if not (args.profile or args.save_profile):
+        return
+    if args.save_profile and os.path.isdir(args.save_profile):
+        raise ReportError('Укажите файл для профиля, а не каталог.' if ru else 'Expected a profile file, got a directory.')
+
+    def same(a, b):
+        return (os.path.realpath(a).casefold() == os.path.realpath(b).casefold() or
+                (os.path.exists(a) and os.path.exists(b) and os.path.samefile(a, b)))
+
+    reports = output_paths(args).values()
+    if ((args.save_profile and args.input and same(args.save_profile, args.input)) or
+            any(same(path, report) for path in (args.profile, args.save_profile) if path for report in reports)):
+        raise ReportError('Для профиля и данных укажите разные файлы.' if ru else
+                          'Use separate files for profiles and data.')
 
 
 def cli_parser(ru):
@@ -1030,6 +1152,19 @@ def cli_parser(ru):
                          if ru else 'Show attribution and Apache 2.0 terms offline')
     options.add_argument('--redacted', action='store_true',
                          help='Вывести только обезличенную сводку' if ru else 'Export structural summaries only')
+    options.add_argument('--profile', '--load-profile', metavar='ФАЙЛ' if ru else 'FILE',
+                         help='Загрузить веб-профиль JSON. Явные параметры имеют приоритет'
+                         if ru else 'Load a web JSON profile. Explicit options take priority')
+    options.add_argument('--save-profile', metavar='ФАЙЛ' if ru else 'FILE',
+                         help='Сохранить настройки для сайта и CLI. Без ввода и -o сохранить только профиль'
+                         if ru else 'Save settings for web and CLI. Without input or -o, save only the profile')
+    options.add_argument('--full', action='store_true',
+                         help='Отключить обезличивание профиля' if ru else 'Override profile redaction')
+    options.add_argument('--reset-filters', action='store_true',
+                         help='Сбросить фильтры профиля' if ru else 'Clear profile filters')
+    options.add_argument('--report-fields', metavar='ПОЛЯ' if ru else 'FIELDS',
+                         help='Поля обезличенных PNG, PDF и ZIP через запятую'
+                         if ru else 'Comma-separated fields for redacted PNG, PDF and ZIP')
     options.add_argument('--input', metavar='ФАЙЛ' if ru else 'FILE',
                          help='TXT с одной ссылкой на строку или CSV со столбцом url'
                          if ru else 'TXT with one URL per line or CSV with a url column')
@@ -1078,8 +1213,9 @@ def main():
     ru = language_hint(sys.argv[1:]) == 'ru'
     p = cli_parser(ru)
     args = p.parse_args()
-    filters = dict(result=args.result, platform=args.platform,
-                   token_format='unknown/partial' if args.token_format == 'partial' else args.token_format)
+    if args.profile == '' or args.save_profile == '':
+        p.error('Укажите файл профиля' if ru else 'Specify a profile file')
+    save_only = bool(args.save_profile and not (args.input or args.url or args.example or args.output))
     if sum(map(bool, (args.input, args.example, args.url))) > 1:
         p.error('Выберите один источник данных' if ru else 'Choose one input source')
     def parse_formats(groups):
@@ -1095,11 +1231,9 @@ def main():
             p.error('Не повторяйте форматы в --zip-formats' if ru else 'Do not repeat formats in --zip-formats')
         if not args.format:
             args.format = ['zip']
-        elif 'zip' not in args.format:
+        elif 'zip' not in args.format and not save_only:
             p.error('Параметр --zip-formats требует zip в --format' if ru else
                     'Include zip in --format when using --zip-formats')
-    else:
-        args.zip_formats = ['png']
     if any(fmt not in REPORT_FORMATS for fmt in args.format):
         p.error('Для --format выберите json, csv, markdown, png, pdf или zip' if ru else
                 'For --format choose json, csv, markdown, png, pdf or zip')
@@ -1107,59 +1241,49 @@ def main():
         p.error('Форматы не должны повторяться' if ru else 'Do not repeat a format')
     if args.json and args.format and args.format != ['json']:
         p.error('Несовместимые форматы вывода' if ru else 'Conflicting formats')
+    try:
+        profile, columns = profile_settings(args, p, ru)
+        check_profile_paths(args, ru)
+    except ReportError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    except (OSError, ValueError):
+        print('Не удалось проверить пути профиля.' if ru else 'Cannot check profile paths.', file=sys.stderr)
+        return 2
+    settings = profile['filters']
+    filters = dict(result=settings['filterResult'] or None, platform=settings['filterPlatform'].lower() or None,
+                   token_format=settings['filterFormat'] or None)
     multiple = len(args.format) > 1
-    if multiple and not args.output:
+    if multiple and not args.output and not save_only:
         p.error('Для нескольких форматов укажите префикс или каталог через -o' if ru else
                 'Specify a prefix or directory with -o for multiple formats')
     visual = any(fmt in VISUAL_FORMATS for fmt in args.format)
+    missing = (('zip' in args.format and not args.zip_formats) or (visual and not args.visual_columns)
+               or (not columns and any(fmt in TEXT_FORMATS for fmt in args.format)))
+    if missing and not save_only:
+        p.error('Выберите поля и форматы для экспорта' if ru else 'Select fields and formats for export')
     if visual:
-        if not args.output:
+        if not args.output and not save_only:
             p.error('Для PNG, PDF и ZIP укажите файл через -o' if ru else
                     'Specify an output file with -o for PNG, PDF and ZIP')
     elif args.pages is not None:
         p.error('Параметр --pages доступен только для PNG, PDF и ZIP'
                 if ru else '--pages requires PNG, PDF or ZIP')
-    allowed = SUMMARY if args.redacted else FULL
-    columns = [k.strip() for k in args.fields.split(',')] if args.fields is not None else allowed
-    if not set(columns).issubset(allowed):
-        p.error('Недопустимое поле для этого режима экспорта' if ru else 'Unsupported field for this export mode')
     if args.license:
         print(BUNDLED_LICENSE, end='')
         return 0
-    if not args.redacted and (args.input or args.format or args.fields or args.output or args.json):
-        print('Предупреждение: отчёт может содержать конфиденциальные ссылки и токены.'
-              if ru else 'Warning: reports may contain confidential URLs and tokens.', file=sys.stderr)
     try:
-        detailed = args.input or args.format or args.fields
-        if detailed:
-            urls = batch_urls(args.input) if args.input else [
-                EXAMPLE if args.example else args.url or input()]
-            rows, ok = analysis(urls, columns, args.redacted, filters=filters)
-            if visual or multiple:
-                export_formats(args, rows, columns, any(filters.values()), ru)
-                return 0 if ok else 2
-            text = serialize(rows, args.format[0] if args.format else 'json', columns)
-        else:
-            prompt = 'Полная ссылка: ' if ru else 'Full URL: '
-            if (args.lang or any(filters.values())) and (args.json or args.redacted) and not (args.example or args.url):
-                # Keep stdout clean in explicit language modes, preserving legacy prompts otherwise.
-                if sys.stdin.isatty():
-                    print(prompt, end='', file=sys.stderr, flush=True)
-                prompt = ''
-            url = EXAMPLE if args.example else args.url or input(prompt)
-            result = decode_url(url)
-            selected, ok = select_results(result, filters)
-            if len(selected) != len(result['results']):
-                result = {'url': '', 'results': [item for _, item in selected]}
-            if args.redacted:
-                text=json.dumps(redact(result), indent=2)
-            elif args.json: text=json.dumps(result,ensure_ascii=False,indent=2)
-            else:
-                text = human_report(result, ru)
-        if args.output:
-            save_report(args.output, text)
-        else: print(text)
-        return 0 if ok else 2
+        with ExitStack() as staged:
+            if args.save_profile:
+                try:
+                    output = staged.enter_context(report_file(args.save_profile))
+                    output.write((json.dumps(profile, indent=2)+'\n').encode('utf-8'))
+                    output.flush()
+                except OSError:
+                    raise ReportError('Не удалось сохранить профиль.' if ru else 'Cannot save profile.') from None
+            if save_only:
+                return 0
+            return run_export(args, columns, filters, visual, multiple, ru)
     except ReportError as exc:
         print(exc, file=sys.stderr)
         return 2
@@ -1170,6 +1294,43 @@ def main():
             message = ru_failure(exc) if ru else str(exc)
         print(message, file=sys.stderr)
         return 2
+
+
+def run_export(args, columns, filters, visual, multiple, ru):
+    if not args.redacted and (args.input or args.format or args.fields or args.output or args.json):
+        print('Предупреждение: отчёт может содержать конфиденциальные ссылки и токены.'
+              if ru else 'Warning: reports may contain confidential URLs and tokens.', file=sys.stderr)
+    detailed = args.input or args.format or args.fields
+    if detailed:
+        urls = batch_urls(args.input) if args.input else [
+            EXAMPLE if args.example else args.url or input()]
+        needed = list(dict.fromkeys([*columns, *args.visual_columns])) if visual else columns
+        rows, ok = analysis(urls, needed, args.redacted, filters=filters)
+        if visual or multiple:
+            export_formats(args, rows, columns, any(filters.values()), ru)
+            return 0 if ok else 2
+        text = serialize(rows, args.format[0] if args.format else 'json', columns)
+    else:
+        prompt = 'Полная ссылка: ' if ru else 'Full URL: '
+        if (args.lang or any(filters.values())) and (args.json or args.redacted) and not (args.example or args.url):
+            # Keep stdout clean in explicit language modes, preserving legacy prompts otherwise.
+            if sys.stdin.isatty():
+                print(prompt, end='', file=sys.stderr, flush=True)
+            prompt = ''
+        url = EXAMPLE if args.example else args.url or input(prompt)
+        result = decode_url(url)
+        selected, ok = select_results(result, filters)
+        if len(selected) != len(result['results']):
+            result = {'url': '', 'results': [item for _, item in selected]}
+        if args.redacted:
+            text=json.dumps(redact(result), indent=2)
+        elif args.json: text=json.dumps(result,ensure_ascii=False,indent=2)
+        else:
+            text = human_report(result, ru)
+    if args.output:
+        save_report(args.output, text)
+    else: print(text)
+    return 0 if ok else 2
 
 
 # Raster subset of DejaVu Sans and OSINTech lockup. Generated by tools/build_report_art.py.

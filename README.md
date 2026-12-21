@@ -443,6 +443,21 @@ Leave platform and format unrestricted to include errors. A rejected URL becomes
 
 No matches produce an empty `results` array for single JSON reports, `[]` for JSON rows or headers only for CSV and Markdown. Exit status covers the entire input, including excluded results. A warning or error still returns `2`. An empty match set alone does not indicate an error. Filters do not enable redaction automatically. Use `--redacted` to share summaries.
 
+### Use web export profiles in the CLI
+
+    python3 fbclid_decoder_en.py --save-profile summary.json --redacted --format csv --fields platform,format --report-fields format,warning_count --zip-formats json,markdown,pdf,png --result recognized
+    python3 fbclid_decoder_en.py --profile summary.json --input urls.csv -o results.csv
+    python3 fbclid_decoder_en.py --profile summary.json --input urls.csv --format zip -o results.zip
+    python3 fbclid_decoder_en.py --example --fields token,timestamps --save-profile selected.json -o selected.report.json
+
+`--save-profile FILE` writes only settings when no input source or `-o` is specified. With a URL, `--input`, `--example` or `-o`, the same command also runs the export. Profiles contain no input data, results, paths or page numbers. Use different files for profiles and reports.
+
+Load a local JSON profile up to 16 KB with `--profile FILE` or `--load-profile FILE`. The CLI writes v2. Legacy v1 profiles enable redaction. V2 remembers the chosen mode. Without a profile, full export remains the default. Use `--redacted` to force summaries or `--full` to disable profile redaction. Sensitive columns stay unavailable while redaction is on.
+
+Explicit options override profile settings. Use `--reset-filters` to clear stored filters before applying new ones. `--fields` selects columns for all formats. With redaction, `--report-fields` can select separate summary fields for PNG, PDF and ZIP, including the tables inside ZIP. An empty selection disables the affected export.
+
+The shared profile stores one text format (the first requested), ZIP contents, layout, fields, filters and redaction. The CLI defaults to the stored text format using its normal row schema. Request `--format png`, `--format pdf`, `--format zip` or multiple output files explicitly. `--zip-formats` overrides the archive contents. Supply `--pages` separately for each run.
+
 ### Export multiple formats in one run
 
     python3 fbclid_decoder_en.py --input urls.csv --format json,csv,markdown,png,pdf,zip --result clean --fields platform,format,field_count -o summary.report
