@@ -128,6 +128,41 @@ class Profiles(unittest.TestCase):
         self.cli('--compare', code=2)
         self.cli('--conflict', 'B', 'replace', '--export-profiles', self.profile, code=2)
 
+    def test_merge_order_and_actual_exports(self):
+        self.cli('--save-named-profile', 'A', '--fields', 'platform,format', '--redacted',
+                 '--report-fields', 'platform,format', '--zip-formats', 'json,csv')
+        original = self.store.read_bytes()
+        other = json.loads(original)[0]
+        other['profile']['zipFormats'] = ['csv', 'md']
+        self.profile.write_text(json.dumps(dict(schema='fbclid-profiles/v1', profiles=[other])))
+        cmd = ['--import-profiles', self.profile, '--on-conflict', 'merge']
+        order = ['--merge-order', 'a', 'fields', 'format,platform',
+                 '--merge-order', 'A', 'reportFields', 'format,platform',
+                 '--merge-order', 'A', 'zipFormats', 'md,json,csv',
+                 '--merge-setting', 'A', 'zipFormats', 'csv,md,json']
+        for lang in ('ru', 'en'):
+            preview = self.cli('--lang', lang, *cmd, *order, '--compare')
+            self.assertIn('md, json, csv', preview.stdout)
+            self.assertIn('format, platform', preview.stdout)
+        for key, value in [('fields', 'platform'), ('fields', 'platform,platform'),
+                           ('reportFields', 'token,format'), ('zipFormats', 'csv,json,pdf'),
+                           ('format', 'json')]:
+            self.cli(*cmd, '--merge-order', 'A', key, value, '--yes', code=2)
+        self.cli(*cmd, *order, '--merge-order', 'A', 'fields', 'platform,format', '--yes', code=2)
+        self.cli(*cmd, '--conflict', 'A', 'skip', *order[:4], code=2)
+        self.cli(*order[:4], code=2)
+        self.cli(*cmd, *order, code=2)
+        self.assertEqual(self.store.read_bytes(), original)
+        self.cli(*cmd, *order, '--yes')
+        self.cli('--use-profile', 'A', '--save-profile', self.profile)
+        self.assertEqual(self.web(), json.loads(self.profile.read_bytes()))
+        output = self.root / 'ordered'
+        self.cli('--use-profile', 'A', '--example', '--format', 'csv,zip', '-o', output)
+        self.assertTrue(output.with_suffix('.csv').read_text().splitlines()[0].endswith('format,platform'))
+        with zipfile.ZipFile(output.with_suffix('.zip')) as z:
+            self.assertEqual(z.namelist(), ['fbclid-redacted.' + ext for ext in ('md', 'json', 'csv')])
+            self.assertEqual(list(json.loads(z.read('fbclid-redacted.json'))[0])[-2:], ['format', 'platform'])
+
     def test_merge_list_items(self):
         self.cli('--save-named-profile', 'A', '--fields', 'platform,token', '--zip-formats', 'png,csv')
         saved = json.loads(self.store.read_bytes())

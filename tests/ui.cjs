@@ -361,6 +361,9 @@ for(const ru of [false,true]) {
     get('url').value=batch?sample+'\ninvalid':sample;
     get('decode').onclick();
     const names=batch?batchLabels[+ru]:run('Object.values(summaryFields).map(v=>v['+(+ru)+'])');
+    labels.length=0;
+    run("reportKeys=Object.keys(summaryFields).reverse();drawSummary(canvas,pngSummary(current,0),"+ru+",'test')");
+    assert.deepEqual(labels.filter(label=>names.includes(label)),[...names].reverse());
     for(let mask=1;mask<32;mask++) {
       reportInputs.forEach((input,i)=>input.checked=!!(mask & (1<<i)));
       reportInputs[0].onchange();
@@ -967,9 +970,14 @@ async function checkLocalProfiles() {
   const lists={...base,fields:['url','platform'],zipFormats:['pdf','csv']};
   await load({...incoming,profiles:[{name:'Lists',profile:lists}]});
   choosePolicy('merge');
-  const toggle=(key,value)=>{
+  const itemRow=(key,value)=>{
     const line=descendants(panel()).find(node=>node.children.includes(source(key)));
     const item=descendants(line).find(input=>input.type==='checkbox' && input.value===value);
+    const row=descendants(line).find(node=>node.children[0]?.children[0]===item);
+    return {item,up:row.children[1],down:row.children[2]};
+  };
+  const toggle=(key,value)=>{
+    const {item}=itemRow(key,value);
     item.checked=!item.checked;
     item.onchange();
   };
@@ -982,8 +990,12 @@ async function checkLocalProfiles() {
   toggle('fields','platform');
   toggle('fields','url');
   toggle('zipFormats','pdf');
-  toggle('reportFields','platform');
-  toggle('reportFields','format');
+  assert.ok(itemRow('fields','token').up.disabled);
+  assert.ok(itemRow('fields','url').down.disabled);
+  itemRow('fields','url').up.onclick();
+  itemRow('reportFields','format').down.onclick();
+  itemRow('zipFormats','pdf').up.onclick();
+  itemRow('zipFormats','pdf').up.onclick();
   pick('fields','incoming');
   pick('fields','custom');
   get('language').value='ru';
@@ -991,8 +1003,12 @@ async function checkLocalProfiles() {
   assert.equal(source('fields').value,'custom');
   assert.match(JSON.stringify(get('transferChoices')),/Только из файла/);
   get('finishTransfer').onclick();
-  assert.deepEqual(JSON.parse(stored)[0].profile,{...base,fields:['token','url'],reportFields:[],
-    zipFormats:['png','csv','pdf']});
+  const reordered={...base,fields:['url','token'],reportFields:['platform','format'],zipFormats:['pdf','png','csv']};
+  assert.deepEqual(JSON.parse(stored)[0].profile,reordered);
+  context.confirm=()=>true;
+  run('applyProfile(localEntries[0].profile)');
+  assert.deepEqual(JSON.parse(run('JSON.stringify(exportProfile())')),reordered);
+  assert.equal(get('zipTypes').textContent,'PDF, PNG, CSV');
   const merge=run('mergeSettings');
   assert.equal(merge(legacy,edited,new Map([['format','incoming']])).redacted,true);
   assert.equal(merge({...edited,redacted:false},legacy,new Map([['redacted','incoming']])).redacted,true);

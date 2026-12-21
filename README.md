@@ -506,15 +506,19 @@ Use `--conflict NAME ACTION` at most once per selected match. Unknown, nonmatchi
 
 #### Merge settings
 
-Choose **Merge settings**. For each difference, choose **Keep saved** (default) or **Use incoming**. For fields, redacted report fields and ZIP formats, **Choose items** lets you check individual entries from either profile. The saved entries start checked. Clear all checks to empty a list. The three filters are independent. Unchanged profiles need no confirmation.
+Choose **Merge settings**. For each difference, choose **Keep saved** (default) or **Use incoming**. For fields, redacted report fields and ZIP formats, **Choose items** lets you check individual entries from either profile. The saved entries start checked. Use ↑ and ↓ beside a checked item to move it. Checking another item adds it to the end. Clear all checks to empty a list. The three filters are independent. Unchanged profiles need no confirmation.
 
     python3 fbclid_decoder_en.py --import-profiles fbclid-profiles.json --select-profile Summary --on-conflict merge --merge-setting Summary format incoming --merge-setting Summary redacted saved --compare
 
 This copies only the format. Remove `--compare` to apply and confirm, or add `--yes` for scripts. Use `--conflict Summary merge` to merge just that match under a different default policy. Repeat `--merge-setting NAME KEY SOURCE` at most once per key and matching profile. Choose `saved` or `incoming`. Omitted keys keep their saved values.
 
-For `fields`, `reportFields` and `zipFormats`, use a comma-separated selection instead of `saved` or `incoming`, or `none` to clear the list. Choose only items present in at least one of the two corresponding lists. Duplicate or unavailable items cancel the import. Saved items keep their order, followed by new items in file order. Preview the final lists with `--compare`.
+For `fields`, `reportFields` and `zipFormats`, use a comma-separated selection instead of `saved` or `incoming`, or `none` to clear the list. Choose only items present in at least one of the two corresponding lists. Duplicate or unavailable items cancel the import. By default the CLI keeps saved items in their original order, followed by new items in file order. Preview the final lists with `--compare`.
 
     python3 fbclid_decoder_en.py --import-profiles fbclid-profiles.json --select-profile Summary --on-conflict merge --merge-setting Summary fields platform,token --merge-setting Summary reportFields platform --merge-setting Summary zipFormats csv,pdf --compare
+
+Use `--merge-order NAME LIST ORDER` once per list to change the order of `fields`, `reportFields` or `zipFormats`. Include every selected item exactly once. The command uses the saved selection unless `--merge-setting` chooses another one. Missing, repeated or extra items cancel the import. ZIP members are written in this order, though archive viewers may sort by name.
+
+    python3 fbclid_decoder_en.py --import-profiles fbclid-profiles.json --select-profile Summary --on-conflict merge --merge-setting Summary fields platform,format --merge-order Summary fields format,platform --merge-setting Summary zipFormats csv,pdf --merge-order Summary zipFormats pdf,csv --compare
 
 Available keys are `redacted`, `format`, `layout`, `fields`, `reportFields`, `zipFormats`, `filterResult`, `filterPlatform` and `filterFormat`. Check `layout` when copying custom fields. Profiles in v1 always supply `redacted=true`.
 

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.9.0] — 2026-12-22
+
+- Reorder selected fields, redacted report fields and ZIP formats when merging profiles. Use the arrow buttons or `--merge-order NAME LIST ORDER`. Preserve the chosen order when applying a profile and generating reports.
+
 ## [2.8.0] — 2026-12-22
 
 - Choose individual fields, redacted report fields and ZIP formats from either profile during a merge. In the CLI, pass comma-separated items or `none` to `--merge-setting` and preview the result with `--compare`.
@@ -205,7 +209,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.8.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.9.0...main
+[2.9.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.5.0...v2.6.0

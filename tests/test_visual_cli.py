@@ -238,6 +238,12 @@ class VisualCLI(unittest.TestCase):
         urls = [EXAMPLE+'!', 'invalid', 'https://example.com/?fbclid=PAAQ',
                 'https://example.com/?fbclid='+legacy]
         for ru in (True, False):
+            keys = SUMMARY[::-1]
+            rows, _ = analysis(urls, keys, True)
+            page = report_page(art, rows[:1], 1, keys, ru, False)
+            labels = [item[0] for item in page.labels]
+            self.assertLess(labels.index('Число предупреждений' if ru else 'Warning count'),
+                            labels.index('Платформа' if ru else 'Platform'))
             for n in range(1, 6):
                 for keys in itertools.combinations(SUMMARY, n):
                     rows, _ = analysis(urls, keys, True)

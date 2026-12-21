@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.8.0'
+VERSION = '2.9.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -737,7 +737,7 @@ def report_page(art, rows, number, keys, ru, filtered):
     if single:
         row = group[0]
         box(72, 300, 1296, 350, PANEL, 28)
-        if len(keys) == len(SUMMARY):
+        if tuple(keys) == SUMMARY:
             box(112, 342, 6, 50, AMBER if row['error'] else LIME, 3)
             title = ('Ошибка входных данных' if ru else 'Invalid input') if row['error'] else row['platform']
             text(title, 146, 385, 44, PAPER, PANEL, 675)
@@ -755,18 +755,20 @@ def report_page(art, rows, number, keys, ru, filtered):
         else:
             if row['error']:
                 text('Ошибка входных данных' if ru else 'Invalid input', 72, 285, 24, AMBER)
-            if len(keys) > 1:
-                box(720, 332, 2, 142 if len(keys) == 3 else 286, RULE)
+            across = 3 if len(keys) == 5 else 2
+            width = 1296 // across
+            for col in range(1, min(across, len(keys))):
+                box(72+col*width, 332, 2, 142 if len(keys) > across and col >= len(keys)-across else 286, RULE)
             if len(keys) > 2:
                 box(112, 474, 1216, 2, RULE)
             labels = [('Platform','Платформа'), ('Token format','Формат токена'),
                       ('Structure recognized','Структура распознана'), ('Field count','Число полей'),
                       ('Warning count','Число предупреждений')]
             for i, key in enumerate(keys):
-                x, y = 112+i%2*648, 430 if len(keys)<=2 else 360+i//2*175
-                text(labels[SUMMARY.index(key)][ru], x, y, 27, MUTED, PANEL, 568)
+                x, y = 112+i%across*width, 430 if len(keys)<=2 else 360+i//across*175
+                text(labels[SUMMARY.index(key)][ru], x, y, 27, MUTED, PANEL, width-80)
                 value, color = cell(row, key)
-                text(value, x, y+72, 44, color, PANEL, 568)
+                text(value, x, y+72, 44, color, PANEL, width-80)
     else:
         text(('Результатов: ' if ru else 'Results: ')+str(len(rows)), 1368, 242, 27, MUTED, BG, 480, 'right')
         headings = [('Row / token', 'Запись / токен', 242)] + [HEADINGS[k] for k in keys]
@@ -992,7 +994,8 @@ def output_paths(args):
 def export_formats(args, rows, columns, filtered, ru):
     # Redacted web profiles may specify different text and visual columns.
     multiple = len(args.format) > 1
-    keys = [key for key in FULL if key in args.visual_columns]
+    allowed = SUMMARY if args.redacted else FULL
+    keys = [key for key in args.visual_columns if key in allowed]
     with ExitStack() as staged:
         for fmt, path in output_paths(args).items():
             if (multiple or fmt == 'zip') and args.input and os.path.exists(path) and os.path.samefile(path, args.input):
@@ -1248,6 +1251,24 @@ def plan_import(profiles, incoming, args, ru):
                               if ru else 'Use each valid --merge-setting key once per profile with saved or incoming.')
         sources[setting] = source
 
+    ordered = set()
+    for name, setting, order in args.merge_order or ():
+        key = profile_name(name, ru).lower()
+        if key not in conflicts or overrides.get(key, default) != 'merge' or setting not in MERGE_LISTS:
+            raise ReportError('Для --merge-order выберите список профиля с действием merge.' if ru else
+                              '--merge-order requires a list in a selected matching profile with action merge.')
+        sources = choices.setdefault(key, {})
+        selection = sources.get(setting, 'saved')
+        if not isinstance(selection, list):
+            selection = (incoming if selection == 'incoming' else profiles)[key]['profile'][setting]
+        items = [item.strip() for item in order.split(',')]
+        if (key, setting) in ordered or len(items) != len(selection) or set(items) != set(selection):
+            raise ReportError('Для --merge-order перечислите все выбранные элементы ровно один раз. '
+                              'Укажите порядок списка один раз.' if ru else
+                              'Use --merge-order once per list and include each selected item exactly once.')
+        ordered.add((key, setting))
+        sources[setting] = items
+
     reserved = profiles.keys() | incoming.keys()
     additions = {}
     replacements = 0
@@ -1385,16 +1406,16 @@ def manage_profiles(args, parser, ru):
     if args.select_profile and args.import_profiles is None and args.export_profiles is None:
         parser.error('Для --select-profile укажите --export-profiles или --import-profiles' if ru else
                      '--select-profile requires --export-profiles or --import-profiles')
-    if (args.compare or args.conflict or args.merge_setting) and args.import_profiles is None:
-        parser.error('Для --compare, --conflict и --merge-setting укажите --import-profiles' if ru else
-                     '--compare, --conflict and --merge-setting require --import-profiles')
+    if (args.compare or args.conflict or args.merge_setting or args.merge_order) and args.import_profiles is None:
+        parser.error('Для --compare, --conflict, --merge-setting и --merge-order укажите --import-profiles' if ru else
+                     '--compare, --conflict, --merge-setting and --merge-order require --import-profiles')
     if args.on_conflict is not None and args.import_profiles is None:
         parser.error('Для --on-conflict укажите --import-profiles' if ru else
                      '--on-conflict requires --import-profiles')
     if not commands:
         return False
     permitted = {'lang', 'list_profiles', 'rename_profile', 'delete_profile', 'yes',
-                 'export_profiles', 'import_profiles', 'select_profile', 'on_conflict', 'compare', 'conflict', 'merge_setting'}
+                 'export_profiles', 'import_profiles', 'select_profile', 'on_conflict', 'compare', 'conflict', 'merge_setting', 'merge_order'}
     if args.list_profiles:
         permitted.add('json')
     if commands > 1 or any(v is not None and v is not False for k, v in vars(args).items() if k not in permitted):
@@ -1555,6 +1576,12 @@ def cli_parser(ru):
     manager.add_argument('--conflict', action='append', nargs=2, metavar=(name, 'ДЕЙСТВИЕ' if ru else 'ACTION'),
                          help='Переопределить --on-conflict для одного имени (skip, rename, merge, replace, error). Можно повторять'
                          if ru else 'Override --on-conflict for one name (skip, rename, merge, replace, error). Repeatable')
+    manager.add_argument('--merge-order', action='append', nargs=3,
+                         metavar=(name, 'СПИСОК', 'ПОРЯДОК') if ru else (name, 'LIST', 'ORDER'),
+                         help='Для merge задайте порядок fields, reportFields или zipFormats. Перечислите все '
+                              'выбранные элементы через запятую. Повторите для других списков.' if ru else
+                              'For merge, order fields, reportFields or zipFormats. List every selected item '
+                              'separated by commas. Repeat for other lists.')
     manager.add_argument('--merge-setting', action='append', nargs=3,
                          metavar=(name, 'ПАРАМЕТР', 'ИСТОЧНИК') if ru else (name, 'KEY', 'SOURCE'),
                          help=(('Для merge выберите saved (сохранённое, по умолчанию) или incoming (из файла). '
