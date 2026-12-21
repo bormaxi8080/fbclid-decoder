@@ -74,7 +74,7 @@ async function test(browser,url,width,scale) {
       match=>Number(match[1])),heights);
     return bytes;
   }
-  async function zip(pages) {
+  async function zip(pages,bundle=false) {
     const ready=page.waitForEvent('download');
     await page.click('#zip');
     const file=await ready;
@@ -85,7 +85,14 @@ import hashlib, io, json, sys, zipfile
 with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     assert data.testzip() is None and not data.comment
     assert all(not f.extra and not f.comment and f.date_time == (1980,1,1,0,0,0) for f in data.infolist())
-    print(json.dumps([[f.filename,hashlib.sha256(data.read(f)).hexdigest()] for f in data.infolist()]))
+    files=data.infolist()
+    if ${bundle?'True':'False'}:
+        assert data.namelist()[:3] == ['fbclid-redacted.'+ext for ext in ('json','csv','md')]
+        rows=json.loads(data.read(files[0]))
+        assert [r['row'] for r in rows] == list(range(1,21))+[41]
+        assert all(r['redacted'] and r['format']=='modern' and 'platform' not in r for r in rows)
+        files=files[3:]
+    print(json.dumps([[f.filename,hashlib.sha256(data.read(f)).hexdigest()] for f in files]))
 `],{input:bytes,encoding:'utf8'}));
     assert.deepEqual(entries,pages.map(([name,body])=>[name,createHash('sha256').update(body).digest('hex')]));
     return bytes;
@@ -285,8 +292,12 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       assert.deepEqual(await previewBytes(),lastPng);
       assert.match(await page.innerText('#previewStatus'),/Страница 3 \/ 3/);
       assert.equal(await page.innerText('#pdf'),'Скачать PDF (2 / 3)');
-      await pdf([2024,580]);
-      await zip([[first,firstPng],[last,lastPng]]);
+      const reportPdf=await pdf([2024,580]);
+      await page.click('#zipFormats summary');
+      await page.click('#noZip');
+      assert.ok(await page.isDisabled('#zip') && await page.isEnabled('#pdf'));
+      await page.click('#allZip');
+      await zip([['fbclid-redacted.pdf',reportPdf],[first,firstPng],[last,lastPng]],true);
       assert.equal(await page.inputValue('#pngPage'),'2');
       await page.selectOption('#language','en');
     }

@@ -11,7 +11,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:.75rem 0}
 .filter-grid label {display:grid;gap:.35rem;min-width:0;margin:0}
 .filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
-#columns,#reportFields {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
+#columns,#reportFields,#zipFormats {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
 .field-grid {display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
 .field-grid label {display:flex;align-items:center;gap:.6rem;margin:0;min-height:44px;padding:.4rem;cursor:pointer;overflow-wrap:anywhere}
@@ -19,8 +19,9 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .field-grid input {flex:none}
 .field-grid code {display:block;font-size:.85em;color:var(--os-muted,inherit)}
 .selection {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}
-#reportFields summary {cursor:pointer;font-weight:700}
-#reportCount {display:inline-block;margin-inline-start:.5rem;color:var(--os-muted,inherit);font-size:.92em}
+#zipChoices {display:flex;flex-wrap:wrap;gap:.5rem 1rem}
+#reportFields summary,#zipFormats summary {cursor:pointer;font-weight:700}
+#reportCount,#zipTypes {display:inline-block;margin-inline-start:.5rem;color:var(--os-muted,inherit);font-size:.92em}
 #count {font-weight:600}
 .screen-mode {display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin-block:1rem;padding:.5rem 1rem;border:1px solid var(--os-border,#8888);border-radius:10px}
 .screen-mode label {display:flex;align-items:center;gap:.5rem;min-height:44px;cursor:pointer;margin:0;font-weight:700}
@@ -50,7 +51,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.26.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.27.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -97,7 +98,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="1.26.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<div id="exports" data-version="1.27.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option value="standard" data-ru="Стандартный отчёт">Standard report</option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -154,6 +155,15 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <canvas id="previewCanvas" width="0" height="0" role="img" aria-labelledby="previewStatus"></canvas>
 </div>
 </figure>
+<details id="zipFormats">
+<summary><span data-ru="Форматы ZIP">ZIP formats</span> <span id="zipTypes" role="status"></span></summary>
+<div id="zipChoices" class="field-grid"></div>
+<small data-ru="Все файлы обезличены. В архив попадут только отмеченные страницы после фильтрации. Для всех форматов действуют «Поля PNG, PDF и ZIP».">All files are redacted. Only checked pages after filtering are included. PNG, PDF and ZIP fields apply to every format in the archive.</small>
+<div class="selection">
+<button id="allZip" data-ru="Выбрать все">Select all</button>
+<button id="noZip" data-ru="Снять все">Deselect all</button>
+</div>
+</details>
 <div class="png-export">
 <button id="png" disabled data-ru="Скачать обезличенный PNG">Download redacted PNG</button>
 <button id="zip" disabled></button>
@@ -452,6 +462,7 @@ const messages = {
   rangeBounds:['Enter page numbers from 1 to ','Введите номера страниц от 1 до '],
   matched:['Matches','Совпадений'],
   noMatches:['No matches. Change or reset the filters.','Совпадений нет. Измените или сбросьте фильтры.'],
+  noFormats:['Select at least one format','Выберите хотя бы один формат'],
   noPages:['Select at least one page','Выберите хотя бы одну страницу'],
   zipAll:['Download all pages as ZIP','Скачать все страницы в ZIP'],
   pdfAll:['Download all pages as PDF','Скачать все страницы в PDF'],
@@ -916,7 +927,8 @@ $('clear').onclick=()=>{
   markColumns(Object.keys(summaryFields));
   invalidate();
   selectReportFields(true);
-  $('reportFields').open=false;
+  $('reportFields').open=$('zipFormats').open=false;
+  setZipTypes(['png']);
 };
 $('url').onpaste=event=>{
   if(!screenMode()) return;
@@ -963,9 +975,12 @@ $('save').onclick=()=>{
   const text=exportText();
   if(!text) return;
   const ext=$('format').value;
-  const parts=ext==='csv'?['\uFEFF',text]:[text];
-  download(new Blob(parts,{type:formats[ext].mime+';charset=utf-8'}),'fbclid-result.'+ext);
+  download(textBlob(ext,text),'fbclid-result.'+ext);
 };
+function textBlob(ext,text) {
+  const parts=ext==='csv'?['\uFEFF',text]:[text];
+  return new Blob(parts,{type:formats[ext].mime+';charset=utf-8'});
+}
 
 // PNG and PDF use the same redacted canvas. Draw only the requested page,
 // without encoding a file or copying anything from the analysis panel.
@@ -1060,7 +1075,22 @@ $('pageRanges').oninput=()=>{
 $('pageRanges').onblur=()=>{
   if(!rangeError) $('pageRanges').value=formatPageRanges(exportPages);
 };
+const zipLabels={json:'JSON',csv:'CSV',md:'Markdown',pdf:'PDF',png:'PNG'};
+const zipControls=fieldControls($('zipChoices'),zipLabels,()=>{
+  setZipTypes(Object.keys(zipLabels).filter(key=>zipControls.get(key).input.checked));
+});
+let zipTypes=['png'];
+for(const [key,{title}] of zipControls) title.textContent=zipLabels[key];
+function setZipTypes(types) {
+  zipTypes=types;
+  syncPageSelection(true);
+}
+$('allZip').onclick=()=>setZipTypes(Object.keys(zipLabels));
+$('noZip').onclick=()=>setZipTypes([]);
+
 function syncPageSelection(keepDraft=false) {
+  for(const [key,{input}] of zipControls) input.checked=zipTypes.includes(key);
+  $('zipTypes').textContent=zipTypes.length?zipTypes.map(key=>zipLabels[key]).join(', '):tr('noFormats');
   if(!keepDraft) rangeError='';
   exportPages=rangeError?[]:pageInputs.flatMap(({input},i)=>input.checked?[i]:[]);
   if(!rangeError && !keepDraft) $('pageRanges').value=formatPageRanges(exportPages);
@@ -1071,7 +1101,7 @@ function syncPageSelection(keepDraft=false) {
   const fraction=count+' / '+total;
   $('pageCount').textContent=rangeError?'':count?tr('selected')+' '+fraction:tr('noPages');
   for(const kind of ['pdf','zip']) {
-    $(kind).disabled=!current || !reportKeys.length || !count;
+    $(kind).disabled=!current || !reportKeys.length || !count || (kind==='zip' && !zipTypes.length);
     $(kind).textContent=count===total?tr(kind+'All'):tr(kind+'Selected')+' ('+fraction+')';
   }
   $('pageStatus').textContent='';
@@ -1304,8 +1334,8 @@ const crcTable=Uint32Array.from({length:256},(_,n)=>{
   for(let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0);
   return n;
 });
-function crc32(bytes) {
-  let crc=0xffffffff;
+function crc32(bytes,previous=0) {
+  let crc=previous^0xffffffff;
   for(const byte of bytes) crc=(crc>>>8)^crcTable[(crc^byte)&255];
   return (crc^0xffffffff)>>>0;
 }
@@ -1329,28 +1359,57 @@ function zipHeader(central,name,size,checksum,offset) {
   bytes.set(name,base);
   return bytes;
 }
-async function pngArchive(pages,makePage,active,nameForPage=i=>pngName(i,pages)) {
-  if(pages>=0xffff) throw Error('zipLimit');
+function reportArchive(rows,selected,keys,types,makePage,makePdf,active) {
+  const files=[], total=Math.ceil(rows.length/pageSize);
+  let table;
+  function makeTable(ext) {
+    // Project only the checked pages of the already redacted, filtered rows.
+    table??=selected.flatMap(page=>rows.slice(page*pageSize,(page+1)*pageSize)).map(item=>{
+      const row={row:item.row,token_index:item.token_index,status:item.status,
+        error:item.error?'Invalid input':null,version:$('exports').dataset.version,redacted:true};
+      for(const key of keys) if(Object.hasOwn(summaryFields,key)) row[key]=item[key]??null;
+      return row;
+    });
+    return textBlob(ext,ext==='json'?JSON.stringify(table,null,2):exportTable(table,ext));
+  }
+  for(const ext of types) {
+    if(ext==='png') {
+      selected.forEach((page,i)=>files.push({name:pngName(page,total),make:()=>makePage(i)}));
+    } else {
+      files.push({name:'fbclid-redacted.'+ext,make:ext==='pdf'?makePdf:()=>makeTable(ext)});
+    }
+  }
+  return zipArchive(files,active);
+}
+
+async function zipArchive(files,active) {
+  if(files.length>=0xffff) throw Error('zipLimit');
   const parts=[],directory=[];
   let offset=0,length=0;
-  for(let page=0;page<pages;page++) {
+  for(const file of files) {
     if(!active()) return;
-    const png=await makePage(page);
-    if(!active()) return;
-    const checksum=crc32(new Uint8Array(await png.arrayBuffer()));
-    const name=new TextEncoder().encode(nameForPage(page));
-    const header=zipHeader(false,name,png.size,checksum,offset);
-    const entry=zipHeader(true,name,png.size,checksum,offset);
-    offset+=header.length+png.size;
+    const blob=await file.make();
+    if(!active() || !blob) return;
+    const name=new TextEncoder().encode(file.name);
+    if(offset+length+blob.size+76+2*name.length+22>=0xffffffff) throw Error('zipLimit');
+    // Avoid a second full-size copy of a multi-page PDF.
+    const chunk=4*1024*1024;
+    let checksum=0;
+    for(let pos=0;pos<blob.size;pos+=chunk) {
+      checksum=crc32(new Uint8Array(await blob.slice(pos,pos+chunk).arrayBuffer()),checksum);
+      if(!active()) return;
+    }
+    const header=zipHeader(false,name,blob.size,checksum,offset);
+    const entry=zipHeader(true,name,blob.size,checksum,offset);
+    offset+=header.length+blob.size;
     length+=entry.length;
-    if(offset+length+22>=0xffffffff) throw Error('zipLimit');
-    parts.push(header,png);
+    parts.push(header,blob);
     directory.push(entry);
   }
   const end=new DataView(new ArrayBuffer(22));
   end.setUint32(0,0x06054b50,true);
-  end.setUint16(8,pages,true);
-  end.setUint16(10,pages,true);
+  end.setUint16(8,files.length,true);
+  end.setUint16(10,files.length,true);
   end.setUint32(12,length,true);
   end.setUint32(16,offset,true);
   return new Blob([...parts,...directory,end],{type:'application/zip'});
@@ -1490,23 +1549,23 @@ async function downloadPages(kind) {
   $('pdf').disabled=$('zip').disabled=true;
   try {
     const rows=tableRows(safeReport(report));
-    const total=Math.ceil(rows.length/pageSize);
     const canvas=el('canvas',null);
     const ru=$('language').value==='ru', version=$('exports').dataset.version;
-    const render=kind==='pdf'?renderPdfPage:renderPng;
     const makePage=(i,font)=>{
-      $('pageStatus').textContent=tr(kind+'Progress')+' '+(i+1)+' / '+selected.length;
+      const render=font?renderPdfPage:renderPng;
+      $('pageStatus').textContent=tr(font?'pdfProgress':'zipProgress')+' '+(i+1)+' / '+selected.length;
       return render(canvas,pngPage(rows,selected[i],keys,report!==decoded),ru,version,font);
     };
-    const file=kind==='pdf'
-      ? await pdfDocument(selected.length,makePage,active,ru)
-      : await pngArchive(selected.length,makePage,active,i=>pngName(selected[i],total));
+    const makePdf=()=>pdfDocument(selected.length,makePage,active,ru);
+    const file=kind==='pdf'?await makePdf()
+      :await reportArchive(rows,selected,keys,zipTypes,makePage,makePdf,active);
     if(active() && file) download(file,'fbclid-redacted.'+kind);
   } catch(error) {
     if(active()) alert(tr(error.message==='zipLimit'?'zipLimit':kind+'Error'));
   } finally {
     if(active()) {
-      $('pdf').disabled=$('zip').disabled=false;
+      $('pdf').disabled=false;
+      $('zip').disabled=!zipTypes.length;
       $('pageStatus').textContent='';
     }
   }

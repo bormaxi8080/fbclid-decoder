@@ -462,6 +462,37 @@ async function checkArchive() {
     assert.equal(strings.includes(ru?'Платформа':'Platform'),!custom);
     assert.doesNotMatch(strings.join(' '),/private-marker|invalid|https:|IwY2x|AEM|app_id|payload_hex/);
   }
+  get('noZip').onclick();
+  assert.ok(get('zip').disabled && !get('pdf').disabled);
+  assert.match(get('zipTypes').textContent,/Выберите/);
+  for(const ext of ['md','csv','json']) {
+    const input=run("zipControls.get('"+ext+"').input");
+    input.checked=true;
+    input.onchange();
+  }
+  await get('zip').onclick();
+  require('node:child_process').execFileSync('python3',['-c',`
+import csv, io, json, sys, zipfile
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
+    assert data.testzip() is None
+    assert data.namelist() == ['fbclid-redacted.'+ext for ext in ('json','csv','md')]
+    raw, table, md = [data.read(name).decode('utf-8-sig') for name in data.namelist()]
+    for text in (raw, table, md):
+        assert not any(key in text for key in ('private-marker','https:', 'IwY2x','platform','payload_hex','utc'))
+    rows = json.loads(raw)
+    expected = list(range(1,21))+[41]
+    assert [r['row'] for r in rows] == expected and all(r['redacted'] for r in rows)
+    assert rows[-1]['error'] == 'Invalid input'
+    assert [int(r['row']) for r in csv.DictReader(io.StringIO(table))] == expected
+    assert [int(line.split('|')[1]) for line in md.splitlines()[2:]] == expected
+`],{input:Buffer.from(await context.saved.arrayBuffer())});
+  get('allZip').onclick();
+  const cancelled=get('zip').onclick();
+  get('noZip').onclick();
+  context.saved=null;
+  await cancelled;
+  assert.equal(context.saved,null);
+  run("setZipTypes(['png'])");
   const exporting=get('zip').onclick();
   enterRanges('1–3');
   context.saved=null;
@@ -486,7 +517,7 @@ async function checkArchive() {
   }
   assert.equal(get('zip').disabled,true);
   assert.equal(run("crc32(new TextEncoder().encode('123456789'))"),0xcbf43926);
-  const archive=await run("pngArchive(3,i=>new Blob(['page-'+i]),()=>true)");
+  const archive=await run("zipArchive([0,1,2].map(i=>({name:pngName(i,3),make:()=>new Blob(['page-'+i])})),()=>true)");
   assert.equal(archive.type,'application/zip');
   require('node:child_process').execFileSync('python3',['-c',`
 import io, sys, zipfile
@@ -495,8 +526,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as report:
     assert report.namelist() == [f'fbclid-redacted-{i+1}-of-3.png' for i in range(3)]
     assert [report.read(n) for n in report.namelist()] == [b'page-0',b'page-1',b'page-2']
 `],{input:Buffer.from(await archive.arrayBuffer())});
-  await assert.rejects(run("pngArchive(65535,null,()=>true)"),/zipLimit/);
-  assert.equal(await run("pngArchive(3,()=>{throw Error('unexpected')},()=>false)"),undefined);
+  await assert.rejects(run("zipArchive(Array(65535),()=>true)"),/zipLimit/);
+  assert.equal(await run("zipArchive([{}],()=>false)"),undefined);
 
   get('example').onclick();
   assert.equal(get('zip').disabled,false);

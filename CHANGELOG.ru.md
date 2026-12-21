@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [1.27.0] — 2026-12-21
+
+- В веб-интерфейсе можно собрать PNG, PDF, JSON, CSV и Markdown в одном ZIP. Для всех файлов действуют общие фильтры, поля отчёта и выбранные страницы. Архив всегда обезличен. По умолчанию выбран PNG.
+
 ## [1.26.0] — 2026-12-21
 
 - CLI сохраняет несколько форматов за один разбор. Перечислите их через запятую или повторите `--format`. Для всех файлов действуют общие поля и фильтры. При выборе PNG, PDF или ZIP обезличивается весь набор.
@@ -157,7 +161,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.26.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.27.0...main
+[1.27.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.23.0...v1.24.0
