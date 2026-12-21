@@ -64,8 +64,8 @@ Proposed URL: https://bormaxi8080.github.io/fbclid-decoder/
 
 ### 5. Pre-launch checks
 
-- [ ] Run the 1.1.0 checks on the generated site. Inspect network traffic and storage during decoding, error handling and export. Verify the decoder works after disconnecting.
-- [ ] Test both themes, keyboard focus, 44 px touch targets, long URLs and 200% zoom on mobile and desktop. Check all links under /fbclid-decoder/.
+- [x] Run the 1.1.0 checks on the generated site. Inspect network traffic and storage during decoding, error handling and export. Verify the decoder works after disconnecting.
+- [x] Test both themes, keyboard focus, 44 px touch targets, long URLs and 200% zoom on mobile and desktop. Check all links under /fbclid-decoder/.
 
 ### 6. Deployment
 

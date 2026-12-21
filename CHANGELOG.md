@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.7.1] — 2026-12-21
+
+- Test the public site before deployment. Exercise both themes, keyboard focus, zoom, offline processing and private downloads in CI.
+
 ## [1.7.0] — 2026-12-21
 
 - Add an offline guide and release history. Generate version links from the changelog and document sample bytes, CLI usage and report privacy.
@@ -66,7 +70,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.7.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.7.1...main
+[1.7.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.5.1...v1.6.0

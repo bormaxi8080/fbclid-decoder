@@ -1,0 +1,81 @@
+// CI-only browser tests. Serve the allowlisted build at the actual project prefix.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const {chromium} = require('playwright-core');
+const prefix = '/fbclid-decoder/';
+const version = fs.readFileSync('VERSION','utf8').trim();
+const root = 'build/site';
+const types = {html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',png:'image/png'};
+const server = http.createServer((req,res)=>{
+  const name = req.url.slice(prefix.length) || 'index.html';
+  if(!req.url.startsWith(prefix) || !/^(index\.html|assets\/[a-z.-]+)$/.test(name) ||
+      !fs.existsSync(path.join(root,name))) return res.writeHead(404).end();
+  res.setHeader('Content-Type',types[name.split('.').pop()]);
+  fs.createReadStream(path.join(root,name)).pipe(res);
+});
+
+async function test(browser,url,width,scale) {
+  const ctx=await browser.newContext({viewport:{width,height:900},colorScheme:'dark'});
+  const page=await ctx.newPage();
+  const errors=[],requests=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('response',r=>{if(!r.ok()) errors.push(r.status())});
+  page.on('request',r=>requests.push(r.url()));
+  await page.goto(url);
+  assert.ok((await page.locator('.eyebrow').innerText()).includes('v'+version));
+  assert.ok(requests.every(u=>u.startsWith(url)));
+  assert.deepEqual(await page.evaluate(()=>Array.from(document.links).filter(a=>
+    a.hash && a.origin===location.origin && !document.getElementById(a.hash.slice(1))).map(a=>a.href)),[]);
+  assert.equal(await page.locator('.downloads a').count(),3);
+  for(const a of await page.locator('.downloads a').all())
+    assert.ok((await a.getAttribute('href')).includes('/download/v'+version+'/'));
+  await page.keyboard.press('Tab');
+  assert.ok(await page.evaluate(()=>document.activeElement.matches(':focus-visible')));
+  await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
+  const initial=page.url();
+  requests.length=0;
+  await ctx.setOffline(true);
+  for(const theme of ['light','dark']){
+    await page.click('#theme');
+    assert.equal(await page.locator('body').getAttribute('data-theme'),theme);
+    await page.click('#example');
+    assert.match(await page.locator('#out').innerText(),/2024-01-02T20:29:36Z/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('button, select, nav a, #exports label'))
+      .filter(el=>el.getBoundingClientRect().height<44).map(el=>el.id||el.textContent)),[]);
+    const sample=await page.inputValue('#url');
+    await page.fill('#url',sample+'&padding='+'x'.repeat(4000));
+    await page.click('#decode');
+    assert.equal(await page.locator('#out section').count(),1);
+    const pending=page.waitForEvent('download');
+    await page.click('#save');
+    const download=await pending;
+    const data=fs.readFileSync(await download.path(),'utf8');
+    assert.ok(JSON.parse(data).redacted && !data.includes(sample.split('=')[1]));
+    await page.fill('#url','invalid');
+    await page.click('#decode');
+    assert.ok(await page.isDisabled('#save'));
+    await page.click('#clear');
+    assert.equal(await page.inputValue('#url'),'');
+  }
+  assert.equal(page.url(),initial);
+  assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
+  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  assert.deepEqual(errors,[]);
+  await ctx.close();
+}
+
+(async()=>{
+  const live=process.argv[2];
+  if(!live) await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const url=live || 'http://127.0.0.1:'+server.address().port+prefix;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  try{
+    for(const width of [360,1280]) for(const scale of [100,200]){
+      console.log({width,scale});
+      await test(browser,url,width,scale);
+    }
+  } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

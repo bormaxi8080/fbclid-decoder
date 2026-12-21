@@ -1,5 +1,9 @@
 name: Verify
-on: [push, pull_request, workflow_call]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -19,3 +23,7 @@ jobs:
       - run: python3 -B tools/build_site.py
       - run: node tests/ui.cjs build/site/index.html
       - run: python3 -B tools/check.py build/site
+      - name: Test mobile, desktop and offline use
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" CHROME_BIN="$(which google-chrome)" node tests/site.cjs
