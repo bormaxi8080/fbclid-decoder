@@ -43,8 +43,8 @@ Proposed URL: https://bormaxi8080.github.io/fbclid-decoder/
 
 ### 1. Brand and layout
 
-- [ ] Sketch desktop and mobile layouts using [osintech-brand](https://github.com/bormaxi8080/osintech-brand) 1.16.0 as the baseline. Bundle only approved public assets and styles locally.
-- [ ] Load design-system/tokens.css before design-system/responsive.css. Use os-kit, the matching light and dark logo variants, system fonts and monospace data fields.
+- [x] Sketch desktop and mobile layouts using [osintech-brand](https://github.com/bormaxi8080/osintech-brand) 1.16.0 as the baseline. Bundle only approved public assets and styles locally.
+- [x] Load design-system/tokens.css before design-system/responsive.css. Use os-kit, the matching light and dark logo variants, system fonts and monospace data fields.
 
 ### 2. Home and navigation
 
