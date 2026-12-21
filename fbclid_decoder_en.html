@@ -4,7 +4,17 @@
 header{justify-content:space-between}#exports label{margin:0 auto 0 0}
 button,select,summary{min-height:44px}select{font:inherit}
 button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
-.batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.75rem 0}</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.12.0 · Facebook / Instagram</small>
+.batch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:.75rem 0}
+#columns {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
+#columns legend {font-weight:700;padding-inline:.4rem}
+#choices {display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+#choices label {display:flex;align-items:center;gap:.6rem;margin:0;min-height:44px;padding:.4rem;cursor:pointer;overflow-wrap:anywhere}
+#choices label:has(:disabled) {cursor:not-allowed;opacity:.6}
+#choices input {flex:none}
+#choices code {display:block;font-size:.85em;color:var(--os-muted,inherit)}
+.selection {display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.75rem}
+#count {font-weight:600}
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.13.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -17,9 +27,24 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
-<div id="exports"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<div id="exports" data-version="1.13.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
+<option value="standard" data-ru="Стандартный отчёт">Standard report</option>
+<option value="custom" data-ru="Выбрать поля">Choose fields</option>
+</select>
 <select id="format"><option value="json">JSON</option><option value="csv">CSV</option><option value="md">Markdown</option></select>
 <button id="save" disabled></button> <button id="copy" disabled></button></div>
+<fieldset id="columns" hidden>
+<legend data-ru="Поля экспорта">Export fields</legend>
+<div id="choices"></div>
+<p id="restriction" data-ru="При обезличивании доступны только пять полей сводки.">Redaction limits selection to the five summary fields.</p>
+<small data-ru="Одна строка на токен или ошибочную ссылку. Номера, статус, ошибка, версия, время анализа UTC, режим обезличивания и пояснение сохраняются всегда.">One row per token or invalid URL. Row and token numbers, status, error, version, UTC analysis time, redaction flag and interpretation basis are always included.</small>
+<div class="selection">
+<button id="allColumns" data-ru="Выбрать доступные">Select available</button>
+<button id="noColumns" data-ru="Снять все">Deselect all</button>
+<span id="count" role="status"></span>
+</div>
+</fieldset>
 <div id="out" aria-live="polite"></div></main>
 <footer><small><span data-ru="Источники:">Sources:</span> <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer"><span data-ru="Райан Бенсон, 8 октября 2026 года">Ryan Benson, October 8, 2026</span></a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. <span data-ru="Независимая реализация.">Independent implementation.</span></small>
 <details id="licenses">
@@ -290,8 +315,9 @@ const messages = {
   decode:['Decode','Разобрать'], example:['Synthetic example','Учебный пример'], clear:['Clear','Очистить'],
   privacy:['Redact exports','Обезличить экспорт'], save:['Download','Скачать'], copy:['Copy','Копировать'], output:['Export format','Формат экспорта'],
   copied:['Copied','Скопировано'], licenses:['About / Licenses','О проекте и лицензиях'],
-  confirm:['Full exports include sensitive URLs and tokens. Continue?',
-    'Полный отчёт содержит исходные ссылки и токены. Продолжить?'],
+  selected:['Selected','Выбрано'], empty:['Select at least one field','Выберите хотя бы одно поле'],
+  confirm:['Redaction is off. This report may contain sensitive URLs or tokens. Continue?',
+    'Обезличивание отключено. Отчёт может содержать конфиденциальные ссылки или токены. Продолжить?'],
   unavailable:['Clipboard unavailable. Download the file instead.','Буфер обмена недоступен. Скачайте файл.'],
   invalid:['Invalid token. Check header and Base64URL encoding.','Ошибка токена. Проверьте заголовок и кодировку Base64URL.'],
   badUrl:['Enter a full HTTP(S) URL with fbclid.','Введите полную HTTP(S)-ссылку с параметром fbclid.'],
@@ -310,6 +336,57 @@ const messages = {
   modern:['modern','современный формат'], legacy:['legacy','старый формат'], 'unknown/partial':['partial','частичный разбор']
 };
 const tr=key=>messages[key][$('language').value==='ru'?1:0];
+// Keep these two sets aligned with SUMMARY and FULL in the standalone CLI.
+const summaryFields={
+  platform:['Platform','Платформа'], format:['Token format','Формат токена'],
+  structure_valid:['Structure recognized','Структура распознана'],
+  field_count:['Field count','Число полей'], warning_count:['Warning count','Число предупреждений']
+};
+const fullFields={...summaryFields,
+  url:['Source URL','Исходная ссылка'], token:['Click token','Токен перехода'],
+  fields:['Decoded fields','Значения полей'], warnings:['Warning messages','Тексты предупреждений'],
+  trailer:['Trailer or remainder','Завершающий блок или остаток'], aem:['AEM suffix','Суффикс AEM']
+};
+const controls=new Map();
+for(const key of Object.keys(fullFields)) {
+  const label=el('label',null,$('choices'));
+  const input=el('input',null,label);
+  input.type='checkbox';
+  input.value=key;
+  input.checked=Object.hasOwn(summaryFields,key);
+  input.onchange=syncColumns;
+  const caption=el('span',null,label);
+  const title=el('span',null,caption);
+  el('code',key,caption);
+  controls.set(key,{input,title});
+}
+function allowedFields() {
+  return Object.keys($('redact').checked ? summaryFields : fullFields);
+}
+function selectedFields() {
+  return allowedFields().filter(key=>controls.get(key).input.checked);
+}
+function syncColumns() {
+  const custom=$('layout').value==='custom';
+  $('columns').hidden=!custom;
+  $('restriction').hidden=!$('redact').checked;
+  const allowed=allowedFields();
+  for(const [key,{input,title}] of controls) {
+    title.textContent=fullFields[key][$('language').value==='ru'?1:0];
+    input.disabled=!allowed.includes(key);
+    if(input.disabled) input.checked=false;
+  }
+  const n=selectedFields().length;
+  $('count').textContent=n ? tr('selected')+' '+n+' / '+allowed.length : tr('empty');
+  $('save').disabled=$('copy').disabled=!current || (custom && !n);
+}
+function markColumns(keys) {
+  for(const [key,{input}] of controls) input.checked=keys.includes(key);
+  syncColumns();
+}
+$('layout').onchange=$('redact').onchange=syncColumns;
+$('allColumns').onclick=()=>markColumns(allowedFields());
+$('noColumns').onclick=()=>markColumns([]);
 const originalText=new WeakMap();
 function translate() {
   const lang=$('language').value || 'en';
@@ -331,9 +408,10 @@ function translate() {
   $('source').setAttribute('aria-label',tr('source'));
   $('hint').textContent=tr($('source').value || 'txt');
   $('licenses').querySelector('summary').textContent=tr('licenses');
+  syncColumns();
   if ($('out').childElementCount) {
     const expanded=Array.from($('out').children,child=>child.open);
-    render();
+    render(true);
     Array.from($('out').children).forEach((child,i)=>{if(expanded[i]) child.open=true});
   }
 }
@@ -423,13 +501,15 @@ function showRecords(records,out) {
     };
   }
 }
-function render() {
+let analysisTime;
+function render(translating=false) {
   reset();
   try { current=parseInput($('url').value,$('source').value==='csv'); }
   catch(e) { el('p',tr(e.message==='csvError'?'csvError':'badUrl'),$('out')).className='warn'; return; }
+  if(translating!==true) analysisTime=new Date().toISOString().replace(/\.\d{3}Z$/,'+00:00');
   if(current.records) showRecords(current.records,$('out'));
   else inspectReport(current,$('out'));
-  $('save').disabled=$('copy').disabled=false;
+  syncColumns();
 }
 function safeReport(report) {
   if(!report.records) return redact(report);
@@ -458,8 +538,23 @@ function tableRows(report) {
     return row;
   }));
 }
-function exportTable(report,format) {
-  const rows=tableRows(report);
+// The standard layout remains compatible with earlier web reports.
+const basis='Parsed: fields and offsets. Derived: UTC = 1704140976 + raw seconds. '+
+  'Inferred: platform from header, app from static registry, clck as possible click. '+
+  'Authenticity and identity are unverified.';
+function analysisRows(report,keys) {
+  const redacted=!!report.redacted;
+  const allowed=redacted?summaryFields:fullFields;
+  const columns=keys.filter(key=>Object.hasOwn(allowed,key));
+  const version=$('exports').dataset.version;
+  return tableRows(report).map(item=>{
+    const row={row:item.row,token_index:item.token_index,status:item.status,
+      error:item.error?'Invalid input':null,version,utc:analysisTime,redacted,basis};
+    for(const key of columns) row[key]=item[key]??null;
+    return row;
+  });
+}
+function exportTable(rows,format) {
   const keys=Object.keys(rows[0]);
   function value(cell) {
     if(cell==null) return '';
@@ -483,10 +578,15 @@ function exportTable(report,format) {
 function exportText() {
   if(!current) return;
   const safe=$('redact').checked;
+  const custom=$('layout').value==='custom';
+  const keys=selectedFields();
+  if(custom && !keys.length) return;
   if(!safe && !confirm(tr('confirm'))) return;
   const report=safe?safeReport(current):current;
   const format=$('format').value || 'json';
-  return format==='json' ? JSON.stringify(report,null,2) : exportTable(report,format);
+  const data=custom ? analysisRows(report,keys) : report;
+  if(format==='json') return JSON.stringify(data,null,2);
+  return exportTable(custom ? data : tableRows(report),format);
 }
 let revision=0;
 function invalidate() {
@@ -495,11 +595,14 @@ function invalidate() {
   $('hint').textContent=tr($('source').value || 'txt');
 }
 $('language').onchange=translate;
-$('decode').onclick=render;
+$('decode').onclick=()=>render();
 $('source').onchange=invalidate;
 $('example').onclick=()=>{$('source').value='txt';invalidate();$('url').value=EXAMPLE;render()};
 $('clear').onclick=()=>{
-  $('url').value='';$('source').value='txt';$('redact').checked=true;invalidate();
+  $('url').value='';$('source').value='txt';$('redact').checked=true;
+  $('layout').value='standard';
+  markColumns(Object.keys(summaryFields));
+  invalidate();
 };
 $('url').oninput=invalidate;
 $('load').onclick=()=>$('file').click();
@@ -515,6 +618,7 @@ $('file').onchange=async()=>{
     $('source').value=/\.csv$/i.test(file.name)?'csv':'txt';
     $('url').value=text;
     $('redact').checked=true;
+    syncColumns();
     invalidate();
     render();
   } catch {

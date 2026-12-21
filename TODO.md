@@ -81,3 +81,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 1.10.0 — Offer CSV and Markdown alongside JSON for full and redacted web exports.
 - [x] 1.11.0 — Localize the full website and documentation in English and Russian.
 - [x] 1.12.0 — Localize the Python CLI in English and Russian and verify that language selection preserves machine-readable output.
+- [x] 1.13.0 — Add field selection to online and offline exports and verify redaction, both languages and parity with Python CLI rows.

@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from fbclid_decoder_en import EXAMPLE, decode_url, redact
+from fbclid_decoder_en import EXAMPLE, FULL, SUMMARY, analysis, decode_url, redact
 from tools.check import check
 
 
@@ -57,3 +57,16 @@ class Reports(unittest.TestCase):
                             rows = (json.loads(run.stdout) if fmt=='json'
                                     else list(csv.DictReader(run.stdout.splitlines())))
                             self.assertEqual([r['status'] for r in rows], ['ok','error','ok'])
+
+    def test_web_columns_match_cli(self):
+        inputs = [EXAMPLE + '&fbclid=bad', 'invalid', EXAMPLE + '!']
+        reports = json.loads(subprocess.check_output(
+            ['node', 'tests/ui.cjs', 'fbclid_decoder_en.html', '--parity'], text=True))
+        for actual, safe, fields in zip(reports, (True, False), (SUMMARY, FULL), strict=True):
+            expected, _ = analysis(inputs, fields, safe)
+            for web, cli in zip(actual, expected, strict=True):
+                # Independent runs can start in different seconds.
+                self.assertRegex(web.pop('utc'), r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$')
+                cli.pop('utc')
+                self.assertEqual(list(web), list(cli))
+                self.assertEqual(web, cli)

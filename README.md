@@ -273,8 +273,10 @@ On Windows, double-click the file or open it from the browser's File menu.
 2. Click **Decode**, or press Ctrl+Enter / Cmd+Enter.
 3. Inspect the platform, format, field offsets, extracted values and warnings.
 4. Inspect the trailer in the table and expand AEM, payload HEX or full JSON as needed.
-5. Select **JSON**, **CSV** or **Markdown**, then **Copy** or **Download**. CSV and Markdown use one row per token or rejected URL. JSON preserves nested records. Downloaded CSV includes a UTF-8 BOM. Potential formula cells receive a leading apostrophe. Redaction applies before serialization in all three formats.
+5. Select **JSON**, **CSV** or **Markdown**, then **Copy** or **Download**. CSV and Markdown use one row per token or rejected URL. Standard JSON preserves nested records. Downloaded CSV includes a UTF-8 BOM. Potential formula cells receive a leading apostrophe. Redaction applies before serialization in all three formats.
 6. Use **Synthetic example** to load a synthetic example, or **Clear** to reset the interface.
+
+**Choose fields** switches JSON, CSV and Markdown to the same row layout as CLI `--fields`. Select at least one field. Redaction allows `platform`, `format`, `structure_valid`, `field_count` and `warning_count`. Turning it off also permits `url`, `token`, `fields`, `warnings`, `trailer` and `aem`. Turning it back on clears sensitive selections. Numbers, status, generic error, version, UTC analysis time, redaction flag and interpretation basis remain in each row. **Standard report** restores the original export layout. Neither mode hides the on-screen inspector.
 
 Switch between English and Russian in the header. Byte ranges start at zero in the decoded payload and include both endpoints. Raw JSON, table keys and the original license stay in English. For the website, the same language switch updates the guide and version history. Editing the URL clears the previous result.
 

@@ -44,7 +44,7 @@ async function test(browser,url,width,scale) {
     assert.match(await page.locator('#out').innerText(),/2024-01-02T20:29:36Z/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('button, select, nav a, #exports label'))
-      .filter(el=>el.getBoundingClientRect().height<44).map(el=>el.id||el.textContent)),[]);
+      .filter(el=>el.getClientRects().length && el.getBoundingClientRect().height<44).map(el=>el.id||el.textContent)),[]);
     const sample=await page.inputValue('#url');
     await page.fill('#url',sample+'&padding='+'x'.repeat(4000));
     await page.click('#decode');
@@ -80,8 +80,38 @@ async function test(browser,url,width,scale) {
       assert.ok(table.includes('Facebook') && table.includes('error'));
       assert.ok(!table.includes(sample.split('=')[1]));
     }
+    await page.selectOption('#layout','custom');
+    assert.equal(await page.locator('#choices input:enabled').count(),5);
+    assert.equal(await page.locator('#choices input:disabled').count(),6);
+    await page.click('#noColumns');
+    assert.ok(await page.isDisabled('#save') && await page.isDisabled('#copy'));
+    await page.check('#choices input[value=platform]');
+    assert.match(await page.innerText('#columns'),/Платформа/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.uncheck('#redact');
+    await page.check('#choices input[value=token]');
+    await page.check('#redact');
+    assert.ok(!await page.isChecked('#choices input[value=token]'));
+    assert.ok(await page.isDisabled('#choices input[value=token]'));
+    for(const ext of ['json','csv','md']) {
+      await page.selectOption('#format',ext);
+      const ready=page.waitForEvent('download');
+      await page.click('#save');
+      const file=await ready;
+      const text=fs.readFileSync(await file.path(),'utf8');
+      assert.ok(!text.replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(n)).includes(sample.split('=')[1]) && !text.includes('field_count'));
+      assert.ok(text.includes('Facebook'));
+      if(ext==='json') {
+        const rows=JSON.parse(text);
+        assert.equal(rows.length,2);
+        assert.equal(rows[0].version,version);
+        assert.equal(rows[1].error,'Invalid input');
+      }
+    }
     await page.selectOption('#language','en');
     assert.equal(await page.innerText('h1'),'FBCLID Decoder');
+    assert.match(await page.innerText('#columns'),/Platform/);
+    assert.equal(await page.locator('#choices input:checked').count(),1);
     assert.match(await page.getAttribute('#manual','href'),/README.md$/);
     await page.waitForSelector('#out section');
     assert.match(await page.innerText('#out'),/Estimated click time/);

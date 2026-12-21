@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.13.0] — 2026-12-21
+
+- Choose web export fields for JSON, CSV and Markdown in both languages. Keep standard reports unchanged and restrict redacted selections to the five CLI summary fields.
+
 ## [1.12.0] — 2026-12-21
 
 - Select English or Russian with `--lang en` or `--lang ru` for CLI help, prompts, text reports, warnings and errors. English remains the default. JSON, CSV, Markdown and exit codes retain their existing contracts.
@@ -101,7 +105,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.12.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.13.0...main
+[1.13.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.9.0...v1.10.0

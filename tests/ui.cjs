@@ -16,6 +16,8 @@ class Element {
 }
 const elements = new Map(Array.from(page.matchAll(/ id="([^"]+)"/g),m=>[m[1],new Element()]));
 const get = key=>elements.get(key);
+get('exports').dataset.version=page.match(/id="exports" data-version="([0-9.]+)"/)[1];
+get('redact').checked=true;
 const document = {querySelectorAll:()=>[],getElementById:get, documentElement:{}, createElement:()=>new Element()};
 const context = vm.createContext({document, URL, atob, confirm:()=>false});
 const run = code=>vm.runInContext(code,context);
@@ -82,3 +84,83 @@ get('decode').onclick();
 assert.match(run('exportText()'),/&#124;.*&#60;tag&#62;/);
 get('format').value='csv';
 assert.ok(run('exportText()').includes('"\'=1+2|""<tag>"'));
+
+// Custom exports always contain CLI metadata and only the selected columns.
+get('clear').onclick();
+get('layout').value='custom';
+get('layout').onchange();
+get('example').onclick();
+get('format').value='json';
+run("markColumns(['platform'])");
+const [single]=JSON.parse(run('exportText()'));
+assert.equal(single.platform,'Facebook');
+assert.equal(single.row,1);
+assert.equal(single.token_index,1);
+assert.ok(!('field_count' in single));
+get('allColumns').onclick();
+get('url').value=sample+'&fbclid=bad\ninvalid';
+get('decode').onclick();
+const metadata=['row','token_index','status','error','version','utc','redacted','basis'];
+const summary=['platform','format','structure_valid','field_count','warning_count'];
+const sensitive=['url','token','fields','warnings','trailer','aem'];
+assert.deepEqual([...run('selectedFields()')],summary);
+get('noColumns').onclick();
+assert.ok(get('save').disabled && get('copy').disabled);
+assert.equal(run('exportText()'),undefined);
+run("markColumns(['platform','field_count'])");
+assert.ok(!get('save').disabled && !get('copy').disabled);
+for(const safe of [false,true]) {
+  get('redact').checked=safe;
+  get('redact').onchange();
+  if(!safe) run("markColumns(['platform','field_count','url','token'])");
+  if(safe) {
+    assert.deepEqual([...run('selectedFields()')],['platform','field_count']);
+    // A stale or manually rechecked disabled input cannot bypass the allowlist.
+    run("controls.get('token').input.checked=true");
+  }
+  const keys=[...metadata,'platform','field_count',...(safe?[]:['url','token'])];
+  for(const ext of ['json','csv','md']) {
+    get('format').value=ext;
+    context.confirm=()=>false;
+    if(!safe) assert.equal(run('exportText()'),undefined);
+    context.confirm=()=>true;
+    const text=run('exportText()');
+    assert.equal(text.replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(n)).includes(sample.split('=')[1]),!safe);
+    assert.ok(!text.includes('payload_hex'));
+    if(ext==='json') {
+      const rows=JSON.parse(text);
+      assert.deepEqual(rows.map(row=>Object.keys(row)),[keys,keys,keys]);
+      assert.deepEqual(rows.map(r=>[r.row,r.token_index,r.status]),[[1,1,'ok'],[1,2,'error'],[2,1,'error']]);
+      assert.equal(rows[0].field_count,3);
+      assert.equal(rows[1].field_count,null);
+      assert.equal(rows[2].error,'Invalid input');
+      assert.equal(rows[0].redacted,safe);
+    } else {
+      const header=text.split(/\r?\n/)[0];
+      assert.equal(header,ext==='csv'?keys.join(','):'| '+keys.join(' | ')+' |');
+    }
+  }
+}
+get('redact').checked=false;
+get('redact').onchange();
+get('allColumns').onclick();
+assert.deepEqual([...run('selectedFields()')],[...summary,...sensitive]);
+get('clear').onclick();
+assert.equal(get('layout').value,'standard');
+assert.ok(get('redact').checked && get('columns').hidden);
+
+// Optional output for comparing the actual web reports with Python analysis().
+if(process.argv.includes('--parity')) {
+  get('format').value='json';
+  get('layout').value='custom';
+  get('url').value=sample+'&fbclid=bad\ninvalid\n'+sample+'!';
+  get('decode').onclick();
+  context.confirm=()=>true;
+  const reports=[true,false].map(safe=>{
+    get('redact').checked=safe;
+    get('redact').onchange();
+    get('allColumns').onclick();
+    return JSON.parse(run('exportText()'));
+  });
+  process.stdout.write(JSON.stringify(reports));
+}

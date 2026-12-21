@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [1.13.0] — 2026-12-21
+
+- На сайте и в автономном HTML можно выбрать поля для JSON, CSV и Markdown. Стандартные отчёты сохранены. При обезличивании доступны только пять полей сводки, как в CLI.
+
 ## [1.12.0] — 2026-12-21
 
 - Параметр `--lang en` или `--lang ru` задаёт язык справки CLI, запросов ввода, текстовых отчётов, предупреждений и ошибок. По умолчанию используется английский. Форматы JSON, CSV, Markdown и коды выхода сохранены.
@@ -101,7 +105,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.12.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.13.0...main
+[1.13.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.9.0...v1.10.0
