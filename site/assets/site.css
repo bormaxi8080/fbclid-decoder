@@ -79,4 +79,4 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 .png-export {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;margin:1rem 0}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
-#png,#zip {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
+#png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}

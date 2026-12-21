@@ -257,6 +257,20 @@ assert.ok(get('png').disabled && get('pngPage').hidden);
 context.Blob=Blob;
 context.TextEncoder=TextEncoder;
 async function checkArchive() {
+  assert.ok(get('pdf').disabled);
+  const pdf=await run("pdfDocument(2,i=>({width:2,height:i+1,data:new Blob([Uint8Array.of(255,0,i)]),filter:'DCTDecode'}),()=>true,true)");
+  assert.equal(pdf.type,'application/pdf');
+  const raw=Buffer.from(await pdf.arrayBuffer()).toString('latin1');
+  assert.ok(raw.startsWith('%PDF-1.4'));
+  assert.match(raw,/\/Lang \(ru-RU\)/);
+  assert.ok(raw.includes('/Kids [3 0 R 6 0 R]'));
+  const xref=Number(raw.match(/startxref\n(\d+)\n%%EOF/)[1]);
+  const lines=raw.slice(xref).split('\n');
+  assert.deepEqual(lines.slice(0,2),['xref','0 9']);
+  for(let id=1;id<=8;id++) {
+    const offset=Number(lines[id+2].slice(0,10));
+    assert.ok(raw.startsWith(id+' 0 obj\n',offset));
+  }
   assert.equal(get('zip').disabled,true);
   assert.equal(run("crc32(new TextEncoder().encode('123456789'))"),0xcbf43926);
   const archive=await run("pngArchive(3,i=>new Blob(['page-'+i]),()=>true)");
@@ -273,15 +287,26 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as report:
 
   get('example').onclick();
   assert.equal(get('zip').disabled,false);
+  const originalCreate=document.createElement;
   let finish;
+  document.createElement=()=>({getContext:()=>drawing,toBlob:fn=>{finish=fn}});
+  const pending=get('pdf').onclick();
+  assert.ok(get('pdf').disabled && get('zip').disabled);
+  assert.match(get('pageStatus').textContent,/PDF.*1 \/ 1/);
+  get('clear').onclick();
+  finish(new Blob(['cancelled'],{type:'image/jpeg'}));
+  await pending;
+  assert.ok(get('pdf').disabled);
+  document.createElement=originalCreate;
+  get('example').onclick();
   document.createElement=()=>({getContext:()=>drawing,toBlob:fn=>{finish=fn}});
   const task=get('zip').onclick();
   assert.ok(get('zip').disabled);
-  assert.match(get('zipStatus').textContent,/1 \/ 1/);
+  assert.match(get('pageStatus').textContent,/1 \/ 1/);
   get('clear').onclick();
   finish(new Blob(['cancelled']));
   await task;
-  assert.equal(get('zipStatus').textContent,'');
+  assert.equal(get('pageStatus').textContent,'');
   assert.ok(get('zip').disabled);
 }
 checkArchive().catch(error=>{console.error(error);process.exitCode=1});

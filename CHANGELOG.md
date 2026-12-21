@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.17.0] — 2026-12-21
+
+- Download all redacted OSINTech report pages as one PDF in the interface language. Both the website and the standalone HTML generate the file locally.
+
 ## [1.16.0] — 2026-12-21
 
 - Download all redacted OSINTech PNG pages in one ZIP from the website or standalone HTML. The archive is built locally in the selected language with page progress and neutral file names.
@@ -117,7 +121,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.16.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.17.0...main
+[1.17.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.13.0...v1.14.0

@@ -49,6 +49,19 @@ async function test(browser,url,width,scale) {
     assert.ok(bytes.length>5000);
     return bytes;
   }
+  async function pdf(heights) {
+    const ready=page.waitForEvent('download');
+    await page.click('#pdf');
+    const file=await ready;
+    assert.equal(file.suggestedFilename(),'fbclid-redacted.pdf');
+    const bytes=fs.readFileSync(await file.path());
+    const raw=bytes.toString('latin1');
+    assert.ok(raw.startsWith('%PDF-1.4'));
+    assert.equal(raw.match(/\/Type \/Page /g).length,heights.length);
+    assert.deepEqual(Array.from(raw.matchAll(/\/Subtype \/Image \/Width 1440 \/Height (\d+)/g),
+      match=>Number(match[1])),heights);
+    return bytes;
+  }
   async function zip(pages) {
     const ready=page.waitForEvent('download');
     await page.click('#zip');
@@ -66,6 +79,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     return bytes;
   }
   assert.ok(await page.isDisabled('#zip'));
+  assert.ok(await page.isDisabled('#pdf'));
   assert.ok(await page.isDisabled('#png'));
   requests.length=0;
   await ctx.setOffline(true);
@@ -96,6 +110,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     assert.match(await page.innerText('#out'),/Field count: 3/);
     const checkPng=width===1280 && scale===100 && theme==='light';
     const single=checkPng ? await png(810) : null;
+    const singlePdf=checkPng ? await pdf([810]) : null;
     const singleZip=checkPng ? await zip([['fbclid-redacted.png',single]]) : null;
     const pending=page.waitForEvent('download');
     await page.click('#save');
@@ -184,6 +199,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await page.fill('#url',replacement);
       await page.click('#decode');
       assert.deepEqual(await png(810),single);
+      assert.deepEqual(await pdf([810]),singlePdf);
       assert.deepEqual(await zip([['fbclid-redacted.png',single]]),singleZip);
       await page.fill('#url',Array(21).fill(sample).join('\n'));
       await page.click('#decode');
@@ -197,6 +213,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       const firstPng=await png(2024,first);
       await page.selectOption('#pngPage','1');
       const lastPng=await png(580,last);
+      assert.equal(await page.innerText('#pdf'),'Скачать все страницы в PDF');
+      await pdf([2024,580]);
       await zip([[first,firstPng],[last,lastPng]]);
       assert.equal(await page.inputValue('#pngPage'),'1');
       await page.selectOption('#language','en');
@@ -205,6 +223,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     await page.click('#clear');
     assert.ok(await page.isDisabled('#png'));
     assert.ok(await page.isDisabled('#zip'));
+    assert.ok(await page.isDisabled('#pdf'));
     await page.fill('#url','invalid');
     await page.click('#decode');
     assert.ok(await page.isDisabled('#save'));

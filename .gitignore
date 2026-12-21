@@ -55,6 +55,7 @@ reports/
 fbclid-result*
 fbclid-redacted*.png
 fbclid-redacted*.zip
+fbclid-redacted*.pdf
 *.report.*
 report.json
 urls.csv

@@ -23,8 +23,8 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;margin:1rem 0}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
-#png,#zip {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.16.0 · Facebook / Instagram</small>
+#png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v1.17.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -42,7 +42,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </div>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
-<div id="exports" data-version="1.16.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
+<div id="exports" data-version="1.17.0"><label><input id="redact" type="checkbox" checked> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option value="standard" data-ru="Стандартный отчёт">Standard report</option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -64,8 +64,9 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <button id="png" disabled data-ru="Скачать обезличенный PNG">Download redacted PNG</button>
 <select id="pngPage" hidden data-label-en="PNG page" data-label-ru="Страница PNG"></select>
 <button id="zip" disabled data-ru="Скачать все страницы в ZIP">Download all pages as ZIP</button>
-<small data-ru="PNG и ZIP содержат только обезличенные сводки OSINTech независимо от настроек экспорта.">PNG and ZIP always contain only redacted OSINTech summaries, regardless of export settings.</small>
-<span id="zipStatus" role="status"></span>
+<button id="pdf" disabled data-ru="Скачать все страницы в PDF">Download all pages as PDF</button>
+<small data-ru="PNG, ZIP и PDF содержат только обезличенные сводки OSINTech независимо от настроек экспорта.">PNG, ZIP and PDF always contain only redacted OSINTech summaries, regardless of export settings.</small>
+<span id="pageStatus" role="status"></span>
 </div>
 <div id="out" aria-live="polite"></div></main>
 <footer><small><span data-ru="Источники:">Sources:</span> <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer"><span data-ru="Райан Бенсон, 8 октября 2026 года">Ryan Benson, October 8, 2026</span></a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. <span data-ru="Независимая реализация.">Independent implementation.</span></small>
@@ -345,6 +346,9 @@ const messages = {
   rows:['Records','Записей'], errors:['With errors','С ошибками'], row:['Record','Запись'],
   tokens:['Tokens','Токенов'], status:['Status','Статус'], ok:['OK','Готово'], error:['Error','Ошибка'],
   decode:['Decode','Разобрать'], example:['Synthetic example','Учебный пример'], clear:['Clear','Очистить'],
+  pdfProgress:['Preparing PDF · page','Подготовка PDF · страница'],
+  pdfError:['Could not create the PDF. Try downloading individual pages.',
+    'Не удалось создать PDF. Попробуйте скачать страницы по отдельности.'],
   zipProgress:['Preparing ZIP · page','Подготовка ZIP · страница'],
   zipError:['Could not create the ZIP. Try downloading individual pages.',
     'Не удалось создать ZIP. Попробуйте скачать страницы по отдельности.'],
@@ -478,8 +482,8 @@ function reset() {
   $('out').replaceChildren();
   current=null;
   $('save').disabled=$('copy').disabled=true;
-  $('zip').disabled=true;
-  $('zipStatus').textContent='';
+  $('pdf').disabled=$('zip').disabled=true;
+  $('pageStatus').textContent='';
   $('png').disabled=true;
   $('pngPage').hidden=true;
 }
@@ -756,7 +760,7 @@ function updatePngPages(page) {
   }
   select.value=String(Math.min(Number(page)||0,pages-1));
   select.hidden=pages<=1;
-  $('zip').disabled=false;
+  $('pdf').disabled=$('zip').disabled=false;
   $('png').disabled=false;
 }
 
@@ -957,30 +961,100 @@ async function pngArchive(pages,makePage,active) {
   end.setUint32(16,offset,true);
   return new Blob([...parts,...directory,end],{type:'application/zip'});
 }
-$('zip').onclick=async()=>{
-  if(!current || $('zip').disabled) return;
+
+// Embed only the opaque canvas pixels. No text layer or source metadata.
+async function renderPdfPage(canvas,summary,ru,version) {
+  drawSummary(canvas,summary,ru,version);
+  const {width,height}=canvas;
+  if(typeof CompressionStream==='undefined') {
+    const data=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.98));
+    if(data?.type!=='image/jpeg') throw Error('pdfError');
+    return {width,height,data,filter:'DCTDecode'};
+  }
+  const rgba=canvas.getContext('2d').getImageData(0,0,width,height).data;
+  const rgb=new Uint8Array(width*height*3);
+  for(let i=0,j=0;i<rgba.length;i+=4) {
+    rgb[j++]=rgba[i];
+    rgb[j++]=rgba[i+1];
+    rgb[j++]=rgba[i+2];
+  }
+  const stream=new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'));
+  return {width,height,data:await new Response(stream).blob(),filter:'FlateDecode'};
+}
+
+// PDF 1.4 uses byte offsets. Each page adds a page dictionary, a drawing
+// command and one image, in that order. Preserve the canvas aspect ratio.
+async function pdfDocument(pages,makePage,active,ru) {
+  const parts=[], offsets=[0], encoder=new TextEncoder();
+  let size=0;
+  function append(value) {
+    const part=typeof value==='string'?encoder.encode(value):value;
+    parts.push(part);
+    size+=part.size??part.byteLength;
+  }
+  function object(dictionary,stream) {
+    const id=offsets.length;
+    offsets.push(size);
+    append(id+' 0 obj\n<< '+dictionary);
+    if(stream) {
+      append(' /Length '+stream.size+' >>\nstream\n');
+      append(stream);
+      append('\nendstream');
+    } else append(' >>');
+    append('\nendobj\n');
+  }
+  append('%PDF-1.4\n%');
+  append(Uint8Array.of(226,227,207,211,10));
+  object('/Type /Catalog /Pages 2 0 R /Lang ('+(ru?'ru-RU':'en-US')+')');
+  const kids=Array.from({length:pages},(_,i)=>(3+i*3)+' 0 R');
+  object('/Type /Pages /Count '+pages+' /Kids ['+kids.join(' ')+']');
+  for(let page=0;page<pages;page++) {
+    if(!active()) return;
+    const {width,height,data,filter}=await makePage(page);
+    if(!active()) return;
+    const id=offsets.length;
+    const h=(595*height/width).toFixed(3);
+    object('/Type /Page /Parent 2 0 R /MediaBox [0 0 595 '+h+'] /Contents '+(id+1)+
+      ' 0 R /Resources << /XObject << /Im0 '+(id+2)+' 0 R >> >>');
+    object('',new Blob(['q\n595 0 0 '+h+' 0 0 cm\n/Im0 Do\nQ\n']));
+    object('/Type /XObject /Subtype /Image /Width '+width+' /Height '+height+
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /'+filter,data);
+  }
+  const xref=size;
+  append('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
+  for(const offset of offsets.slice(1)) append(String(offset).padStart(10,'0')+' 00000 n \n');
+  append('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return new Blob(parts,{type:'application/pdf'});
+}
+
+async function downloadPages(kind) {
+  if(!current || $(kind).disabled) return;
   const report=current;
   const active=()=>report===current;
-  $('zip').disabled=true;
+  $('pdf').disabled=$('zip').disabled=true;
   try {
     const rows=tableRows(safeReport(report));
     const pages=Math.ceil(rows.length/pageSize);
     const canvas=el('canvas',null);
     const ru=$('language').value==='ru', version=$('exports').dataset.version;
-    const archive=await pngArchive(pages,page=>{
-      $('zipStatus').textContent=tr('zipProgress')+' '+(page+1)+' / '+pages;
-      return renderPng(canvas,pngPage(rows,page),ru,version);
-    },active);
-    if(active() && archive) download(archive,'fbclid-redacted.zip');
+    const assemble=kind==='pdf'?pdfDocument:pngArchive;
+    const render=kind==='pdf'?renderPdfPage:renderPng;
+    const file=await assemble(pages,page=>{
+      $('pageStatus').textContent=tr(kind+'Progress')+' '+(page+1)+' / '+pages;
+      return render(canvas,pngPage(rows,page),ru,version);
+    },active,ru);
+    if(active() && file) download(file,'fbclid-redacted.'+kind);
   } catch(error) {
-    if(active()) alert(tr(error.message==='zipLimit'?'zipLimit':'zipError'));
+    if(active()) alert(tr(error.message==='zipLimit'?'zipLimit':kind+'Error'));
   } finally {
     if(active()) {
-      $('zip').disabled=false;
-      $('zipStatus').textContent='';
+      $('pdf').disabled=$('zip').disabled=false;
+      $('pageStatus').textContent='';
     }
   }
-};
+}
+$('zip').onclick=()=>downloadPages('zip');
+$('pdf').onclick=()=>downloadPages('pdf');
 $('copy').onclick=async()=>{
   const text=exportText();
   if(!text) return;
