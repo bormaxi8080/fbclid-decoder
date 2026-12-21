@@ -128,6 +128,42 @@ class Profiles(unittest.TestCase):
         self.cli('--compare', code=2)
         self.cli('--conflict', 'B', 'replace', '--export-profiles', self.profile, code=2)
 
+    def test_merge_settings_by_name(self):
+        for name in ('Сводка', 'B'):
+            self.cli('--save-named-profile', name, '--redacted', '--format', 'csv')
+        original = self.store.read_bytes()
+        saved = json.loads(original)[0]['profile']
+        other = dict(saved, redacted=False, format='md', fields=['token'], layout='custom',
+                     reportFields=[], zipFormats=['pdf'], filters=dict(filterResult='warning',
+                     filterFormat='modern', filterPlatform='Facebook'))
+        self.profile.write_text(json.dumps(dict(schema='fbclid-profiles/v1', profiles=[
+            dict(name='сводка', profile=other), dict(name='B', profile=other)])))
+        cmd = ['--import-profiles', self.profile, '--on-conflict', 'merge']
+        self.cli(*cmd)
+        self.assertEqual(self.store.read_bytes(), original)
+        settings = ['--merge-setting', 'СВОДКА', 'redacted', 'saved',
+                    '--merge-setting', 'сводка', 'filterResult', 'incoming',
+                    '--merge-setting', 'Сводка', 'format', 'incoming']
+        for key in ('redacted', 'layout', 'fields', 'reportFields', 'zipFormats', 'filterPlatform', 'filterFormat'):
+            settings.extend(['--merge-setting', 'B', key, 'incoming'])
+        for lang in ('ru', 'en'):
+            preview = self.cli('--lang', lang, *cmd, *settings, '--compare')
+            self.assertIn('format = ' + ('из файла' if lang == 'ru' else 'incoming'), preview.stdout)
+            self.assertIn('redacted = ' + ('сохранено' if lang == 'ru' else 'saved'), preview.stdout)
+        self.cli(*cmd, *settings, code=2)
+        for args in (['--conflict', 'B', 'skip'], ['--select-profile', 'B'],
+                     ['--merge-setting', 'B', 'redacted', 'saved'],
+                     ['--merge-setting', 'B', 'format', 'wrong'],
+                     ['--merge-setting', 'B', 'schema', 'incoming']):
+            self.cli(*cmd, *settings, *args, '--yes', code=2)
+        self.assertEqual(self.store.read_bytes(), original)
+        self.cli(*cmd, *settings, '--yes')
+        a, b = json.loads(self.store.read_bytes())
+        self.assertEqual(a, dict(name='Сводка', profile=dict(saved, format='md',
+                         filters=dict(saved['filters'], filterResult='warning'))))
+        self.assertEqual(b['profile'], dict(other, format='csv', filters=dict(other['filters'], filterResult='')))
+        self.cli('--merge-setting', 'B', 'format', 'incoming', code=2)
+
     def test_transfer_options_and_long_names(self):
         name = 'x'*75 + '😀abc'
         self.cli('--save-named-profile', name)

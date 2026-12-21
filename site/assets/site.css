@@ -87,6 +87,7 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 #transferChoices summary {cursor:pointer;font-weight:600}
 #transferChoices .difference {margin-top:.5rem}
 #transferChoices .difference strong {display:block}
+#transferChoices .difference select {margin-top:.35rem;display:block}
 #transferChoices small:not([hidden]) {display:block;color:var(--os-muted,inherit)}
 #transferCount {font-weight:600}
 #localProfiles #conflictLabel[hidden] {display:none}

@@ -415,7 +415,16 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.click('#finishTransfer');
   assert.match(await page.innerText('#profileStatus'),/skipped/);
-  await page.click('#cancelTransfer');
+  await page.selectOption('#transferChoices .comparison > select','merge');
+  await page.selectOption('#transferChoices [data-setting="format"]','incoming');
+  await page.selectOption('#language','ru');
+  assert.equal(await page.inputValue('#transferChoices [data-setting="format"]'),'incoming');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  page.once('dialog',dialog=>dialog.accept());
+  await page.click('#finishTransfer');
+  await page.selectOption('#profileList',{label:'Summary'});
+  await page.click('#applyLocal');
+  assert.equal(await page.inputValue('#format'),'md');
   page.once('dialog',dialog=>dialog.accept());
   await page.click('#deleteLocal');
   assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);

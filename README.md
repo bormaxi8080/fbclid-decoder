@@ -488,7 +488,7 @@ Open **Export profiles**. **Download all profiles** still saves the entire colle
 
 Repeat `--select-profile` once per name. Without it, all profiles are included. Names are case-insensitive. An unknown name stops the command without writing changes. The `fbclid-profiles/v1` collection contains the actual saved names even in screenshot mode. It excludes input, results and unsaved changes. The single-profile controls remain available.
 
-Expand **Saved → incoming** to see the settings that differ. Choose a default action for matching names and override it under any selected match. Only replacements count toward confirmation.
+Expand **Saved → incoming** to see the settings that differ. Choose a default action for matching names and override it under any selected match. Replacements and merges that change saved settings require confirmation.
 
 In the CLI, `--compare` previews the selected import without writing. The example keeps both versions of Daily review, replaces Selected after confirmation and skips other matches. Remove `--compare` to apply it.
 
@@ -499,9 +499,20 @@ Use `--conflict NAME ACTION` at most once per selected match. Unknown, nonmatchi
 | Matching names | `--on-conflict` | Effect |
 |---|---|---|
 | Replace with confirmation | `replace` (default) | Ask before overwriting. Scripts must add `--yes`. |
+| Merge settings | `merge` | Keep the saved name and choose which settings to import. |
 | Skip matches | `skip` | Keep existing settings and add only new names. |
 | Keep both | `rename` | Give incoming copies the first available suffix, starting at ` (2)`. |
 | Cancel entire import | `error` | If this action applies to any match, import nothing. |
+
+#### Merge settings
+
+Choose **Merge settings**. For each difference, choose **Keep saved** (default) or **Use incoming**. Each list is taken as a whole. The three filters are independent. Unchanged profiles need no confirmation.
+
+    python3 fbclid_decoder_en.py --import-profiles fbclid-profiles.json --select-profile Summary --on-conflict merge --merge-setting Summary format incoming --merge-setting Summary redacted saved --compare
+
+This copies only the format. Remove `--compare` to apply and confirm, or add `--yes` for scripts. Use `--conflict Summary merge` to merge just that match under a different default policy. Repeat `--merge-setting NAME KEY SOURCE` at most once per key and matching profile. Choose `saved` or `incoming`. Omitted keys keep their saved values.
+
+Available keys are `redacted`, `format`, `layout`, `fields`, `reportFields`, `zipFormats`, `filterResult`, `filterPlatform` and `filterFormat`. Check `layout` when copying custom fields. Profiles in v1 always supply `redacted=true`.
 
 ### Export multiple formats in one run
 

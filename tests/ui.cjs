@@ -931,6 +931,41 @@ async function checkLocalProfiles() {
   assert.equal(run('profileChanges')(legacy,{...legacy,schema:'fbclid-export/v2',redacted:true}).length,0);
   get('language').value='ru';
   get('language').onchange();
+  const beforeMerge=stored;
+  const edited={...changed,format:'md',redacted:!changed.redacted,
+    filters:{...changed.filters,filterResult:changed.filters.filterResult?'':'clean'}};
+  await load({...incoming,profiles:[{name:'NEW',profile:edited},incoming.profiles[1]]});
+  choosePolicy('merge');
+  get('finishTransfer').onclick();
+  assert.equal(stored,beforeMerge);
+  assert.match(status.textContent,/Нет изменений/);
+  const source=key=>run('transfer.choices[0].controls.panel').children
+    .flatMap(node=>node.children).flatMap(node=>node.children).flatMap(node=>node.children)
+    .find(node=>node.dataset.setting===key);
+  for(const key of ['format','filterResult']) {
+    const control=source(key);
+    assert.equal(control.value,'saved');
+    control.value='incoming';
+    control.onchange();
+  }
+  override(0,'skip');
+  override(0,'merge');
+  get('language').value='en';
+  get('language').onchange();
+  assert.equal(source('redacted').value,'saved');
+  assert.equal(source('format').value,'incoming');
+  context.confirm=()=>false;
+  get('finishTransfer').onclick();
+  assert.equal(stored,beforeMerge);
+  context.confirm=message=>{assert.match(message,/\(1\)/);return true};
+  get('finishTransfer').onclick();
+  assert.deepEqual(JSON.parse(stored).find(e=>e.name==='New').profile,
+    {...edited,redacted:changed.redacted});
+  const merge=run('mergeSettings');
+  assert.equal(merge(legacy,edited,['format']).redacted,true);
+  assert.equal(merge({...edited,redacted:false},legacy,['redacted']).redacted,true);
+  get('language').value='ru';
+  get('language').onchange();
   stored='[{"name":"X","profile":{"input":"bad"}}]';
   run('refreshLocalProfiles()');
   assert.ok(get('saveLocal').disabled && !get('saveProfile').disabled);
