@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [1.18.0] — 2026-12-21
+
+- В новых PDF можно выделять, копировать и искать русский и английский текст. В текстовый слой входят только видимые обезличенные подписи и значения. Оформление OSINTech сохранено.
+
 ## [1.17.0] — 2026-12-21
 
 - Все обезличенные страницы отчёта OSINTech можно скачать одним PDF на языке интерфейса. На сайте и в автономном HTML файл создаётся локально.
@@ -121,7 +125,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.17.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.18.0...main
+[1.18.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.14.0...v1.15.0

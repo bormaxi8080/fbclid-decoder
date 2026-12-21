@@ -57,6 +57,8 @@ async function test(browser,url,width,scale) {
     const bytes=fs.readFileSync(await file.path());
     const raw=bytes.toString('latin1');
     assert.ok(raw.startsWith('%PDF-1.4'));
+    assert.match(raw,/\/ToUnicode \d+ 0 R/);
+    assert.equal(raw.match(/\n3 Tr\n/g).length,heights.length);
     assert.equal(raw.match(/\/Type \/Page /g).length,heights.length);
     assert.deepEqual(Array.from(raw.matchAll(/\/Subtype \/Image \/Width 1440 \/Height (\d+)/g),
       match=>Number(match[1])),heights);

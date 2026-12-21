@@ -227,7 +227,7 @@ assert.equal(get('url').value,'');
 // Check every text string passed to the renderer, including error rows.
 // The browser suite also compares real PNG bytes for different private inputs.
 const labels=[];
-const drawing=new Proxy({fillText(value){labels.push(value)}},{
+const drawing=new Proxy({fillText(value){labels.push(value)},measureText(value){return {width:value.length*12}}},{
   get(target,key){return target[key] || (()=>{});}
 });
 context.Path2D=class {};
@@ -258,7 +258,28 @@ context.Blob=Blob;
 context.TextEncoder=TextEncoder;
 async function checkArchive() {
   assert.ok(get('pdf').disabled);
-  const pdf=await run("pdfDocument(2,i=>({width:2,height:i+1,data:new Blob([Uint8Array.of(255,0,i)]),filter:'DCTDecode'}),()=>true,true)");
+  // Reconstruct the text via the PDF's own Unicode map, including the
+  // wordmark path. No private input may appear even with redaction off.
+  get('url').value=Array(20).fill(sample+'&secret=private-marker').concat('invalid').join('\n');
+  get('decode').onclick();
+  get('redact').checked=false;
+  get('redact').onchange();
+  context.canvas.toBlob=fn=>fn(new Blob([Uint8Array.of(255,0,1)],{type:'image/jpeg'}));
+  let pdf;
+  for(const ru of [false,true]) {
+    labels.length=0;
+    pdf=await run("pdfDocument(2,(i,font)=>renderPdfPage(canvas,pngSummary(current,i),"+ru+",'test',font),()=>true,"+ru+")");
+    const source=Buffer.from(await pdf.arrayBuffer()).toString('latin1');
+    const chars=new Map(Array.from(source.matchAll(/<([a-f0-9]{2})> <([a-f0-9]{4})>/g),
+      m=>[m[1],String.fromCharCode(parseInt(m[2],16))]));
+    const strings=Array.from(source.matchAll(/Tm <([a-f0-9]+)> Tj/g),
+      m=>m[1].match(/../g).map(code=>chars.get(code)).join(''));
+    assert.deepEqual(strings.filter(x=>x!=='OSINTech'),labels);
+    assert.equal(strings.filter(x=>x==='OSINTech').length,2);
+    assert.ok(strings.includes(ru?'Современный':'Modern') && strings.includes(ru?'Ошибка':'Error'));
+    assert.doesNotMatch(strings.join(' '),/private-marker|invalid|https:|IwY2x|AEM|app_id|payload_hex/);
+  }
+  get('clear').onclick();
   assert.equal(pdf.type,'application/pdf');
   const raw=Buffer.from(await pdf.arrayBuffer()).toString('latin1');
   assert.ok(raw.startsWith('%PDF-1.4'));
@@ -266,8 +287,9 @@ async function checkArchive() {
   assert.ok(raw.includes('/Kids [3 0 R 6 0 R]'));
   const xref=Number(raw.match(/startxref\n(\d+)\n%%EOF/)[1]);
   const lines=raw.slice(xref).split('\n');
-  assert.deepEqual(lines.slice(0,2),['xref','0 9']);
-  for(let id=1;id<=8;id++) {
+  const count=Number(lines[1].split(' ')[1]);
+  assert.ok(count>10 && raw.includes('/Size '+count+' '));
+  for(let id=1;id<count;id++) {
     const offset=Number(lines[id+2].slice(0,10));
     assert.ok(raw.startsWith(id+' 0 obj\n',offset));
   }
