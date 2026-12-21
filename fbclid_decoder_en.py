@@ -11,6 +11,8 @@ Use this offline tool for research, education or authorized digital forensics. A
 Decoded fields cannot establish a person’s identity, account ownership or who clicked a link. This independent project has no affiliation with or endorsement from Meta, Facebook or Instagram.
 """
 import argparse
+import os
+import tempfile
 import base64
 import json
 import re
@@ -302,9 +304,32 @@ Apache License
 """
 
 
+def redact(report):
+    def summary(item):
+        if 'error' in item:
+            return {'error': 'Invalid input'}
+        return {**{k: item[k] for k in ('platform', 'format', 'structure_valid')},
+                'field_count': len(item['fields']), 'warning_count': len(item['warnings'])}
+    return {'redacted': True, 'results': [summary(item) for item in report['results']]}
+
+
+def save_report(path, text):
+    # Replace the directory entry, never follow an existing output symlink.
+    with tempfile.NamedTemporaryFile(dir=os.path.dirname(os.path.abspath(path)),
+                                     mode='w', encoding='utf-8', delete=False) as temp:
+        try:
+            temp.write(text + '\n')
+            temp.close()
+            os.replace(temp.name, path)
+        finally:
+            if os.path.exists(temp.name):
+                os.unlink(temp.name)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('url',nargs='?'); p.add_argument('--example',action='store_true',help='Use a synthetic example URL'); p.add_argument('--json',action='store_true',help='Machine-readable JSON'); p.add_argument('--output','-o',help='Save output to file')
     p.add_argument('--license', action='store_true', help='Show attribution and Apache 2.0 terms offline')
+    p.add_argument('--redacted', action='store_true', help='Export structural summaries only')
     args=p.parse_args()
     if args.license:
         print(BUNDLED_LICENSE, end='')
@@ -312,7 +337,9 @@ def main():
     try:
         url=EXAMPLE if args.example else args.url or input('Full URL: ')
         result=decode_url(url)
-        if args.json: text=json.dumps(result,ensure_ascii=False,indent=2)
+        if args.redacted:
+            text=json.dumps(redact(result), indent=2)
+        elif args.json: text=json.dumps(result,ensure_ascii=False,indent=2)
         else:
             lines=['URL: '+result['url']]
             for r in result['results']:
@@ -323,9 +350,13 @@ def main():
                     else: lines.append(f'{k}: {json.dumps(v,ensure_ascii=False)}')
             text='\n'.join(lines)
         if args.output:
-            with open(args.output,'w',encoding='utf-8') as f: f.write(text+'\n')
+            if not args.redacted:
+                print('Warning: full reports can contain sensitive URLs and tokens.', file=sys.stderr)
+            save_report(args.output, text)
         else: print(text)
         return 0 if all(r.get('structure_valid') and not r.get('warnings') for r in result['results']) else 2
-    except (ValueError, OSError, EOFError) as exc: print(str(exc),file=sys.stderr); return 2
+    except (ValueError, OSError, EOFError) as exc:
+        print('Invalid input or output' if args.redacted else str(exc),file=sys.stderr)
+        return 2
 
 if __name__=='__main__': sys.exit(main())

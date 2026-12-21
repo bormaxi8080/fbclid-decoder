@@ -12,7 +12,7 @@ const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
 const results = cases.map(({ kind, value }) => {
   context.input = value;
   try {
-    return vm.runInContext(kind === 'url' ? 'decodeUrl(input)' : 'decodeToken(input)', context);
+    return vm.runInContext(kind === 'redact' ? 'redact(decodeUrl(input))' : kind === 'url' ? 'decodeUrl(input)' : 'decodeToken(input)', context);
   } catch (error) {
     return { error: error.message };
   }

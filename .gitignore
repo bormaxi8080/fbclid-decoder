@@ -48,3 +48,12 @@ Thumbs.db
 # Local agent state
 .agents/
 .codex/
+
+# Keep arbitrary custom names inside exports/ or reports/
+exports/
+reports/
+fbclid-result*
+*.report.*
+report.json
+urls.csv
+*.private.*

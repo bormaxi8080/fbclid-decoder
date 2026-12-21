@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-21
+
+- Protect report exports. Add redacted summaries, private CLI saves, export warnings and automated publication checks.
+
 ## [1.0.6] — 2026-12-21
 
 - Expand [TODO.md](TODO.md) into a roadmap for privacy safeguards, decoder features, release automation and the OSINTech GitHub Pages site.
@@ -30,7 +34,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.6...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.1.0...main
+[1.1.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.6...v1.1.0
 [1.0.6]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/bormaxi8080/fbclid-decoder/compare/v1.0.3...v1.0.4

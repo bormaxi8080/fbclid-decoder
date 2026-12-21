@@ -1,6 +1,6 @@
 # FBCLID Decoder roadmap
 
-**Privacy warning.** Current exports can retain complete URLs, click tokens and other sensitive fields. Review results before sharing them.
+**Privacy warning.** Full exports can retain complete URLs, click tokens and other sensitive fields. Review results before sharing them.
 
 Version targets are provisional. The website can be developed alongside the decoder. Finish the 1.1.0 privacy checks before publishing the interactive site. Later features can ship independently.
 
@@ -8,20 +8,18 @@ Version targets are provisional. The website can be developed alongside the deco
 
 ### Reports
 
-- [ ] Design a redacted export mode for both the offline HTML page and the CLI.
-- [ ] Exclude the source URL and complete token from all redacted output, including nested fields, errors and equivalent raw representations.
-- [ ] Warn before copying or saving a full report, so users can avoid accidental disclosure.
-- [ ] Limit access to saved reports where the platform permits it. Document browser download limitations.
-
-- [ ] Test both tools with synthetic URLs and tokens. Check that redacted reports omit the original values and their encoded forms, including on failure.
+- [x] Design a redacted export mode for both the offline HTML page and the CLI.
+- [x] Exclude the source URL and complete token from all redacted output, including nested fields, errors and equivalent raw representations.
+- [x] Warn before copying or saving a full report, so users can avoid accidental disclosure.
+- [x] Limit access to saved reports where the platform permits it. Document browser download limitations.
+- [x] Test both tools with synthetic URLs and tokens. Check that redacted reports omit the original values and their encoded forms, including on failure.
 
 ### Repository and CI
 
-- [ ] Expand Git exclusions for user reports beyond the existing filename patterns and export directory. Account for custom output paths.
-- [ ] Add an automated pre-publication check for sensitive or captured identifiers in examples, documentation and fixtures.
-
-- [ ] Run the Python and Node.js regression suite in GitHub Actions. Check that VERSION, the HTML version and the latest numbered CHANGELOG entry agree. Validate release tags against VERSION on tag builds.
-- [ ] Test the publication check with a deliberately flagged synthetic fixture and verify that it blocks publication without printing the identifier.
+- [x] Expand Git exclusions for user reports beyond the existing filename patterns and export directory. Account for custom output paths.
+- [x] Add an automated pre-publication check for sensitive or captured identifiers in examples, documentation and fixtures.
+- [x] Run the Python and Node.js regression suite in GitHub Actions. Check that VERSION, the HTML version and the latest numbered CHANGELOG entry agree. Validate release tags against VERSION on tag builds.
+- [x] Test the publication check with a deliberately flagged synthetic fixture and verify that it blocks publication without printing the identifier.
 
 ## 1.2.0 — Batch analysis and exports
 

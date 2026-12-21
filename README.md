@@ -477,7 +477,7 @@ Potential extensions include a versioned field registry, dataset-level statistic
 
 ## Privacy and limitations
 
-- Tokens and URLs can contain sensitive metadata. Local analysis avoids transmitting them to an online decoder, but command-line arguments may persist in shell history or be visible to local processes. Exported JSON retains the complete URL and token.
+- Tokens and URLs can contain sensitive metadata. Local analysis avoids transmitting them to an online decoder, but command-line arguments may persist in shell history or be visible to local processes. Full reports retain the complete URL and token. HTML exports default to a redacted summary. The on-screen inspector still shows raw data. Use `--redacted` for a CLI summary. Full `-o` writes warn on stderr. Shell redirection bypasses file safeguards. CLI saves replace the destination using a private temporary file (0600 on POSIX). Browsers control download permissions. Keep custom outputs outside the repository or in `exports/` and review staged files before committing.
 - The tools do not recover a person's name, account ID, IP address, physical location, or device identity. Unknown fields are not evidence that such data exists or can be recovered.
 - A timestamp is not necessarily the publication time of a post, the time a particular recipient opened a copied link, or the capture time of an archive.
 - Format evolution, incomplete tokens, unrecognized headers and fields, and alternative encodings may cause partial results or rejection.

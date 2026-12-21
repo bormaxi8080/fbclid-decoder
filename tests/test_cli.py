@@ -71,7 +71,7 @@ class CliTests(unittest.TestCase):
             result = self.run_cli(url, '--json', '--output', str(output))
             self.assertEqual(result.returncode, 2)
             self.assertEqual(result.stdout, '')
-            self.assertEqual(result.stderr, '')
+            self.assertIn('Warning:', result.stderr)
             report = json.loads(output.read_text(encoding='utf-8'))
         self.assertEqual(report, decode_url(url))
         self.assertTrue(report['results'][0]['structure_valid'])
