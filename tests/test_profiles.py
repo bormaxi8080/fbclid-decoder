@@ -128,6 +128,35 @@ class Profiles(unittest.TestCase):
         self.cli('--compare', code=2)
         self.cli('--conflict', 'B', 'replace', '--export-profiles', self.profile, code=2)
 
+    def test_merge_list_items(self):
+        self.cli('--save-named-profile', 'A', '--fields', 'platform,token', '--zip-formats', 'png,csv')
+        saved = json.loads(self.store.read_bytes())
+        saved[0]['profile'].update(fields=['platform', 'token'], reportFields=['format', 'platform'],
+                                   zipFormats=['png', 'csv'])
+        self.store.write_text(json.dumps(saved))
+        original = self.store.read_bytes()
+        other = dict(saved[0]['profile'], fields=['url', 'platform'], reportFields=['field_count', 'format'],
+                     zipFormats=['pdf', 'csv'])
+        self.profile.write_text(json.dumps(dict(schema='fbclid-profiles/v1', profiles=[dict(name='a', profile=other)])))
+        cmd = ['--import-profiles', self.profile, '--conflict', 'A', 'merge']
+        items = ['--merge-setting', 'a', 'fields', 'url,token',
+                 '--merge-setting', 'A', 'reportFields', 'none',
+                 '--merge-setting', 'A', 'zipFormats', 'pdf,csv,png']
+        for lang in ('en', 'ru'):
+            out = self.cli('--lang', lang, *cmd, *items, '--compare').stdout
+            self.assertIn('token, url', out)
+            self.assertIn('png, csv, pdf', out)
+            self.assertIn('Итог' if lang == 'ru' else 'Final', out)
+            for key, value in [('fields', 'url,url'), ('reportFields', 'token'), ('zipFormats', 'json'),
+                               ('fields', 'token,'), ('format', 'none')]:
+                self.cli('--lang', lang, *cmd, '--merge-setting', 'A', key, value, '--yes', code=2)
+        self.cli(*cmd, *items, code=2)
+        self.assertEqual(self.store.read_bytes(), original)
+        self.cli(*cmd, *items, '--yes')
+        result = json.loads(self.store.read_bytes())[0]['profile']
+        self.assertEqual(result, dict(saved[0]['profile'], fields=['token', 'url'], reportFields=[],
+                                      zipFormats=['png', 'csv', 'pdf']))
+
     def test_merge_settings_by_name(self):
         for name in ('Сводка', 'B'):
             self.cli('--save-named-profile', name, '--redacted', '--format', 'csv')

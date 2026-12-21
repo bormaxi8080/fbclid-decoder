@@ -31,6 +31,9 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #transferChoices summary {cursor:pointer;font-weight:600}
 #transferChoices .difference {margin-top:.5rem}
 #transferChoices .difference strong {display:block}
+#transferChoices .mergeItems {min-width:0;margin:.5rem 0;padding:.5rem;border:1px solid var(--os-border,#8888);border-radius:8px}
+#transferChoices .mergeItems legend {max-width:100%;overflow-wrap:anywhere}
+#transferChoices .mergeItems label {padding:.25rem 0}
 #transferChoices .difference select {margin-top:.35rem;display:block}
 #transferChoices small:not([hidden]) {display:block;color:var(--os-muted,inherit)}
 #transferCount {font-weight:600}
@@ -72,7 +75,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.7.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.8.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -173,7 +176,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.7.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.8.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -552,7 +555,12 @@ const messages = {
   transferMerge:['Merge settings','Объединить настройки'],
   mergeSaved:['Keep saved','Оставить сохранённое'],
   mergeIncoming:['Use incoming','Взять из файла'],
-  mergeCount:['Settings from file','Параметров из файла'],
+  mergeCount:['Changed settings','Изменено параметров'],
+  mergePick:['Choose items','Выбрать элементы'],
+  mergeBoth:['Both profiles','Оба профиля'],
+  mergeOnlySaved:['Saved only','Только сохранённый профиль'],
+  mergeOnlyIncoming:['Incoming only','Только из файла'],
+  mergeSettingsTitle:['Settings to merge','Настройки для объединения'],
   mergeUnchanged:['No changes to save.','Нет изменений для сохранения.'],
   transferMatches:['Matching names','Совпадений'],
   transferSkip:['Skip','Пропустить'],
@@ -1325,7 +1333,8 @@ function closeTransfer() {
   $('transfer').hidden=true;
   $('transferChoices').replaceChildren();
 }
-function profileChanges(saved,incoming) {
+const mergeLists=['fields','reportFields','zipFormats'];
+function profileChanges(saved,incoming,merge=false) {
   const ru=$('language').value==='ru';
   const settings=p=>[
     ['redacted',ru?'Обезличивание':'Redaction',p.redacted!==false?(ru?'Вкл.':'On'):(ru?'Выкл.':'Off')],
@@ -1343,16 +1352,44 @@ function profileChanges(saved,incoming) {
   ];
   const after=settings(incoming);
   return settings(saved).flatMap(([key,label,value],i)=>
-    value===after[i][2]?[]:[[key,label,value || '—',after[i][2] || '—']]);
+    value===after[i][2] && !(merge && mergeLists.includes(key) && value)?[]:[[key,label,value || '—',after[i][2] || '—']]);
 }
 function mergeSettings(saved,incoming,take) {
   const result={...saved,schema:'fbclid-export/v2',redacted:saved.redacted!==false,filters:{...saved.filters}};
-  for(const key of take) {
-    if(Object.hasOwn(profileFiltersAllowed,key)) result.filters[key]=incoming.filters[key];
+  for(const [key,choice] of take) {
+    if(Array.isArray(choice)) result[key]=choice;
+    else if(Object.hasOwn(profileFiltersAllowed,key)) result.filters[key]=incoming.filters[key];
     else if(key==='redacted') result.redacted=incoming.redacted!==false;
     else result[key]=incoming[key];
   }
   return result;
+}
+function mergeItems(line,key,label,saved,incoming,selected,onchange) {
+  const group=el('fieldset',null,line);
+  group.className='mergeItems';
+  const legend=el('legend',null,group);
+  const items=[...new Set([...saved,...incoming])];
+  const controls=[];
+  const update=()=>{
+    const values=controls.filter(input=>input.checked).map(input=>input.value);
+    legend.textContent=label+' · '+values.length+' / '+items.length;
+    return values;
+  };
+  for(const item of items) {
+    const row=el('label',null,group);
+    const input=el('input',null,row);
+    input.type='checkbox';
+    input.value=item;
+    input.checked=selected.includes(item);
+    input.onchange=()=>onchange(update());
+    controls.push(input);
+    const text=key==='zipFormats'?zipLabels[item]:fullFields[item][$('language').value==='ru'?1:0];
+    const caption=el('span',text,row);
+    const origin=saved.includes(item)?(incoming.includes(item)?'mergeBoth':'mergeOnlySaved'):'mergeOnlyIncoming';
+    el('small',tr(origin),caption);
+  }
+  update();
+  return group;
 }
 function conflictControls(row) {
   const panel=el('div',null,row);
@@ -1369,7 +1406,7 @@ function conflictControls(row) {
   });
   select.value='';
   select.onchange=changeTransfer;
-  const take=new Set();
+  const take=new Map(),settings=new Map();
   let renderedLanguage,merging;
   return {panel,select,take,render(title,saved,incoming,merge){
     const language=$('language').value || 'en';
@@ -1380,26 +1417,43 @@ function conflictControls(row) {
     select.setAttribute('aria-label',tr('actionFor')+' '+title);
     const labels=['inheritPolicy','transferReplace','transferMerge','transferSkip','transferRename','cancelImport'];
     options.forEach((option,i)=>option.textContent=tr(labels[i]));
-    const changes=profileChanges(saved,incoming);
+    const changes=profileChanges(saved,incoming,merge);
     details.hidden=!changes.length;
     identical.hidden=!!changes.length;
     identical.textContent=changes.length?'':tr('identical');
-    summary.textContent=tr('compareTitle')+' ('+changes.length+')';
+    summary.textContent=tr(merge?'mergeSettingsTitle':'compareTitle')+' ('+changes.length+')';
     body.replaceChildren();
     for(const [key,label,before,after] of changes) {
       const line=el('div',null,body);
       line.className='difference';
       el('strong',label,line);
-      el('span',before+' → '+after,line);
+      el('span',before===after?before:before+' → '+after,line);
       if(!merge) continue;
       const source=el('select',null,line);
       source.dataset.setting=key;
       source.setAttribute('aria-label',title+' · '+label);
       el('option',tr('mergeSaved'),source).value='saved';
       el('option',tr('mergeIncoming'),source).value='incoming';
-      source.value=take.has(key)?'incoming':'saved';
+      if(!settings.has(key)) settings.set(key,{mode:'saved',items:saved[key]});
+      const state=settings.get(key);
+      let group;
+      const choose=values=>{
+        state.items=values;
+        if(JSON.stringify(values)===JSON.stringify(saved[key])) take.delete(key);
+        else take.set(key,values);
+        changeTransfer();
+      };
+      if(mergeLists.includes(key)) {
+        el('option',tr('mergePick'),source).value='custom';
+        group=mergeItems(line,key,label,saved[key],incoming[key],state.items,choose);
+        group.hidden=state.mode!=='custom';
+      }
+      source.value=state.mode;
       source.onchange=()=>{
-        if(source.value==='incoming') take.add(key);
+        state.mode=source.value;
+        if(group) group.hidden=source.value!=='custom';
+        if(source.value==='custom') return choose(state.items);
+        if(source.value==='incoming' && before!==after) take.set(key,'incoming');
         else take.delete(key);
         changeTransfer();
       };

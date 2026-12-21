@@ -404,6 +404,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.equal(await page.inputValue('#format'),'csv');
   const changed=JSON.parse(collection);
   changed.profiles[0].profile.format='md';
+  changed.profiles[0].profile.zipFormats=['pdf','png'];
   await page.setInputFiles('#profilesFile',{name:'changed.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify(changed))});
   await page.click('#transferChoices summary');
@@ -417,8 +418,12 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.match(await page.innerText('#profileStatus'),/skipped/);
   await page.selectOption('#transferChoices .comparison > select','merge');
   await page.selectOption('#transferChoices [data-setting="format"]','incoming');
+  await page.selectOption('#transferChoices [data-setting="zipFormats"]','custom');
+  const pdfItem='#transferChoices .mergeItems input[value="pdf"]';
+  await page.check(pdfItem);
   await page.selectOption('#language','ru');
   assert.equal(await page.inputValue('#transferChoices [data-setting="format"]'),'incoming');
+  assert.ok(await page.isChecked(pdfItem));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   page.once('dialog',dialog=>dialog.accept());
   await page.click('#finishTransfer');

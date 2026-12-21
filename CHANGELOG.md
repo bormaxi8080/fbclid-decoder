@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.8.0] — 2026-12-22
+
+- Choose individual fields, redacted report fields and ZIP formats from either profile during a merge. In the CLI, pass comma-separated items or `none` to `--merge-setting` and preview the result with `--compare`.
+
 ## [2.7.0] — 2026-12-21
 
 - Merge matching profiles in the browser and CLI. Choose saved or incoming values for individual settings, including each filter. The CLI accepts `merge` and repeatable `--merge-setting NAME KEY SOURCE`.
@@ -201,7 +205,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.7.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.8.0...main
+[2.8.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.4.0...v2.5.0

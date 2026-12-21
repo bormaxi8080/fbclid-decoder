@@ -106,3 +106,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.5.0 — Support selective profile transfers and matching-name policies in both interfaces. Test collisions, partial selections, long names, cancellation and both languages.
 - [x] 2.6.0 — Compare profile settings and resolve individual conflicts. Test mixed actions, cancellation, read-only previews and both languages.
 - [x] 2.7.0 — Merge profile settings individually. Test both languages, previews, cancellation, legacy redaction and independent filters.
+- [x] 2.8.0 — Support merging individual list items. Test mixed sources, empty lists, invalid choices, language switching and previews.

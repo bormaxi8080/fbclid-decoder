@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.7.0'
+VERSION = '2.8.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -1189,10 +1189,26 @@ def profile_changes(saved, incoming, ru):
             for key, label in MERGE_SETTINGS.items() if before[key] != after[key]}
 
 
+MERGE_LISTS = ('fields', 'reportFields', 'zipFormats')
+
+
+def merge_selection(source, saved, incoming, ru):
+    # Follow the browser order, including items present in both profiles only once.
+    available = dict.fromkeys(saved + incoming)
+    items = [] if source == 'none' else [item.strip() for item in source.split(',')]
+    selected = set(items)
+    if len(items) != len(selected) or not selected.issubset(available):
+        raise ReportError('Для --merge-setting укажите уникальные элементы из этих двух списков или none.'
+                          if ru else 'For --merge-setting choose unique items from the two lists or none.')
+    return [item for item in available if item in selected]
+
+
 def merge_settings(saved, incoming, sources):
     result = dict(saved, filters=saved['filters'].copy())
     for key, source in sources.items():
-        if source == 'incoming':
+        if isinstance(source, list):
+            result[key] = source
+        elif source == 'incoming':
             if key in PROFILE_FILTERS:
                 result['filters'][key] = incoming['filters'][key]
             else:
@@ -1221,7 +1237,13 @@ def plan_import(profiles, incoming, args, ru):
             raise ReportError('Для --merge-setting выберите совпадение с действием merge.' if ru else
                               '--merge-setting requires a selected matching profile with action merge.')
         sources = choices.setdefault(key, {})
-        if setting not in MERGE_SETTINGS or source not in ('saved', 'incoming') or setting in sources:
+        if setting not in MERGE_SETTINGS or setting in sources:
+            raise ReportError('Для --merge-setting укажите допустимый параметр один раз для каждого профиля.'
+                              if ru else 'Use each valid --merge-setting key once per profile.')
+        if setting in MERGE_LISTS and source not in ('saved', 'incoming'):
+            source = merge_selection(source, profiles[key]['profile'][setting],
+                                     incoming[key]['profile'][setting], ru)
+        elif source not in ('saved', 'incoming'):
             raise ReportError('Для --merge-setting укажите параметр один раз и выберите saved или incoming.'
                               if ru else 'Use each valid --merge-setting key once per profile with saved or incoming.')
         sources[setting] = source
@@ -1244,13 +1266,18 @@ def plan_import(profiles, incoming, args, ru):
             if changes:
                 print('  ' + title, file=output)
                 for setting, change in changes.items():
-                    if action == 'merge':
+                    if action == 'merge' and not isinstance(sources.get(setting), list):
                         take = sources.get(setting) == 'incoming'
                         origin = ('из файла' if ru else 'incoming') if take else ('сохранено' if ru else 'saved')
                         change = f'{change} [{setting} = {origin}]'
                     print('  ' + change, file=output)
             else:
                 print('  Настройки совпадают' if ru else '  Identical settings', file=output)
+            for setting, selection in sources.items():
+                if isinstance(selection, list):
+                    label = MERGE_SETTINGS[setting][ru]
+                    target = ', '.join(selection) or '—'
+                    print(f'  Итог ({label}): {target}' if ru else f'  Final ({label}): {target}', file=output)
             if action == 'error':
                 blocked = True
                 continue
@@ -1531,8 +1558,11 @@ def cli_parser(ru):
     manager.add_argument('--merge-setting', action='append', nargs=3,
                          metavar=(name, 'ПАРАМЕТР', 'ИСТОЧНИК') if ru else (name, 'KEY', 'SOURCE'),
                          help=(('Для merge выберите saved (сохранённое, по умолчанию) или incoming (из файла). '
-                                'Повторите для других параметров. ' if ru else
-                                'For merge choose saved (default) or incoming. Repeat for other settings. ')
+                                'Для fields, reportFields, zipFormats также доступны элементы через запятую '
+                                'из обоих списков или none для очистки. Повторите для других параметров. ' if ru else
+                                'For merge choose saved (default) or incoming. For fields, reportFields and '
+                                'zipFormats also accept comma-separated items from either list or none to clear. '
+                                'Repeat for other settings. ')
                                + ', '.join(MERGE_SETTINGS)))
     manager.add_argument('--on-conflict', choices=tuple(CONFLICT_ACTIONS),
                          help='При совпадении имён пропустить, создать копию, объединить, заменить с подтверждением '
