@@ -60,7 +60,7 @@ class CliTests(unittest.TestCase):
     def test_warning_exit_status_preserves_json(self):
         result = self.run_cli(EXAMPLE + '!', '--json')
         self.assertEqual(result.returncode, 2)
-        self.assertEqual(result.stderr, '')
+        self.assertIn('Warning:', result.stderr)
         report = json.loads(result.stdout)
         token = report['results'][0]
         self.assertTrue(token['structure_valid'])
@@ -142,7 +142,10 @@ class CliTests(unittest.TestCase):
                 run = self.run_cli('--lang', lang, mode, stdin=url + '\n')
                 self.assertEqual(run.returncode, 2)
                 self.assertEqual(run.stdout, expected.stdout)
-                self.assertEqual(run.stderr, '')
+                if mode == '--json':
+                    self.assertIn('Warning:' if lang == 'en' else 'Предупреждение:', run.stderr)
+                else:
+                    self.assertEqual(run.stderr, '')
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'data.json'
             run = self.run_cli('--lang=ru', url, '--json', '-o', str(path))
@@ -184,7 +187,7 @@ class CliTests(unittest.TestCase):
             run = self.run_cli('--lang', lang, '--json', '--result', 'clean', mixed)
             self.assertEqual(run.returncode, 2)
             self.assertEqual(json.loads(run.stdout), {**decode_url(EXAMPLE), 'url': ''})
-            self.assertEqual(run.stderr, '')
+            self.assertIn('Warning:' if lang == 'en' else 'Предупреждение:', run.stderr)
             safe = self.run_cli('--lang', lang, '--result', 'error', '--redacted', mixed)
             self.assertEqual(json.loads(safe.stdout),
                              {'redacted': True, 'results': [{'error': 'Invalid input'}]})

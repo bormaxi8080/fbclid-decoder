@@ -100,6 +100,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.ok(await page.isDisabled('#zip'));
   assert.ok(await page.isDisabled('#pdf'));
   assert.ok(await page.isDisabled('#png'));
+  assert.ok(!await page.isChecked('#redact'));
   requests.length=0;
   await ctx.setOffline(true);
   for(const theme of ['light','dark']){
@@ -111,6 +112,14 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('button, select, nav a, #exports label'))
       .filter(el=>el.getClientRects().length && el.getBoundingClientRect().height<44).map(el=>el.id||el.textContent)),[]);
     const sample=await page.inputValue('#url');
+    if(width===1280 && scale===100 && theme==='light') {
+      await page.click('#previewToggle');
+      assert.match(await page.innerText('#previewStatus'),/Confidential/);
+      const height=await page.locator('#previewCanvas').evaluate(c=>c.height);
+      page.once('dialog', dialog=>dialog.accept());
+      assert.deepEqual(await png(height,'fbclid-confidential.png'),await previewBytes());
+      await page.click('#previewToggle');
+    }
     await page.fill('#url',sample+'&padding='+'x'.repeat(4000));
     await page.click('#decode');
     assert.equal(await page.locator('#out section').count(),1);
@@ -185,7 +194,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     }
     await page.selectOption('#layout','custom');
     assert.equal(await page.locator('#choices input:enabled').count(),5);
-    assert.equal(await page.locator('#choices input:disabled').count(),6);
+    assert.equal(await page.locator('#choices input:disabled').count(),13);
     await page.click('#noColumns');
     assert.ok(await page.isDisabled('#save') && await page.isDisabled('#copy'));
     await page.check('#choices input[value=platform]');
@@ -221,6 +230,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     if(checkPng) {
       await page.uncheck('#redact');
       await page.click('#allColumns');
+      await page.check('#redact');
       await page.selectOption('#source','txt');
       const replacement=sample.replace('example.com','other.example').replace('UYB','UAB');
       assert.notEqual(sample.split('=')[1],replacement.split('=')[1]);

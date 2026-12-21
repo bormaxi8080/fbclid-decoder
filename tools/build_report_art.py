@@ -25,8 +25,7 @@ def artwork(fonts):
         });
     """])
     data = bytearray(Image.open(io.BytesIO(png)).convert('RGB').tobytes())
-    alphabet = (' 0123456789/.:·—' + ''.join(map(chr, range(65, 91))) +
-                ''.join(map(chr, range(97, 123))) + ''.join(map(chr, range(1040, 1104))) + 'Ёё')
+    alphabet = ('·—' + ''.join(map(chr, range(32, 127))) + ''.join(map(chr, range(1040, 1104))) + 'Ёё')
     for size, style in [(24, '-Bold'), (27, ''), (44, '-Bold'), (60, '-Bold')]:
         font = ImageFont.truetype(str(fonts / ('DejaVuSans' + style + '.ttf')), size)
         # Only titles, values and counts use the two large sizes.

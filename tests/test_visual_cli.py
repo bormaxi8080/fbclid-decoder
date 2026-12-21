@@ -41,24 +41,64 @@ class VisualCLI(unittest.TestCase):
         self.assertNotIn('Traceback', result.stderr)
         return result.stderr
 
+    def test_confidential_default_and_selected_fields(self):
+        for lang in ('en', 'ru'):
+            prefix = self.root / lang
+            args = ['--lang', lang, '--format', 'json,csv,markdown,png,pdf,zip',
+                    '--zip-formats', 'json,csv,markdown,png,pdf', '-o', prefix]
+            warning = self.cli(EXAMPLE, *args)
+            self.assertIn('Warning:' if lang == 'en' else 'Предупреждение:', warning)
+            with zipfile.ZipFile(prefix.with_suffix('.zip')) as archive:
+                self.assertIsNone(archive.testzip())
+                for ext in ('png', 'pdf'):
+                    self.assertEqual(archive.read('fbclid-confidential.'+ext), prefix.with_suffix('.'+ext).read_bytes())
+                for ext in ('json', 'csv', 'md'):
+                    for data in (archive.read('fbclid-confidential.'+ext), prefix.with_suffix('.'+ext).read_bytes()):
+                        self.assertIn(b'2024', data)
+                        self.assertIn(b'IwY2', data)
+                row = json.loads(archive.read('fbclid-confidential.json'))[0]
+                self.assertEqual(row['url'], EXAMPLE)
+                self.assertFalse(row['redacted'])
+                self.assertTrue(row['app_ids'] and row['timestamps'] and row['payload_hex'] and row['aem'])
+                labels = pdf_text(archive.read('fbclid-confidential.pdf'))
+                self.assertIn('CONFIDENTIAL' if lang == 'en' else 'КОНФИДЕНЦИАЛЬНО', labels)
+                self.assertIn(EXAMPLE, ''.join(labels))
+            self.cli(EXAMPLE+'&fbclid=omit-me', *args, '--result', 'clean',
+                     '--fields', 'token,url', code=2)
+            with zipfile.ZipFile(prefix.with_suffix('.zip')) as archive:
+                row = json.loads(archive.read('fbclid-confidential.json'))[0]
+                self.assertEqual(row['url'], '')
+                self.assertNotIn('fields', row)
+                labels = ''.join(pdf_text(archive.read('fbclid-confidential.pdf')))
+                self.assertNotRegex(labels, 'omit-me|app_id|2024')
+                self.assertIn(EXAMPLE.split('=')[1], labels)
+
+    def test_confidential_continuations(self):
+        url = EXAMPLE + '&note=' + 'x'*4000 + 'last-marker'
+        self.cli(url, '--fields', 'url', '--zip-formats', 'json,pdf,png', '-o', self.dest)
+        with zipfile.ZipFile(self.dest) as archive:
+            self.assertEqual(len(json.loads(archive.read('fbclid-confidential.json'))), 1)
+            self.assertIn('fbclid-confidential-2-of-2.png', archive.namelist())
+            self.assertIn('last-marker', ''.join(pdf_text(archive.read('fbclid-confidential.pdf'))))
+
     def test_cards_and_redaction(self):
         for lang in ('ru', 'en'):
-            args = ['--lang', lang, '--example', '--format', 'png', '-o', self.dest]
+            args = ['--redacted', '--lang', lang, '--example', '--format', 'png', '-o', self.dest]
             self.assertEqual(self.cli(*args), '')
             png = self.dest.read_bytes()
             self.assertEqual(png[:8], b'\x89PNG\r\n\x1a\n')
             self.assertEqual(struct.unpack('>II', png[16:24]), (1440, 810))
-            self.cli(*args, '--redacted')
-            self.assertEqual(self.dest.read_bytes(), png)
+            self.cli(*args[1:])
+            self.assertNotEqual(self.dest.read_bytes(), png)
             self.cli(EXAMPLE.replace('example.com', 'secret.example'), '--lang', lang,
-                     '--format', 'zip', '-o', self.dest)
+                     '--redacted', '--format', 'zip', '-o', self.dest)
             with zipfile.ZipFile(self.dest) as archive:
                 self.assertEqual(archive.namelist(), ['fbclid-redacted.png'])
                 self.assertEqual(archive.read(archive.namelist()[0]), png)
 
     def test_subset_pdf_zip_and_png(self):
         for lang in ('en', 'ru'):
-            args = ['--input', self.source, '--lang', lang, '--result', 'recognized',
+            args = ['--redacted', '--input', self.source, '--lang', lang, '--result', 'recognized',
                     '--platform', 'facebook', '--token-format', 'modern',
                     '--fields', 'format,warning_count', '-o', self.dest]
             self.assertEqual(self.cli(*args, '--format', 'pdf', '--pages', '5, 1–2, 2', code=2), '')
@@ -84,7 +124,7 @@ class VisualCLI(unittest.TestCase):
 
     def test_zip_formats_share_pages_and_redaction(self):
         for lang in ('en', 'ru'):
-            args = ['--input', self.source, '--lang', lang, '--result', 'recognized',
+            args = ['--redacted', '--input', self.source, '--lang', lang, '--result', 'recognized',
                     '--platform', 'facebook', '--token-format', 'modern', '--fields', 'format',
                     '--pages', '5, 1–2, 2', '-o', self.dest]
             self.cli(*args, '--format', 'pdf', code=2)
@@ -107,7 +147,7 @@ class VisualCLI(unittest.TestCase):
                 self.assertEqual([int(line.split('|')[0]) for line in text[2].splitlines()[2:]], expected)
 
     def test_text_zip_and_invalid_zip_options(self):
-        self.cli('--input', self.source, '--format', 'zip', '--zip-formats', 'json,markdown',
+        self.cli('--redacted', '--input', self.source, '--format', 'zip', '--zip-formats', 'json,markdown',
                  '--result', 'error', '--pages', 'even', '-o', self.dest, code=2)
         with zipfile.ZipFile(self.dest) as z:
             self.assertEqual(z.namelist(), ['fbclid-redacted.json', 'fbclid-redacted.md'])
@@ -117,7 +157,7 @@ class VisualCLI(unittest.TestCase):
         original = self.dest.read_bytes()
         for lang in ('en', 'ru'):
             for args in (['zip'], ['json,'], ['pdf,pdf'], ['csv', '--format', 'json'],
-                         ['json', '--fields', 'url'], ['json', '--pages', '2']):
+                         ['json', '--redacted', '--fields', 'url'], ['json', '--pages', '2']):
                 error = self.cli('--lang', lang, '--example', '--zip-formats', *args, '-o', self.dest, code=2)
                 self.assertEqual(bool(re.search('[а-яА-Я]', error)), lang == 'ru')
                 self.assertEqual(self.dest.read_bytes(), original)
@@ -127,7 +167,7 @@ class VisualCLI(unittest.TestCase):
         self.dest.write_bytes(b'original')
         for lang in ('ru', 'en'):
             for options in (['--pages', '1–2'], ['--pages', '0'], ['--pages', '3-1'],
-                            ['--pages', 'even'], ['--result', 'error'], ['--fields', 'url,token']):
+                            ['--pages', 'even'], ['--result', 'error'], ['--redacted', '--fields', 'url,token']):
                 error = self.cli('--lang', lang, '--example', '--format', 'png', '-o', self.dest,
                                  *options, code=2)
                 self.assertRegex(error, '[А-Яа-я]' if lang == 'ru' else '[a-z]')
@@ -139,7 +179,7 @@ class VisualCLI(unittest.TestCase):
     def test_all_formats_share_filtered_redacted_rows(self):
         for lang in ('ru', 'en'):
             prefix = self.root / lang
-            err = self.cli('--lang', lang, '--input', self.source, '--result', 'clean',
+            err = self.cli('--redacted', '--lang', lang, '--input', self.source, '--result', 'clean',
                            '--platform', 'Facebook', '--token-format', 'modern',
                            '--format', 'json,csv,markdown', '--format', 'png,pdf,zip',
                            '--fields', 'format,field_count', '--pages', 'even', '-o', prefix, code=2)
@@ -168,7 +208,7 @@ class VisualCLI(unittest.TestCase):
         for args in (['--format', 'json,pdf', '--pages', '3'],
                      ['--format', 'json,zip', '--result', 'error'],
                      ['--format', 'json,csv', '--redacted', '--fields', 'url'],
-                     ['--format', 'json,png', '--fields', 'token'],
+                     ['--format', 'json,png', '--redacted', '--fields', 'token'],
                      ['--format', 'json,json'], ['--format', 'json,,pdf']):
             self.assertTrue(self.cli('--example', *args, '-o', self.dest, code=2))
             self.assertEqual(existing.read_bytes(), b'original')

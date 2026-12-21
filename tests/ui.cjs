@@ -17,7 +17,9 @@ class Element {
 const elements = new Map(Array.from(page.matchAll(/ id="([^"]+)"/g),m=>[m[1],new Element()]));
 const get = key=>elements.get(key);
 get('exports').dataset.version=page.match(/id="exports" data-version="([0-9.]+)"/)[1];
-get('redact').checked=true;
+assert.match(page,/<input id="redact" [^>]*>/);
+assert.doesNotMatch(page.match(/<input id="redact" [^>]*>/)[0],/checked/);
+get('redact').checked=false;
 const document = {querySelectorAll:()=>[],getElementById:get, documentElement:{}, createElement:()=>new Element()};
 const context = vm.createContext({document, URL, atob, confirm:()=>false});
 const run = code=>vm.runInContext(code,context);
@@ -43,6 +45,7 @@ get('decode').onclick();
 assert.equal(get('copy').disabled,true);
 assert.match(JSON.stringify(get('out')),/Введите/);
 get('clear').onclick();
+get('redact').checked=true;
 assert.equal(get('out').childElementCount,0);
 
 const sample=run('EXAMPLE');
@@ -87,6 +90,7 @@ assert.ok(run('exportText()').includes('"\'=1+2|""<tag>"'));
 
 // Custom exports always contain CLI metadata and only the selected columns.
 get('clear').onclick();
+get('redact').checked=true;
 get('layout').value='custom';
 get('layout').onchange();
 get('example').onclick();
@@ -102,7 +106,7 @@ get('url').value=sample+'&fbclid=bad\ninvalid';
 get('decode').onclick();
 const metadata=['row','token_index','status','error','version','utc','redacted','basis'];
 const summary=['platform','format','structure_valid','field_count','warning_count'];
-const sensitive=['url','token','fields','warnings','trailer','aem'];
+const sensitive=['url','token','fields','warnings','trailer','aem','header','epoch','payload_hex','authenticity_verified','app_ids','timestamps','diagnostic'];
 assert.deepEqual([...run('selectedFields()')],summary);
 get('noColumns').onclick();
 assert.ok(get('save').disabled && get('copy').disabled);
@@ -145,6 +149,7 @@ get('redact').checked=false;
 get('redact').onchange();
 get('allColumns').onclick();
 assert.deepEqual([...run('selectedFields()')],[...summary,...sensitive]);
+get('redact').checked=true;
 get('clear').onclick();
 assert.equal(get('layout').value,'standard');
 assert.ok(get('redact').checked && get('columns').hidden);
@@ -236,7 +241,7 @@ get('language').value='ru';
 get('url').value=sample+'&secret=private-marker\ninvalid\n'+sample+'!';
 get('decode').onclick();
 assert.equal(get('png').disabled,false);
-get('redact').checked=false;
+get('redact').checked=true;
 get('redact').onchange();
 run("drawSummary(canvas,pngSummary(current,0),true,$('exports').dataset.version)");
 assert.ok(labels.includes('ОБЕЗЛИЧЕНО') && labels.includes('Ошибка'));
@@ -420,10 +425,10 @@ context.TextEncoder=TextEncoder;
 async function checkArchive() {
   assert.ok(get('pdf').disabled);
   // Reconstruct the text via the PDF's own Unicode map, including the
-  // wordmark path. No private input may appear even with redaction off.
+  // wordmark path. No private input may appear with redaction on.
   get('url').value=Array(40).fill(sample+'&secret=private-marker').concat('invalid').join('\n');
   get('decode').onclick();
-  get('redact').checked=false;
+  get('redact').checked=true;
   get('redact').onchange();
   context.canvas.toBlob=fn=>fn(new Blob([Uint8Array.of(255,0,1)],{type:'image/jpeg'}));
   assert.deepEqual(Array.from(run('exportPages')),[0,1,2]);
@@ -578,17 +583,23 @@ async function checkProfiles() {
   context.download=originalDownload;
   assert.equal(context.filename,'fbclid-export-profile.json');
   const raw=await context.saved.text();
-  assert.doesNotMatch(raw,/https|IwY2|payload|private-marker|redact|pageRanges|2024/);
+  assert.doesNotMatch(raw,/https|IwY2|payload|private-marker|pageRanges|2024/);
   const profile=JSON.parse(raw);
   assert.deepEqual(profile.fields,['format','token']);
   get('clear').onclick();
   get('language').value='en';
   get('language').onchange();
-  get('redact').checked=false;
+  assert.equal(profile.redacted,false);
+  await load(context.saved);
+  assert.equal(get('redact').checked,false);
+  assert.match(get('profileStatus').textContent,/Redaction is off/);
+  assert.deepEqual(JSON.parse(run('JSON.stringify(exportProfile())')),profile);
+  get('redact').checked=true;
+  context.confirm=()=>false;
   await load(context.saved);
   assert.ok(get('redact').checked);
   assert.match(get('profileStatus').textContent,/Sensitive fields/);
-  assert.deepEqual(JSON.parse(run('JSON.stringify(exportProfile())')),profile);
+  assert.deepEqual(JSON.parse(run('JSON.stringify(exportProfile())')),{...profile,redacted:true});
   get('url').value='invalid\n'+sample;
   get('url').oninput();
   get('decode').onclick();
@@ -623,4 +634,53 @@ async function checkProfiles() {
   assert.equal(get('profileStatus').textContent,'');
   assert.equal(get('zipTypes').textContent,'PNG');
 }
-checkArchive().then(checkProfiles).catch(error=>{console.error(error);process.exitCode=1});
+async function checkConfidential() {
+  get('clear').onclick();
+  get('redact').checked=false;
+  get('redact').onchange();
+  get('url').value=sample+'&fbclid=omit-me';
+  get('decode').onclick();
+  filter('clean');
+  const original=run('download'), create=document.createElement;
+  run("download=(blob,name)=>{globalThis.saved=blob;globalThis.filename=name}");
+  document.createElement=()=>context.canvas;
+  context.confirm=()=>false;
+  context.saved=null;
+  for(const id of ['png','pdf','zip']) {
+    await get(id).onclick();
+    assert.equal(context.saved,null);
+  }
+  context.confirm=()=>true;
+  get('allZip').onclick();
+  labels.length=0;
+  await get('zip').onclick();
+  assert.equal(context.filename,'fbclid-confidential.zip');
+  assert.ok(labels.includes('КОНФИДЕНЦИАЛЬНО'));
+  assert.ok(labels.join('').includes(sample.split('=')[1]));
+  assert.doesNotMatch(labels.join(''),/omit-me/);
+  require('node:child_process').execFileSync('python3',['-c',`
+import io, sys, json, zipfile
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as z:
+    assert z.testzip() is None
+    assert z.namelist()==['fbclid-confidential.'+ext for ext in ('json','csv','md','pdf','png')]
+    row=json.loads(z.read(z.namelist()[0]))[0]
+    assert not row['redacted'] and row['app_ids'] and row['timestamps'] and row['payload_hex']
+    for name in z.namelist()[:3]:
+        assert b'IwY2' in z.read(name) and b'omit-me' not in z.read(name)
+`],{input:Buffer.from(await context.saved.arrayBuffer())});
+  document.createElement=create;
+  get('layout').value='custom';
+  run("markColumns(['token'])");
+  labels.length=0;
+  get('previewToggle').onclick();
+  assert.match(labels.join(''),/IwY2/);
+  assert.doesNotMatch(labels.join(''),/app_id|2024|https/);
+  labels.length=0;
+  screen(true);
+  assert.match(labels.join(''),/ОБЕЗЛИЧЕНО/);
+  assert.doesNotMatch(labels.join(''),/IwY2|app_id|2024|https/);
+  get('clear').onclick();
+  screen(false);
+  context.download=original;
+}
+checkArchive().then(checkConfidential).then(checkProfiles).catch(error=>{console.error(error);process.exitCode=1});
