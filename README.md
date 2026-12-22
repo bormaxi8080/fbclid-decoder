@@ -813,7 +813,26 @@ For reproducible evidence handling:
 6. Document alternative explanations, including copied, replayed or modified URLs.
 7. Separate directly observed bytes from derived values and inferred semantics in any published report.
 
-Potential extensions include a versioned field registry, dataset-level statistics, additional URL artifact parsers, and evidence export to analytical storage such as Parquet or DuckDB. These are proposed extensions, not currently implemented features.
+### Reproducible DFIR packages
+
+Open **DFIR package · SHA-256 and transformation log** and choose **Download DFIR package (ZIP)**. Optionally enter a source label and set the acquisition time in the timeline settings. Use HTTPS or a browser with Web Crypto support for local files.
+
+```bash
+python3 fbclid_decoder_en.py --dfir --input links.html --source-label "Archive 42" --collected-at 2026-10-14T08:12:13Z -o case.zip
+python3 fbclid_decoder_en.py --verify-dfir case.zip
+python3 fbclid_decoder_en.py --dfir --input links.html --redacted -o summary.zip
+```
+
+**Full packages include the entire input**, even unrelated text and other CSV columns. Only package material you can store securely. DFIR always runs URL context analysis with its extraction limits, independently of report fields and page selection. Reset active filters first. The CLI accepts one UTF-8 file, a URL, standard input or `--example`. Use the .csv extension for a table with a single `url` column among its columns. Treat the source as untrusted data.
+
+- `source.bin` holds the original bytes, including any UTF-8 BOM and line endings. Pasted or edited input uses the UTF-8 bytes of the current text.
+- `metadata.json` records schema `fbclid-dfir-v1`, decoder and knowledge base versions, input format, privacy and review flags, source size and SHA-256. The label and ISO 8601 collection time with offset are user supplied. Unspecified values are null. Paths and automatic wall-clock times are omitted.
+- `report.json` contains the URL context report. `transformations.json` logs reading, URL extraction, per-link normalization steps, parent references and token decoding status in execution order.
+- `SHA256SUMS` covers all other members. **Redact exports**, screenshot mode or `--redacted` produces an aggregate package without source bytes, source digest, label, collection time or individual records. You need the separately preserved original to repeat the analysis.
+
+Keep the ZIP SHA-256 shown after download or printed to stderr in a separate trusted record. Compare it with the digest printed by `--verify-dfir`, which checks the expected members and their hashes without extracting them. Internal checksums alone cannot establish provenance or authenticity. To reproduce the ZIP, use the same decoder version, input bytes, text or CSV mode, label, acquisition time and privacy setting. For a CSV replay, give a copy of `source.bin` a .csv extension. ZIP dates are fixed at 1980-01-01 for reproducibility.
+
+A successful CLI operation exits with 0. Errors return 2. If there are links but extraction is incomplete or a token needs review, the CLI saves the package with `review_required: true` and returns 2. Without a usable URL it writes no package.
 
 ## Privacy and limitations
 

@@ -44,6 +44,51 @@ if (page.includes('./assets/decoder.js')) {
   assert.doesNotMatch(js,/sessionStorage|indexedDB|fetch\(|XMLHttpRequest|sendBeacon|document\.cookie|location\./);
   run(js);
 } else run(inline(page));
+if(process.argv[3]==='--dfir') {
+  Object.assign(context,{Blob,TextEncoder,TextDecoder,crypto:require('node:crypto').webcrypto});
+  const {safe,label,collected,name,raw,edit,screen}=JSON.parse(fs.readFileSync(0,'utf8'));
+  run('download=(blob,name)=>{globalThis.saved=blob;globalThis.filename=name}');
+  const file=new Blob([Buffer.from(raw,'base64')]);
+  file.name=name;
+  get('file').files=[file];
+  get('file').onchange().then(async()=>{
+    get('sourceLabel').value=label;
+    get('collectedAt').value=collected;
+    if(edit) {
+      get('url').value=edit;
+      get('url').oninput();
+    }
+    get('language').value='ru';
+    get('language').onchange();
+    const btn=get('dfirSave');
+    assert.ok(!btn.disabled);
+    assert.match(get('dfirNote').textContent,/исходный материал/);
+    await btn.onclick();
+    assert.ok(!context.saved);
+    if(screen) {
+      get('screenMode').checked=true;
+      get('screenMode').onchange();
+    } else {
+      get('redact').checked=safe;
+      get('redact').onchange();
+    }
+    if(safe) assert.equal(get('sourceLabel').value,'');
+    context.confirm=()=>true;
+    const pending=btn.onclick();
+    get('filterResult').value='warning';
+    get('filterResult').onchange();
+    await pending;
+    assert.ok(!context.saved && btn.disabled);
+    get('resetFilters').onclick();
+    await btn.onclick();
+    assert.ok(context.saved,get('dfirStatus').textContent);
+    assert.equal(context.filename,safe?'fbclid-dfir-redacted.zip':'fbclid-dfir.zip');
+    const bytes=Buffer.from(await context.saved.arrayBuffer());
+    assert.ok(get('dfirStatus').textContent.endsWith(require('node:crypto').createHash('sha256').update(bytes).digest('hex')));
+    process.stdout.write(bytes);
+  }).catch(error=>{console.error(error);process.exitCode=1});
+  return;
+}
 if(process.argv[3]==='--collection-roundtrip') {
   context.Blob=Blob;
   let stored=null;

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.44.0] — 2026-12-22
+
+- Build reproducible DFIR ZIP packages in the browser and CLI (--dfir). Include input bytes, provenance, decoder and knowledge versions, a URL report, transformation log and SHA-256 checksums. Support redacted summaries and offline verification with --verify-dfir.
+
 ## [2.43.0] — 2026-12-22
 
 - Extract URL context from text, HTML, CSV and encoded nested links offline in the web decoder and CLI (--url-context). Preserve original and normalized links, parent relationships and repeated UTM values. Add filtered JSON and redacted summaries.
@@ -349,7 +353,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.43.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.44.0...main
+[2.44.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.43.0...v2.44.0
 [2.43.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.42.0...v2.43.0
 [2.42.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.41.0...v2.42.0
 [2.41.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.40.0...v2.41.0

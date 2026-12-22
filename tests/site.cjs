@@ -124,6 +124,16 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     await page.waitForSelector('#contextBody li',{state:'attached'});
     assert.match(await page.textContent('#contextBody'),/utm_source = offline/);
     assert.equal(await page.locator('#contextBody img, #contextBody a').count(),0);
+    await page.click('#dfir > summary');
+    const ready=page.waitForEvent('download');
+    page.once('dialog', dialog=>dialog.accept());
+    await page.click('#dfirSave');
+    const archive=await ready;
+    assert.equal(archive.suggestedFilename(),'fbclid-dfir.zip');
+    const bytes=fs.readFileSync(await archive.path());
+    assert.ok(bytes.includes(Buffer.from(html)));
+    assert.ok((await page.textContent('#dfirStatus')).endsWith(createHash('sha256').update(bytes).digest('hex')));
+    await page.click('#dfir > summary');
     await page.click('#clear');
     assert.ok(!await page.isChecked('#contextMode'));
   }

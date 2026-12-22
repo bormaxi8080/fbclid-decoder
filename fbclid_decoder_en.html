@@ -11,7 +11,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:.75rem 0}
 .filter-grid label {display:grid;gap:.35rem;min-width:0;margin:0}
 .filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
-#columns,#reportFields,#zipFormats,#profiles,#urlContext,#anomalies,#correlations,#unknownResearch,#knowledge,#timeSettings,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
+#columns,#reportFields,#zipFormats,#profiles,#dfir,#urlContext,#anomalies,#correlations,#unknownResearch,#knowledge,#timeSettings,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
 .field-grid {display:grid;column-gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));max-height:24rem;overflow:auto;margin:.5rem 0;padding:.2rem}
 .field-grid>small {grid-column:1/-1;color:var(--os-muted,inherit);margin-bottom:.35rem}
@@ -20,7 +20,8 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #unknownResearch code {display:block;white-space:normal;max-height:12rem;overflow:auto;padding:.5rem 0}
 #correlationResults .correlationCounts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.4rem 1rem}
 #correlations details {margin:.65rem 0}
-#urlContext {overflow-wrap:anywhere}
+#dfir,#urlContext {overflow-wrap:anywhere}
+#sourceLabel {max-width:100%;box-sizing:border-box}
 #urlContext details {margin:.75rem 0}
 #urlContext code {display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-height:9rem;overflow:auto;padding:.45rem 0}
 #anomalies ul,#correlations ul {padding-inline-start:1.35rem;max-height:22rem;overflow:auto}
@@ -122,7 +123,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.43.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.44.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -264,7 +265,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.43.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.44.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -347,6 +348,15 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="В PDF можно выделять, копировать и искать текст.">You can select, copy and search text in the PDF.</small>
 <span id="pageStatus" role="status"></span>
 </div>
+<details id="dfir">
+<summary data-ru="Пакет DFIR · SHA-256 и журнал преобразований">DFIR package · SHA-256 and transformation log</summary>
+<p data-ru="Расширенный анализ всех ссылок. Выбор полей и страниц отчёта здесь не применяется. Время сбора можно указать в блоке хронологии.">Runs URL analysis on all links. Report field and page selections do not apply. Set optional collection time in the timeline settings.</p>
+<label id="dfirSource"><span data-ru="Метка источника (необязательно)">Source label (optional)</span>
+<input id="sourceLabel" type="text" maxlength="256" autocomplete="off" spellcheck="false"></label>
+<p id="dfirNote" class="warn"></p>
+<button id="dfirSave" type="button" data-ru="Скачать пакет DFIR (ZIP)" disabled>Download DFIR package (ZIP)</button>
+<p id="dfirStatus" role="status"></p>
+</details>
 <details id="urlContext" hidden>
 <summary id="contextTitle"></summary>
 <div id="contextBody"></div>
@@ -1838,7 +1848,7 @@ function changeReportFields() {
 $('allReport').onclick=()=>reportControls.select(Object.keys(summaryFields));
 $('noReport').onclick=()=>reportControls.select([]);
 // Keep private input out of the textarea, including when a new file finishes loading.
-let privateInput='';
+let privateInput='',originalBytes=null;
 const screenMode=()=>$('screenMode').checked;
 const redacting=()=>screenMode() || $('redact').checked;
 const readInput=()=>screenMode()?privateInput:$('url').value;
@@ -1854,7 +1864,8 @@ function syncScreen() {
   if(active) $('redact').checked=true;
   $('redact').disabled=active;
 }
-function setInput(text) {
+function setInput(text,bytes=null) {
+  originalBytes=bytes;
   privateInput=screenMode()?text:'';
   $('url').value=screenMode()?'':text;
   syncScreen();
@@ -1873,6 +1884,7 @@ function selectedFields() {
   return orderedKeys(allowedFields(),profileOrder?.fields).filter(key=>controls.get(key).input.checked);
 }
 function syncColumns(refreshPages=false) {
+  syncDfir();
   unknownPrivacy();
   const safe=redacting();
   $('contextPrivacy').textContent=contextLabel(safe?'safe':'raw');
@@ -2490,7 +2502,7 @@ $('unknownSave').onclick=()=>{
   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'fbclid-unknown.json');
 };
 function applyFilters(page=0) {
-  if(!decoded) return;
+  if(!decoded) {syncDfir();return}
   const values=filters.map(input=>input.value);
   const active=values.some(Boolean);
   const withheld=updateContext(active?item=>matchesResult(item,...values):null);
@@ -2662,6 +2674,7 @@ function invalidate() {
   $('previewZoom').checked=false;
   reset();
   contextHint();
+  syncDfir();
 }
 $('screenMode').onchange=()=>{
   if(!screenMode() && privateInput && !confirm(tr('reveal'))) {
@@ -2669,10 +2682,11 @@ $('screenMode').onchange=()=>{
     return;
   }
   resetLocalSelection();
-  setInput(screenMode()?$('url').value:privateInput);
+  setInput(screenMode()?$('url').value:privateInput,originalBytes);
   translate();
 };
 $('language').onchange=translate;
+$('collectedAt').oninput=syncDfir;
 for(const id of ['collectedAt','timeZone']) $(id).onchange=()=>{
   updateTimeOptions();
   if(decoded) applyFilters($('pngPage').value);
@@ -2694,6 +2708,7 @@ $('clear').onclick=()=>{
   showProfileStatus('');
   $('format').value='json';
   $('contextMode').checked=false;
+  $('sourceLabel').value='';
   setInput('');$('source').value='txt';
   $('layout').value='standard';
   invalidate();
@@ -2713,6 +2728,7 @@ $('url').onbeforeinput=$('url').ondrop=event=>{
   if(screenMode()) event.preventDefault();
 };
 $('url').oninput=()=>{
+  originalBytes=null;
   if(screenMode()) $('url').value='';
   invalidate();
 };
@@ -2724,11 +2740,12 @@ $('file').onchange=async()=>{
   invalidate();
   const ticket=revision;
   try {
-    const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
     if(ticket!==revision) return;
     $('source').value=/\.csv$/i.test(file.name)?'csv':'txt';
     if(/\.html?$/i.test(file.name)) $('contextMode').checked=true;
-    setInput(text);
+    setInput(text,bytes);
     syncColumns();
     invalidate();
     render();
@@ -3333,6 +3350,110 @@ $('profileFile').onchange=async()=>{
     applyProfile(profile);
   }
 };
+// Canonical UTF-8 JSON and stored ZIP entries keep repeated exports byte-identical.
+function dfirJson(value) {
+  const json=JSON.stringify(value,(_,item)=>{
+    if(!item || typeof item!=='object' || Array.isArray(item)) return item;
+    return Object.fromEntries(Object.keys(item).sort().map(k=>[k,item[k]]));
+  });
+  return new TextEncoder().encode(json+'\n');
+}
+async function dfirHash(data) {
+  const digest=await globalThis.crypto.subtle.digest('SHA-256',data);
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function dfirPackage(raw,csv,label,collected,safe,active) {
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(raw).replace(/\r\n?/g,'\n');
+  const rows=csv?csvUrls(text):text.split('\n');
+  const input=extractContext(rows),{links,state}=input;
+  if(!links.length) throw Error('none');
+  const version=$('exports').dataset.version;
+  const report=contextReport(input,null,safe,version);
+  const review=state.truncated || !!state.invalid || links.some(link=>
+    link.results.some(item=>!item.structure_valid || item.warnings.length));
+  const meta={schema:'fbclid-dfir-v1',decoder:version,knowledge:KNOWLEDGE.version,
+    analysis:report.schema,redacted:safe,review_required:review,input_format:csv?'csv':'text'};
+  const log=[{action:csv?'read_csv_url':'read_lines',encoding:'utf-8'},{action:'extract_http',...state}];
+  const files=[];
+  let sums='';
+  async function add(name,data) {
+    const hash=await dfirHash(data);
+    sums+=hash+'  '+name+'\n';
+    files.push({name,make:()=>new Blob([data])});
+    return hash;
+  }
+  if(!safe) {
+    meta.source={label,collected_at:collected,size:raw.length,sha256:await add('source.bin',raw)};
+    log[0].bom=raw[0]===239 && raw[1]===187 && raw[2]===191;
+    log[0].normalize_cr=raw.includes(13);
+    for(const {id,row,parent,steps,results} of links) {
+      log.push({action:'normalize_url',id,row,parent,steps});
+      results.forEach((item,i)=>log.push({action:'decode_fbclid',id,token_index:i+1,
+        status:item.error?'error':item.warnings.length?'warning':'ok'}));
+    }
+  } else {
+    log.push({action:'decode_fbclid',count:report.summary.tokens},{action:'redact_to_totals'});
+  }
+  if(!active()) return;
+  await add('metadata.json',dfirJson(meta));
+  await add('report.json',dfirJson(report));
+  await add('transformations.json',dfirJson(log));
+  files.push({name:'SHA256SUMS',make:()=>new Blob([sums])});
+  const blob=await zipArchive(files,active,true);
+  if(!blob || !active()) return;
+  return {blob,review,hash:await dfirHash(await blob.arrayBuffer())};
+}
+
+let dfirTicket=0;
+const dfirText={
+  full:['The ZIP includes the entire input, including unrelated text and columns.',
+        'В ZIP войдёт весь исходный материал, включая посторонний текст и столбцы.'],
+  safe:['Only totals and technical metadata. No original input, input hash, label or collection time.',
+        'Только счётчики и технические сведения. Исходник, его хеш, метка и время сбора исключены.'],
+  filtered:['Reset the report filters to package the complete input.','Сбросьте фильтры отчёта для упаковки всего ввода.'],
+  crypto:['SHA-256 is unavailable. Use HTTPS or the offline CLI.','SHA-256 недоступен. Используйте HTTPS или автономный CLI.'],
+  working:['Preparing package…','Создание пакета…'],
+  error:['Could not create the DFIR package.','Не удалось создать пакет DFIR.'],
+  review:['Review warnings and extraction completeness.','Проверьте предупреждения и полноту разбора.']
+};
+const dfirLabel=key=>dfirText[key][$('language').value==='ru'?1:0];
+function syncDfir() {
+  dfirTicket++;
+  const safe=redacting(),filtered=filters.some(f=>f.value);
+  $('dfirSource').hidden=safe;
+  if(safe) $('sourceLabel').value='';
+  $('dfirNote').textContent=dfirLabel(filtered?'filtered':safe?'safe':'full');
+  $('dfirSave').disabled=filtered || !readInput();
+  $('dfirStatus').textContent='';
+}
+$('sourceLabel').oninput=syncDfir;
+$('dfirSave').onclick=async()=>{
+  const safe=redacting(),status=$('dfirStatus');
+  if(filters.some(f=>f.value) || !readInput()) return;
+  if(!globalThis.crypto?.subtle) {status.textContent=dfirLabel('crypto');return}
+  const collected=safe?null:$('collectedAt').value?.trim()||null;
+  const label=safe?null:$('sourceLabel').value?.trim()||null;
+  try {timeOptions(collected,'UTC')}
+  catch {status.textContent=timeLabel('badDate');return}
+  if(!safe && !confirm(dfirLabel('full')+' '+tr('confirm'))) return;
+  const ticket=++dfirTicket;
+  const active=()=>ticket===dfirTicket && safe===redacting() && !filters.some(f=>f.value);
+  $('dfirSave').disabled=true;
+  status.textContent=dfirLabel('working');
+  try {
+    const raw=originalBytes || new TextEncoder().encode(readInput());
+    const result=await dfirPackage(raw,$('source').value==='csv',label,collected,safe,active);
+    if(!result || !active()) return;
+    download(result.blob,safe?'fbclid-dfir-redacted.zip':'fbclid-dfir.zip');
+    status.textContent=(result.review?dfirLabel('review')+' ':'')+'SHA-256 '+result.hash;
+  } catch(e) {
+    if(active()) status.textContent=e.message==='none'?contextLabel('none'):
+      e.message==='csvError'?tr('csvError'):dfirLabel('error');
+  } finally {
+    if(active()) $('dfirSave').disabled=false;
+  }
+};
+
 function download(blob,name) {
   const url=URL.createObjectURL(blob);
   const a=el('a',null);
@@ -3797,7 +3918,7 @@ function reportArchive(rows,selected,keys,types,makePage,makePdf,active,sheets) 
   return zipArchive(files,active);
 }
 
-async function zipArchive(files,active) {
+async function zipArchive(files,active,privateMode=false) {
   if(files.length>=0xffff) throw Error('zipLimit');
   const parts=[],directory=[];
   let offset=0,length=0;
@@ -3816,6 +3937,7 @@ async function zipArchive(files,active) {
     }
     const header=zipHeader(false,name,blob.size,checksum,offset);
     const entry=zipHeader(true,name,blob.size,checksum,offset);
+    if(privateMode) new DataView(entry.buffer).setUint32(38,0o600<<16,true);
     offset+=header.length+blob.size;
     length+=entry.length;
     parts.push(header,blob);
