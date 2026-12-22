@@ -88,7 +88,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.16.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.17.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -189,7 +189,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.16.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.17.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -582,8 +582,8 @@ const messages = {
   redoOrder:['Redo','Повторить'],
   resetOrder:['Reset order','Сбросить порядок'],
   dragItem:['Drag to reorder','Перетащить для смены порядка'],
-  dragHint:['Drag ⠿ or use ↑ and ↓ to reorder selected items. Undo with Ctrl/Cmd+Z and redo with Ctrl/Cmd+Shift+Z.',
-    'Перетаскивайте отмеченные элементы за ⠿ или используйте ↑ и ↓. Ctrl/Cmd+Z отменяет изменение, Ctrl/Cmd+Shift+Z повторяет его.'],
+  dragHint:['Drag ⠿ or use ↑ and ↓. Press Alt+↑ or Alt+↓ to move the focused checked item. Undo with Ctrl/Cmd+Z and redo with Ctrl/Cmd+Shift+Z.',
+    'Перетаскивайте за ⠿ или используйте ↑ и ↓. Для перемещения отмеченного элемента в фокусе нажмите Alt+↑ или Alt+↓. Ctrl/Cmd+Z отменяет изменение, Ctrl/Cmd+Shift+Z повторяет его.'],
   moveEarlier:['Move up','Переместить выше'],
   moveLater:['Move down','Переместить ниже'],
   mergePick:['Choose items','Выбрать элементы'],
@@ -685,19 +685,30 @@ function moved(keys,index,target) {
   return next;
 }
 function orderActions(row,input,viewport,selectedRows,move) {
+  function step(delta,focus) {
+    const rows=selectedRows(), index=rows.indexOf(row), target=index+delta;
+    if(index<0 || target<0 || target>=rows.length) return;
+    move(target);
+    (focus.disabled?input:focus).focus?.();
+  }
   function arrow(delta) {
     const button=el('button',delta<0?'↑':'↓',row);
     button.type='button';
     button.dataset.move=delta<0?'up':'down';
-    button.onclick=()=>{
-      const rows=selectedRows(), index=rows.indexOf(row), target=index+delta;
-      if(index<0 || target<0 || target>=rows.length) return;
-      move(target);
-      (button.disabled?input:button).focus?.();
-    };
+    button.setAttribute('aria-keyshortcuts',delta<0?'Alt+ArrowUp':'Alt+ArrowDown');
+    button.onclick=()=>step(delta,button);
     return button;
   }
   const up=arrow(-1),down=arrow(1);
+  row.onkeydown=event=>{
+    if(event.defaultPrevented || event.isComposing || cancelDrag || !event.altKey ||
+       event.ctrlKey || event.metaKey || event.shiftKey || !input.checked || input.disabled) return;
+    if(event.target!==input && event.target!==up && event.target!==down) return;
+    const button=event.key==='ArrowUp'?up:event.key==='ArrowDown'?down:null;
+    if(!button || button.disabled) return;
+    event.preventDefault();
+    step(button===up?-1:1,event.target);
+  };
   const handle=el('span','⠿',row);
   handle.className='dragHandle';
   handle.setAttribute('aria-hidden','true');
@@ -717,6 +728,7 @@ function orderActions(row,input,viewport,selectedRows,move) {
     for(const button of [up,down]) {
       button.title=tr(button===up?'moveEarlier':'moveLater')+' · '+text;
       button.setAttribute('aria-label',button.title);
+      button.title+=button===up?' (Alt+↑)':' (Alt+↓)';
     }
   }};
 }

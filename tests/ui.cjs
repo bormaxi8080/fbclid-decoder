@@ -16,6 +16,9 @@ class Element {
 }
 const elements = new Map(Array.from(page.matchAll(/ id="([^"]+)"/g),m=>[m[1],new Element()]));
 const get = key=>elements.get(key);
+function altMove({row,input,item},key,options={},handled=true) {
+  shortcut(row,{target:input||item,key,code:key,ctrlKey:false,altKey:true,...options},handled);
+}
 function shortcut(scope,options={},handled=true) {
   let prevented=false;
   scope.onkeydown({key:'z',code:'KeyZ',ctrlKey:true,metaKey:false,target:scope,
@@ -1001,6 +1004,9 @@ async function checkLocalProfiles() {
   assert.ok(itemRow('fields','token').up.disabled);
   assert.ok(itemRow('fields','url').down.disabled);
   assert.ok(itemRow('fields','platform').handle.hidden);
+  altMove(itemRow('fields','platform'),'ArrowDown',{},false);
+  altMove(itemRow('fields','token'),'ArrowUp',{},false);
+  altMove(itemRow('fields','url'),'ArrowDown',{},false);
   const bounds=(top,bottom)=>({left:0,right:300,top,bottom});
   get('transferChoices').getBoundingClientRect=()=>bounds(0,400);
   context.innerHeight=500;
@@ -1056,7 +1062,7 @@ async function checkLocalProfiles() {
   assert.ok(mergeReset.disabled);
   assert.ok(itemRow('zipFormats','csv').up.disabled);
   assert.ok(itemRow('zipFormats','png').down.disabled);
-  itemRow('zipFormats','png').up.onclick();
+  altMove(itemRow('zipFormats','png'),'ArrowUp');
   itemRow('zipFormats','png').up.onclick();
   drag('zipFormats',['png','csv','pdf'],2,0);
   pick('fields','incoming');
@@ -1080,7 +1086,7 @@ async function checkLocalProfiles() {
   assert.ok(itemRow('fields','url').item.checked);
   assert.ok(itemRow('fields','url').up.disabled);
   shortcut(mergeScope('reportFields'));
-  itemRow('reportFields','format').down.onclick();
+  altMove(itemRow('reportFields','format'),'ArrowDown');
   assert.ok(mergeButton('reportFields','redo').disabled);
   for(const [key,value] of [['reportFields','platform'],['zipFormats','csv']]) {
     toggle(key,value);
@@ -1115,6 +1121,13 @@ async function checkLocalProfiles() {
   get('allZip').onclick();
   drag('controls',summary,1,0,'escape');
   assert.deepEqual([...run('selectedFields()')],summary);
+  const formatRow=run("controls.get('format')");
+  for(const options of [{altKey:false},{ctrlKey:true},{metaKey:true},{shiftKey:true},
+      {defaultPrevented:true},{isComposing:true},{target:get('url')}])
+    altMove(formatRow,'ArrowUp',options,false);
+  altMove(formatRow,'ArrowLeft',{},false);
+  altMove(run("controls.get('token')"),'ArrowDown',{},false);
+  assert.ok(get('undoOrder-fields').disabled);
   drag('controls',summary,1,0);
   drag('reportControls',summary,4,0);
   drag('zipControls',['json','csv','md','pdf','png'],3,0);
@@ -1125,7 +1138,8 @@ async function checkLocalProfiles() {
   get('language').value='en';
   get('language').onchange();
   assert.match(run("controls.get('format').actions.down.title"),/Move down/);
-  run("zipControls.get('png').actions.up.onclick();reportControls.get('warning_count').actions.down.onclick()");
+  altMove(run("zipControls.get('png')"),'ArrowUp');
+  altMove(run("reportControls.get('warning_count')"),'ArrowDown');
   const normal=JSON.parse(run('JSON.stringify(exportProfile())'));
   assert.deepEqual(normal.fields,['format','platform',...summary.slice(2)]);
   assert.deepEqual(normal.reportFields,['platform','warning_count','format','structure_valid','field_count']);
@@ -1163,7 +1177,7 @@ async function checkLocalProfiles() {
   assert.deepEqual([...run('exportPages')],[1]);
   for(const list of ['fields','reportFields','zipFormats']) assert.ok(get('resetOrder-'+list).disabled);
   get('undoOrder-fields').onclick();
-  run("controls.get('format').actions.down.onclick()");
+  altMove(formatRow,'ArrowDown',{target:formatRow.actions.down});
   assert.ok(get('redoOrder-fields').disabled);
   for(const [key,group,map,first] of [
     ['fields','Columns','controls','platform'],

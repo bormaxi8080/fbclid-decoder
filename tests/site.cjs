@@ -206,6 +206,13 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     assert.equal(await page.locator('#choices input:enabled').count(),5);
     assert.equal(await page.locator('#choices input:disabled').count(),13);
     const orderRow=(id,key)=>page.locator('#'+id+' > .ordered').filter({has:page.locator('input[value="'+key+'"]')});
+    const formatInput=orderRow('choices','format').locator('input');
+    await formatInput.focus();
+    await page.keyboard.press('Alt+ArrowUp');
+    assert.ok(await orderRow('choices','format').locator('[data-move=up]').isDisabled());
+    assert.ok(await formatInput.evaluate(el=>el===document.activeElement));
+    await page.keyboard.press('Alt+ArrowDown');
+    assert.ok(await orderRow('choices','platform').locator('[data-move=up]').isDisabled());
     if(scale===100) {
       const source=orderRow('choices','format').locator('.dragHandle');
       await source.evaluate(el=>el.scrollIntoView({block:'center'}));
@@ -489,7 +496,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     assert.ok(await pdfRow.locator('[data-move="up"]').isDisabled());
     await pdfRow.locator('[data-move="down"]').click();
   }
-  await pdfRow.locator('[data-move="up"]').click();
+  await page.focus(pdfItem);
+  await page.keyboard.press('Alt+ArrowUp');
+  assert.ok(await page.locator(pdfItem).evaluate(el=>el===document.activeElement));
   await page.selectOption('#language','ru');
   assert.equal(await page.inputValue('#transferChoices [data-setting="format"]'),'incoming');
   assert.ok(await page.isChecked(pdfItem));
