@@ -279,7 +279,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       const original=await checkedOrder();
       assert.equal(await page.inputValue('#choices .pageStep'),'5');
       await page.selectOption('#choices .pageStep','3');
-      assert.equal(await page.inputValue('#zipChoices .pageStep'),'3');
+      assert.equal(await page.inputValue('#reportChoices .pageStep'),'3');
+      assert.equal(await page.inputValue('#zipChoices .pageStep'),'5');
       await formatInput.focus();
       await page.keyboard.press('Alt+PageDown');
       assert.equal((await checkedOrder()).indexOf('format'),original.indexOf('format')+3);
@@ -424,7 +425,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   }
   assert.equal(page.url(),initial);
   assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
-  const stepKey='fbclid-decoder:page-step:v1';
+  const stepKey='fbclid-decoder:page-step:v2:fields';
+  const zipStepKey='fbclid-decoder:page-step:v2:zipFormats';
   const storedKeys=()=>page.evaluate(()=>Object.keys(localStorage).concat(Object.keys(sessionStorage)));
   const customStep=width===1280 && scale===100;
   assert.deepEqual(await storedKeys(),customStep?[stepKey]:[]);
@@ -453,7 +455,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
   await ctx.setOffline(false);
   await page.reload();
-  assert.equal(await page.inputValue('#zipChoices .pageStep'),customStep?'3':'5');
+  assert.equal(await page.inputValue('#choices .pageStep'),customStep?'3':'5');
+  assert.equal(await page.inputValue('#zipChoices .pageStep'),'5');
   await page.click('#clear');
   await page.locator('#profiles').evaluate(el=>el.open=true);
   await page.selectOption('#profileList',{label:'Summary'});
@@ -517,7 +520,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   }
   const mergeStep='#transferChoices .mergeItems:not([hidden]) .pageStep';
   await page.selectOption(mergeStep,'1');
-  assert.equal(await page.inputValue('#choices .pageStep'),'1');
+  assert.equal(await page.inputValue('#choices .pageStep'),customStep?'3':'5');
+  assert.equal(await page.inputValue('#zipChoices .pageStep'),'1');
   await page.focus(pdfItem);
   await page.keyboard.press('Alt+PageUp');
   assert.ok(await pdfRow.locator('[data-move="up"]').isDisabled());
@@ -548,13 +552,20 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.equal(await page.textContent('#zipTypes'),'PDF, PNG');
   page.once('dialog',dialog=>dialog.accept());
   await page.click('#deleteLocal');
-  assert.deepEqual(await storedKeys(),[stepKey]);
+  assert.deepEqual((await storedKeys()).sort(),customStep?[stepKey,zipStepKey]:[zipStepKey]);
   await page.reload();
-  assert.equal(await page.inputValue('#choices .pageStep'),'1');
+  assert.equal(await page.inputValue('#choices .pageStep'),customStep?'3':'5');
+  assert.equal(await page.inputValue('#zipChoices .pageStep'),'1');
   await page.click('#example');
   await page.locator('#zipFormats').evaluate(el=>el.open=true);
   await page.click('#allZip');
   await page.selectOption('#zipChoices .pageStep','5');
+  assert.deepEqual(await storedKeys(),customStep?[stepKey]:[]);
+  if(customStep) {
+    await page.selectOption('#layout','custom');
+    await page.click('#allColumns');
+    await page.selectOption('#choices .pageStep','5');
+  }
   assert.deepEqual(await storedKeys(),[]);
   assert.deepEqual(errors,[]);
   await ctx.close();

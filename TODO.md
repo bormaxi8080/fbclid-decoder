@@ -120,3 +120,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.19.0 — Add five-position keyboard moves to export and merge lists. Test focus, short lists, undo and redo.
 - [x] 2.20.0 — Add a shared keyboard step selector and test custom moves, language changes, boundaries and undo.
 - [x] 2.21.0 — Persist the keyboard step locally. Test reloads, invalid values, blocked storage and profile isolation.
+- [x] 2.22.0 — Separate field and ZIP steps. Test migration, reloads, independent resets and storage failures.

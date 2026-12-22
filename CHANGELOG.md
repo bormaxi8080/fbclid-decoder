@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.22.0] — 2026-12-22
+
+- Set separate Alt+PageUp and Alt+PageDown steps for fields and ZIP formats. The browser remembers both for export and profile merges. An existing shared step initializes both settings.
+
 ## [2.21.0] — 2026-12-22
 
 - The browser remembers the Alt+PageUp and Alt+PageDown step across sessions, separately from export profiles. If storage is unavailable, a message explains that the change is temporary.
@@ -257,7 +261,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.21.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.22.0...main
+[2.22.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.21.0...v2.22.0
 [2.21.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.20.0...v2.21.0
 [2.20.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.19.0...v2.20.0
 [2.19.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.18.0...v2.19.0

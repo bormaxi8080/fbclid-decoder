@@ -90,7 +90,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.21.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.22.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -191,7 +191,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.21.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.22.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -585,7 +585,8 @@ const messages = {
   resetOrder:['Reset order','Сбросить порядок'],
   dragItem:['Drag to reorder','Перетащить для смены порядка'],
   stepTemporary:['Could not save the step. It applies only to this page until reload.','Не удалось сохранить шаг. Он действует только до перезагрузки страницы.'],
-  stepLabel:['Alt+PageUp / Alt+PageDown step for all lists','Шаг Alt+PageUp / Alt+PageDown для всех списков'],
+  fieldStep:['Alt+PageUp / Alt+PageDown step for fields','Шаг Alt+PageUp / Alt+PageDown для полей'],
+  zipStep:['Alt+PageUp / Alt+PageDown step for ZIP formats','Шаг Alt+PageUp / Alt+PageDown для форматов ZIP'],
   dragHint:['Drag ⠿ or use ↑ and ↓. Move a checked item one step with Alt+↑ or Alt+↓, to the top with Alt+Home or to the bottom with Alt+End. Undo with Ctrl/Cmd+Z and redo with Ctrl/Cmd+Shift+Z.',
     'Перетаскивайте за ⠿ или используйте ↑ и ↓. Alt+↑ и Alt+↓ перемещают отмеченный элемент на один шаг, Alt+Home — в начало, Alt+End — в конец. Ctrl/Cmd+Z отменяет изменение, Ctrl/Cmd+Shift+Z повторяет его.'],
   moveEarlier:['Move up','Переместить выше'],
@@ -688,60 +689,75 @@ function moved(keys,index,target) {
   next.splice(target,0,keys[index]);
   return next;
 }
-// This preference is independent of export profiles and analysis data.
-const stepStorageKey='fbclid-decoder:page-step:v1';
+// Export and merge controls share preferences, independently of saved profiles.
+const stepStorageKey='fbclid-decoder:page-step:v2:';
+const legacyStepKey='fbclid-decoder:page-step:v1';
 const defaultStep=5, maxStep=Object.keys(fullFields).length-1;
 function validStep(value) {
   const n=Number(value);
   return Number.isInteger(n) && n>=1 && n<=maxStep && String(n)===value;
 }
-function readPageStep() {
+function readPageStep(group) {
   try {
-    const value=localStorage.getItem(stepStorageKey);
+    const value=localStorage.getItem(stepStorageKey+group) ?? localStorage.getItem(legacyStepKey);
     if(validStep(value)) return Number(value);
   } catch {} // Storage may be blocked, including for standalone files.
   return defaultStep;
 }
-function savePageStep(step) {
+function savePageStep(group,step) {
   try {
-    if(step===defaultStep) localStorage.removeItem(stepStorageKey);
-    else localStorage.setItem(stepStorageKey,String(step));
+    // Preserve the other preference before retiring the shared v1 value.
+    const legacy=localStorage.getItem(legacyStepKey);
+    const other=stepStorageKey+(group==='fields'?'zipFormats':'fields');
+    if(validStep(legacy) && Number(legacy)!==defaultStep && localStorage.getItem(other)===null)
+      localStorage.setItem(other,legacy);
+    if(step!==defaultStep) localStorage.setItem(stepStorageKey+group,String(step));
+    if(legacy!==null) localStorage.removeItem(legacyStepKey);
+    if(step===defaultStep) localStorage.removeItem(stepStorageKey+group);
     return true;
   } catch {
     return false;
   }
 }
-let pageStep=readPageStep(), stepSaved=true;
-function orderHint(parent) {
+const pageSteps={
+  fields:{value:readPageStep('fields'),saved:true,label:'fieldStep'},
+  zipFormats:{value:readPageStep('zipFormats'),saved:true,label:'zipStep'}
+};
+function orderHint(parent,list) {
+  const group=list==='zipFormats'?'zipFormats':'fields';
+  const preference=pageSteps[group];
   const hint=el('small',null,parent);
   const help=el('span',null,hint);
   const label=el('label',null,hint);
   const caption=el('span',null,label);
   const select=el('select',null,label);
   select.className='pageStep';
+  select.dataset.stepGroup=group;
   select.autocomplete='off';
   const note=el('span',null,hint);
   note.className='stepNotice';
+  note.dataset.stepGroup=group;
   note.setAttribute('role','status');
   for(let n=1;n<=maxStep;n++) el('option',String(n),select).value=String(n);
   select.onchange=()=>{
     if(!validStep(select.value)) return sync();
-    pageStep=Number(select.value);
-    stepSaved=savePageStep(pageStep);
-    for(const other of document.querySelectorAll('select.pageStep')) other.value=select.value;
-    for(const status of document.querySelectorAll('.stepNotice'))
-      status.textContent=stepSaved?'':tr('stepTemporary');
+    preference.value=Number(select.value);
+    preference.saved=savePageStep(group,preference.value);
+    for(const other of document.querySelectorAll('select.pageStep[data-step-group="'+group+'"]'))
+      other.value=select.value;
+    for(const status of document.querySelectorAll('.stepNotice[data-step-group="'+group+'"]'))
+      status.textContent=preference.saved?'':tr('stepTemporary');
   };
   function sync() {
     help.textContent=tr('dragHint');
-    caption.textContent=tr('stepLabel');
-    note.textContent=stepSaved?'':tr('stepTemporary');
-    select.value=String(pageStep);
+    caption.textContent=tr(preference.label);
+    note.textContent=preference.saved?'':tr('stepTemporary');
+    select.value=String(preference.value);
   }
-  return {hint,sync};
+  const jumps={Home:-Infinity,End:Infinity,get PageUp(){return -preference.value},get PageDown(){return preference.value}};
+  return {hint,sync,jumps};
 }
-const orderJumps={Home:-Infinity,End:Infinity,get PageUp(){return -pageStep},get PageDown(){return pageStep}};
-function orderActions(row,input,viewport,selectedRows,move) {
+function orderActions(row,input,viewport,orderJumps,selectedRows,move) {
   function step(delta,focus) {
     const rows=selectedRows(), index=rows.indexOf(row);
     const target=Math.max(0,Math.min(rows.length-1,index+delta));
@@ -857,7 +873,7 @@ function bindSelectionHistory(scope,history,undo,redo,current,apply) {
 }
 function fieldControls(container,fields,onchange,list) {
   const controls=new Map();
-  const {hint,sync:syncHint}=orderHint(container);
+  const {hint,sync:syncHint,jumps}=orderHint(container,list);
   let keys=[];
   const rows=()=>keys.map(key=>controls.get(key).row);
   const reset=$('resetOrder-'+list);
@@ -919,7 +935,7 @@ function fieldControls(container,fields,onchange,list) {
     const caption=el('span',null,label);
     const title=el('span',null,caption);
     if(fields===fullFields) el('code',key,caption);
-    const actions=orderActions(row,input,container,rows,target=>{
+    const actions=orderActions(row,input,container,jumps,rows,target=>{
       const index=keys.indexOf(key);
       if(index<0 || target<0 || target>=keys.length || index===target) return;
       history.change(moved(keys,index,target));
@@ -1715,7 +1731,7 @@ function mergeItems(line,key,label,saved,incoming,state,onchange) {
   const group=el('fieldset',null,line);
   group.className='mergeItems';
   const legend=el('legend',null,group);
-  const {hint,sync:syncHint}=orderHint(null);
+  const {hint,sync:syncHint,jumps}=orderHint(null,key);
   const items=[...new Set([...saved,...incoming])];
   const fields=key==='zipFormats'?zipLabels:key==='reportFields'?summaryFields:fullFields;
   const toolbar=el('div',null,null);
@@ -1770,7 +1786,7 @@ function mergeItems(line,key,label,saved,incoming,state,onchange) {
     const caption=el('span',text,check);
     const origin=saved.includes(item)?(incoming.includes(item)?'mergeBoth':'mergeOnlySaved'):'mergeOnlyIncoming';
     el('small',tr(origin),caption);
-    const actions=orderActions(row,input,$('transferChoices'),()=>order.map(k=>rows.get(k).row),
+    const actions=orderActions(row,input,$('transferChoices'),jumps,()=>order.map(k=>rows.get(k).row),
       target=>moveItem(item,target));
     rows.set(item,{row,text,actions,input});
   }
