@@ -367,6 +367,21 @@ for(let i=0;i<110;i++){
 checkStepCounts(100,0);
 assert.equal(JSON.parse(historyData).past.length,100);
 assert.equal(run('loadStepHistory().past.length'),100);
+const timeline=get('stepTimeline'), states=get('stepStates');
+timeline.open=true;
+timeline.ontoggle();
+assert.equal(states.children.length,101);
+const snapshots=run('JSON.stringify(stepStatesInOrder())');
+function jump(index) {
+  states.children[index].children[0].children[1].onclick();
+  checkStepCounts(index,100-index);
+  assert.equal(run('JSON.stringify(stepStatesInOrder())'),snapshots);
+  assert.deepEqual(JSON.parse(historyData).current,JSON.parse(snapshots)[index]);
+  assert.equal(get('stepPosition').textContent,'('+(index+1)+' / 101)');
+}
+jump(0);
+jump(47);
+jump(100);
 const storage=context.localStorage;
 const clearHistory=get('clearStepHistory');
 undoSteps.onclick();
@@ -383,6 +398,9 @@ context.confirm=()=>true;
 context.localStorage={...storage,removeItem(){throw Error()}};
 clearHistory.onclick();
 checkStepCounts(0,0);
+assert.equal(states.children.length,1);
+timeline.open=false;
+timeline.ontoggle();
 assert.ok(undoSteps.disabled && redoSteps.disabled && !clearHistory.disabled);
 assert.equal(get('stepStatus').textContent,run("tr('historyClearFailed')"));
 context.localStorage=storage;

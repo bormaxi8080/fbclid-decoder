@@ -24,6 +24,13 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #stepSettings .stepActions {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
 #stepSettings .resetStep {padding:.4rem .65rem;min-height:44px}
 #stepSettings select {width:auto}
+#stepTimeline {margin-top:1rem}
+#stepStates {max-height:26rem;overflow:auto;list-style:none;padding:0;margin:.5rem 0 0}
+#stepStates li {padding:.75rem;border-top:1px solid var(--os-border,#8888)}
+#stepStates li[aria-current] {border-inline-start:4px solid var(--os-accent,var(--accent));background:var(--os-panel,#8881)}
+#stepStates .stateHeader {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.4rem}
+#stepStates .stateValues {display:flex;flex-wrap:wrap;gap:.2rem 1rem;font-size:.9em;margin-top:.35rem}
+#stepStates .stateValues b {text-decoration:underline;text-underline-offset:.2em}
 #stepSettings .stepHints {display:flex;flex-wrap:wrap;gap:.75rem}
 #stepSettings .stepHints small {flex:1 1 18rem;min-width:0;white-space:pre-line;margin-top:.6rem;border-inline-start:3px solid var(--os-accent,var(--accent));padding-inline-start:.65rem}
 .pageStep {flex:none;min-width:4rem}
@@ -100,7 +107,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.32.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.33.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -142,6 +149,11 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small id="undoStepHint" hidden></small>
 <small id="redoStepHint" hidden></small>
 </div>
+<details id="stepTimeline">
+<summary><span data-ru="История изменений шагов">Step history</span> <span id="stepPosition"></span></summary>
+<small data-ru="Состояния от самого раннего к последнему. Стрелки показывают изменения. Новая правка удалит последующие состояния.">States from oldest to newest. Arrows show changes. A new edit discards later states.</small>
+<ol id="stepStates"></ol>
+</details>
 </details>
 <details id="profiles">
 <summary data-ru="Профили экспорта">Export profiles</summary>
@@ -226,7 +238,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.32.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.33.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -627,6 +639,10 @@ const messages = {
   stepZip:['ZIP formats','Форматы ZIP'],
   exportStepsReset:['All three export steps are set to 5.','Три шага экспорта сброшены до 5.'],
   mergeStepsReset:['All three profile merge steps are set to 5.','Три шага объединения профилей сброшены до 5.'],
+  stepState:['State','Состояние'],
+  stepCurrent:['Current','Текущее'],
+  stepJump:['Go to state','Перейти к состоянию'],
+  stepJumped:['Selected step settings applied.','Выбранные значения шагов применены.'],
   undoStepHint:['Next undo','Следующая отмена'],
   redoStepHint:['Next redo','Следующий повтор'],
   stepsUndone:['Step change undone.','Изменение шага отменено.'],
@@ -887,6 +903,8 @@ function syncStepPanel() {
   const {past,future}=stepStacks;
   syncStepAction('undo',past,'Ctrl/Cmd+Z');
   syncStepAction('redo',future,'Ctrl/Cmd+Shift+Z');
+  $('stepPosition').textContent='('+(past.length+1)+' / '+(past.length+future.length+1)+')';
+  if($('stepTimeline').open) renderStepTimeline();
   const empty=!past.length && !future.length;
   $('clearStepHistory').disabled=empty && historySaved && !storedHistoryPresent;
   $('stepStatus').textContent=empty && !historySaved?tr('historyClearFailed'):
@@ -906,17 +924,70 @@ function setStep(group,mode,value,saved) {
 const stepSlots=stepModes.flatMap(mode=>Object.keys(stepKeys).map(group=>({mode,group})));
 const currentSteps=()=>stepSlots.map(({mode,group})=>pageSteps[mode][group].value);
 const stepStacks=loadStepHistory();
-const stepHistory=bindSelectionHistory($('stepSettings'),stepStacks,$('undoSteps'),$('redoSteps'),
-  currentSteps,(values,direction)=>{
-    stepSlots.forEach(({mode,group},i)=>{
-      const value=values[i];
-      if(pageSteps[mode][group].value!==value)
-        setStep(group,mode,value,savePageStep(group,mode,value));
-    });
-    historySaved=persistStepHistory();
-    stepMessage=[direction==='undo'?'stepsUndone':'stepsRedone'];
-    syncStepPanel();
+function applyStepState(values,direction) {
+  stepSlots.forEach(({mode,group},i)=>{
+    const value=values[i];
+    if(pageSteps[mode][group].value!==value)
+      setStep(group,mode,value,savePageStep(group,mode,value));
   });
+  historySaved=persistStepHistory();
+  stepMessage=[{undo:'stepsUndone',redo:'stepsRedone',jump:'stepJumped'}[direction]];
+  syncStepPanel();
+}
+const stepHistory=bindSelectionHistory($('stepSettings'),stepStacks,$('undoSteps'),$('redoSteps'),
+  currentSteps,applyStepState);
+function stepStatesInOrder() {
+  return [...stepStacks.past,currentSteps(),...stepStacks.future.slice().reverse()];
+}
+function jumpToStepState(index) {
+  const states=stepStatesInOrder();
+  if(!states[index] || index===stepStacks.past.length) return;
+  // Keep the array references used by the undo and redo handlers.
+  const {past,future}=stepStacks;
+  past.splice(0,past.length,...states.slice(0,index));
+  future.splice(0,future.length,...states.slice(index+1).reverse());
+  stepHistory.sync();
+  applyStepState(states[index],'jump');
+  $('stepStates').children[index]?.focus?.({preventScroll:true});
+}
+function renderStepTimeline() {
+  const list=$('stepStates'), position=stepStacks.past.length;
+  const states=stepStatesInOrder();
+  list.replaceChildren();
+  states.forEach((values,index)=>{
+    const row=el('li',null,list);
+    const header=el('div',null,row);
+    header.className='stateHeader';
+    const current=index===position;
+    el('strong',tr('stepState')+' '+(index+1)+(current?' · '+tr('stepCurrent'):''),header);
+    if(current) {
+      row.setAttribute('aria-current','step');
+      row.tabIndex=-1;
+    } else {
+      const button=el('button',tr('stepJump')+' '+(index+1),header);
+      button.type='button';
+      button.onclick=()=>jumpToStepState(index);
+    }
+    const previous=states[index-1];
+    for(const mode of stepModes) {
+      const line=el('div',null,row);
+      line.className='stateValues';
+      el('strong',tr(mode+'StepMode'),line);
+      stepSlots.forEach((slot,i)=>{
+        if(slot.mode!==mode) return;
+        const changed=previous && previous[i]!==values[i];
+        const value=changed?previous[i]+' → '+values[i]:values[i];
+        el(changed?'b':'span',tr(stepCaptions[slot.group])+' '+value,line);
+      });
+    }
+  });
+  const active=list.children[position];
+  if(active) list.scrollTop=active.offsetTop-list.children[0].offsetTop;
+}
+$('stepTimeline').ontoggle=()=>{
+  if($('stepTimeline').open) renderStepTimeline();
+  else $('stepStates').replaceChildren();
+};
 $('clearStepHistory').onclick=()=>{
   if(!confirm(tr('confirmClearHistory'))) return;
   stepHistory.clear();
@@ -1113,7 +1184,7 @@ function bindSelectionHistory(scope,history,undo,redo,current,apply) {
   redo.onclick=()=>restore(future,past);
   sync();
   return {
-    record,
+    record,sync,
     clear() {
       past.length=future.length=0;
       sync();

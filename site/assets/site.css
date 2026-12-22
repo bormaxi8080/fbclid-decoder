@@ -82,6 +82,13 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 #stepSettings .stepActions {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
 #stepSettings .resetStep {padding:.4rem .65rem;min-height:44px}
 #stepSettings select {width:auto}
+#stepTimeline {margin-top:1rem}
+#stepStates {max-height:26rem;overflow:auto;list-style:none;padding:0;margin:.5rem 0 0}
+#stepStates li {padding:.75rem;border-top:1px solid var(--os-border,#8888)}
+#stepStates li[aria-current] {border-inline-start:4px solid var(--os-accent,var(--accent));background:var(--os-panel,#8881)}
+#stepStates .stateHeader {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.4rem}
+#stepStates .stateValues {display:flex;flex-wrap:wrap;gap:.2rem 1rem;font-size:.9em;margin-top:.35rem}
+#stepStates .stateValues b {text-decoration:underline;text-underline-offset:.2em}
 #stepSettings .stepHints {display:flex;flex-wrap:wrap;gap:.75rem}
 #stepSettings .stepHints small {flex:1 1 18rem;min-width:0;white-space:pre-line;margin-top:.6rem;border-inline-start:3px solid var(--os-accent,var(--accent));padding-inline-start:.65rem}
 .pageStep {flex:none;min-width:4rem}

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.33.0] — 2026-12-22
+
+- Browse every retained movement step state and jump to any of them. The history highlights the current state and shows all six values and changes.
+
 ## [2.32.0] — 2026-12-22
 
 - Preview the next Undo and Redo in the movement step panel. Each hint lists the affected mode, list and current → resulting step, including multi-list resets.
@@ -301,7 +305,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.32.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.33.0...main
+[2.33.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.32.0...v2.33.0
 [2.32.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.31.0...v2.32.0
 [2.31.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.30.0...v2.31.0
 [2.30.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.29.0...v2.30.0

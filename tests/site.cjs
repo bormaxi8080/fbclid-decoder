@@ -592,7 +592,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   }
   assert.deepEqual(await storedKeys(),[mergeZipKey]);
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),mergeZipKey),'1');
-  await page.click('#stepSettings summary');
+  await page.click('#stepSettings > summary');
   const panelSteps=page.locator('#stepSettings select');
   assert.equal(await panelSteps.count(),6);
   assert.equal(await page.inputValue('#mergeSteps [data-step-group="merge-zipFormats"]'),'1');
@@ -710,6 +710,34 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.click('#resetSteps');
   assert.deepEqual(await storedKeys(),[]);
   await checkStepCounts(1,0);
+  await panelSteps.first().selectOption('3');
+  await panelSteps.last().selectOption('7');
+  await page.click('#stepTimeline summary');
+  const states=page.locator('#stepStates > li');
+  await states.nth(3).waitFor();
+  assert.equal(await states.count(),4);
+  assert.match(await states.last().innerText(),/ZIP formats 5 → 7/);
+  await states.nth(1).locator('button').click();
+  assert.deepEqual(await stepValues(),[5,5,5,5,5,5]);
+  await checkStepCounts(1,2);
+  assert.equal(await states.nth(1).getAttribute('aria-current'),'step');
+  await page.reload();
+  await page.locator('#stepSettings').evaluate(el=>el.open=true);
+  await page.selectOption('#language','ru');
+  await page.locator('#stepTimeline').evaluate(el=>el.open=true);
+  await states.nth(3).waitFor();
+  assert.match(await states.nth(1).innerText(),/Текущее/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await states.last().locator('button').click();
+  assert.deepEqual(await stepValues(),[3,5,5,5,5,7]);
+  await checkStepCounts(3,0,true);
+  await states.first().locator('button').click();
+  assert.deepEqual(await stepValues(),beforeClear);
+  await page.click('#redoSteps');
+  await panelSteps.first().selectOption('8');
+  assert.equal(await states.count(),3);
+  await checkStepCounts(2,0,true);
+  assert.deepEqual((await storedHistory()).future,[]);
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
