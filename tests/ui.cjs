@@ -16,6 +16,12 @@ class Element {
 }
 const elements = new Map(Array.from(page.matchAll(/ id="([^"]+)"/g),m=>[m[1],new Element()]));
 const get = key=>elements.get(key);
+function shortcut(scope,options={},handled=true) {
+  let prevented=false;
+  scope.onkeydown({key:'z',code:'KeyZ',ctrlKey:true,metaKey:false,target:scope,
+    preventDefault(){prevented=true},...options});
+  assert.equal(prevented,handled);
+}
 get('exports').dataset.version=page.match(/id="exports" data-version="([0-9.]+)"/)[1];
 assert.match(page,/<input id="redact" [^>]*>/);
 assert.doesNotMatch(page.match(/<input id="redact" [^>]*>/)[0],/checked/);
@@ -1042,9 +1048,11 @@ async function checkLocalProfiles() {
   mergeReset.onclick();
   assert.ok(mergeReset.disabled);
   const mergeButton=(key,action)=>descendants(panel()).find(node=>node.dataset[action+'Order']===key);
-  mergeButton('zipFormats','undo').onclick();
+  const mergeScope=key=>descendants(panel()).find(node=>node.className==='mergeItems' &&
+    descendants(node).includes(mergeButton(key,'undo')));
+  shortcut(mergeScope('zipFormats'),{ctrlKey:false,metaKey:true});
   assert.ok(itemRow('zipFormats','pdf').up.disabled);
-  mergeButton('zipFormats','redo').onclick();
+  shortcut(mergeScope('zipFormats'),{ctrlKey:false,metaKey:true,shiftKey:true});
   assert.ok(mergeReset.disabled);
   assert.ok(itemRow('zipFormats','csv').up.disabled);
   assert.ok(itemRow('zipFormats','png').down.disabled);
@@ -1058,7 +1066,7 @@ async function checkLocalProfiles() {
   assert.equal(source('fields').value,'custom');
   assert.match(itemRow('fields','url').handle.title,/Перетащить/);
   assert.equal(mergeButton('fields','undo').textContent,'Отменить');
-  mergeButton('fields','undo').onclick();
+  shortcut(mergeScope('fields'),{key:'я'});
   assert.ok(itemRow('fields','token').up.disabled);
   assert.ok(itemRow('reportFields','platform').up.disabled);
   mergeButton('fields','undo').onclick();
@@ -1071,7 +1079,7 @@ async function checkLocalProfiles() {
   assert.ok(!itemRow('fields','platform').item.checked);
   assert.ok(itemRow('fields','url').item.checked);
   assert.ok(itemRow('fields','url').up.disabled);
-  mergeButton('reportFields','undo').onclick();
+  shortcut(mergeScope('reportFields'));
   itemRow('reportFields','format').down.onclick();
   assert.ok(mergeButton('reportFields','redo').disabled);
   for(const [key,value] of [['reportFields','platform'],['zipFormats','csv']]) {
@@ -1124,16 +1132,20 @@ async function checkLocalProfiles() {
   assert.deepEqual(normal.zipFormats,['pdf','json','csv','png','md']);
   assert.deepEqual(Object.keys(JSON.parse(run('exportText()'))[0]),[...metadata,...normal.fields]);
   assert.deepEqual([...run('visualKeys()')],normal.reportFields);
-  get('undoOrder-fields').onclick();
+  for(const options of [{ctrlKey:false},{altKey:true},{metaKey:true},{isComposing:true},
+      {defaultPrevented:true},{key:'x',code:'KeyX'},{target:{isContentEditable:true}},
+      {target:{matches:()=>true}},{shiftKey:true}]) shortcut(get('columns'),options,false);
+  shortcut(get('columns'),{code:'',key:'я'});
   assert.deepEqual([...run('selectedFields()')],summary);
   assert.ok(get('undoOrder-fields').disabled);
   assert.deepEqual([...run('visualKeys()')],normal.reportFields);
-  get('redoOrder-fields').onclick();
+  shortcut(get('columns'),{},false);
+  shortcut(get('columns'),{shiftKey:true,key:'Я'});
   assert.deepEqual([...run('selectedFields()')],normal.fields);
-  get('undoOrder-zipFormats').onclick();
+  shortcut(get('zipFormats'),{metaKey:true,ctrlKey:false});
   get('undoOrder-zipFormats').onclick();
   assert.deepEqual([...run('zipTypes')],['json','csv','md','pdf','png']);
-  get('redoOrder-zipFormats').onclick();
+  shortcut(get('zipFormats'),{metaKey:true,ctrlKey:false,shiftKey:true});
   get('redoOrder-zipFormats').onclick();
   assert.deepEqual([...run('zipTypes')],normal.zipFormats);
   get('resetOrder-fields').onclick();
@@ -1141,9 +1153,9 @@ async function checkLocalProfiles() {
   assert.deepEqual([...run('visualKeys()')],normal.reportFields);
   get('resetOrder-reportFields').onclick();
   assert.deepEqual([...run('visualKeys()')],summary);
-  get('undoOrder-reportFields').onclick();
+  shortcut(get('reportFields'),{metaKey:true,ctrlKey:false});
   assert.deepEqual([...run('visualKeys()')],normal.reportFields);
-  get('redoOrder-reportFields').onclick();
+  shortcut(get('reportFields'),{metaKey:true,ctrlKey:false,shiftKey:true});
   assert.deepEqual([...run('visualKeys()')],summary);
   assert.deepEqual([...run('zipTypes')],normal.zipFormats);
   get('resetOrder-zipFormats').onclick();

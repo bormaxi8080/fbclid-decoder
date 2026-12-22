@@ -222,9 +222,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     }
     await page.click('#noColumns');
     assert.ok(await page.isDisabled('#save') && await page.isDisabled('#copy'));
-    await page.click('#undoOrder-fields');
+    await page.keyboard.press('Control+z');
     assert.equal(await page.locator('#choices input:checked').count(),5);
-    await page.click('#redoOrder-fields');
+    await page.keyboard.press('Control+Shift+z');
     assert.equal(await page.locator('#choices input:checked').count(),0);
     await page.check('#choices input[value=platform]');
     await page.click('#undoOrder-fields');
@@ -477,9 +477,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.selectOption('#transferChoices [data-setting="zipFormats"]','custom');
   const pdfItem='#transferChoices .mergeItems input[value="pdf"]';
   await page.check(pdfItem);
-  await page.click('#transferChoices [data-undo-order="zipFormats"]');
+  await page.keyboard.press('Meta+z');
   assert.ok(!await page.isChecked(pdfItem));
-  await page.click('#transferChoices [data-redo-order="zipFormats"]');
+  await page.keyboard.press('Meta+Shift+z');
   assert.ok(await page.isChecked(pdfItem));
   const pdfRow=page.locator('#transferChoices .mergeItems > div').filter({has:page.locator('input[value="pdf"]')});
   if(scale===100) {

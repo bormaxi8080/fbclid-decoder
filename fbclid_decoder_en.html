@@ -88,7 +88,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.15.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.16.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -189,7 +189,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.15.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.16.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -582,8 +582,8 @@ const messages = {
   redoOrder:['Redo','Повторить'],
   resetOrder:['Reset order','Сбросить порядок'],
   dragItem:['Drag to reorder','Перетащить для смены порядка'],
-  dragHint:['Drag ⠿ or use ↑ and ↓ to reorder selected items.',
-    'Перетаскивайте отмеченные элементы за ⠿ или используйте ↑ и ↓.'],
+  dragHint:['Drag ⠿ or use ↑ and ↓ to reorder selected items. Undo with Ctrl/Cmd+Z and redo with Ctrl/Cmd+Shift+Z.',
+    'Перетаскивайте отмеченные элементы за ⠿ или используйте ↑ и ↓. Ctrl/Cmd+Z отменяет изменение, Ctrl/Cmd+Shift+Z повторяет его.'],
   moveEarlier:['Move up','Переместить выше'],
   moveLater:['Move down','Переместить ниже'],
   mergePick:['Choose items','Выбрать элементы'],
@@ -703,7 +703,10 @@ function orderActions(row,input,viewport,selectedRows,move) {
   handle.setAttribute('aria-hidden','true');
   handle.onpointerdown=event=>{
     const rows=selectedRows();
-    startDrag(event,handle,viewport,rows,rows.indexOf(row),move);
+    startDrag(event,handle,viewport,rows,rows.indexOf(row),target=>{
+      move(target);
+      input.focus?.({preventScroll:true});
+    });
   };
   return {up,down,handle,sync(text,index,count){
     handle.hidden=index<0 || count<2;
@@ -724,17 +727,39 @@ function defaultOrder(fields,selected) {
 function selectionHistory() {
   return {past:[],future:[]};
 }
-function bindSelectionHistory(history,undo,redo,current,apply) {
+function bindSelectionHistory(scope,history,undo,redo,current,apply) {
   const {past,future}=history;
+  scope.tabIndex=-1;
+  undo.title='Ctrl/Cmd+Z';
+  redo.title='Ctrl/Cmd+Shift+Z';
+  undo.setAttribute('aria-keyshortcuts','Control+z Meta+z');
+  redo.setAttribute('aria-keyshortcuts','Control+Shift+z Meta+Shift+z');
+  scope.onkeydown=event=>{
+    if(event.defaultPrevented || event.isComposing || cancelDrag || event.altKey ||
+       event.ctrlKey===event.metaKey || (event.code!=='KeyZ' && !/^[zя]$/i.test(event.key))) return;
+    const target=event.target;
+    if(target.isContentEditable || target.matches?.('textarea,select,input:not([type=checkbox])')) return;
+    const button=event.shiftKey?redo:undo;
+    if(button.disabled) return;
+    event.preventDefault();
+    button.onclick();
+  };
   function sync() {
     undo.disabled=!past.length;
     redo.disabled=!future.length;
   }
+  function update(next) {
+    // A merge redraw removes focused controls. A history button may also become disabled.
+    const focused=document.activeElement;
+    apply(next);
+    sync();
+    if(scope.contains?.(focused) && !focused.disabled && !focused.hidden) focused.focus({preventScroll:true});
+    else scope.focus?.({preventScroll:true});
+  }
   function restore(from,to) {
     if(!from.length) return;
     to.push(current().slice());
-    apply(from.pop());
-    sync();
+    update(from.pop());
   }
   undo.onclick=()=>restore(past,future);
   redo.onclick=()=>restore(future,past);
@@ -748,8 +773,7 @@ function bindSelectionHistory(history,undo,redo,current,apply) {
       if(current().join()===next.join()) return;
       past.push(current().slice());
       future.length=0;
-      apply(next);
-      sync();
+      update(next);
     }
   };
 }
@@ -773,7 +797,8 @@ function fieldControls(container,fields,onchange,list) {
     try { onchange(reorder); }
     finally { applying=false; }
   }
-  const history=bindSelectionHistory(selectionHistory(),$('undoOrder-'+list),$('redoOrder-'+list),
+  const scope=$(list==='fields'?'columns':list);
+  const history=bindSelectionHistory(scope,selectionHistory(),$('undoOrder-'+list),$('redoOrder-'+list),
     ()=>keys,applySelection);
   controls.clearHistory=history.clear;
   controls.select=values=>{
@@ -1625,7 +1650,7 @@ function mergeItems(line,key,label,saved,incoming,state,onchange) {
   }
   const rows=new Map();
   let order=state.items.slice();
-  const history=bindSelectionHistory(state.history,action('undoOrder'),action('redoOrder'),()=>order,next=>{
+  const history=bindSelectionHistory(group,state.history,action('undoOrder'),action('redoOrder'),()=>order,next=>{
     order=next;
     render();
     onchange(order);

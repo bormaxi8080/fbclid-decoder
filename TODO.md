@@ -114,3 +114,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.13.0 — Reset list order in exports and profile merges. Test subsets, redaction, previews, ZIP members, profiles and both languages.
 - [x] 2.14.0 — Add independent undo and redo to export and merge lists. Check language changes, history boundaries and the expandable release history.
 - [x] 2.15.0 — Track selection and order together per list. Test bulk changes, mixed edits, redaction, previews, language switches and profile merges.
+- [x] 2.16.0 — Add keyboard undo and redo to export and merge lists. Test focus, modifiers and Russian keyboard input.

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.16.0] — 2026-12-22
+
+- Use Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo selection and order changes in the focused field or ZIP format list during export and profile merges.
+
 ## [2.15.0] — 2026-12-22
 
 - Undo and redo checkbox changes as well as reordering in browser exports and profile merges. Selecting or clearing an entire list counts as one action.
@@ -233,7 +237,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.15.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.16.0...main
+[2.16.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.15.0...v2.16.0
 [2.15.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.14.0...v2.15.0
 [2.14.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.13.0...v2.14.0
 [2.13.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.12.0...v2.13.0

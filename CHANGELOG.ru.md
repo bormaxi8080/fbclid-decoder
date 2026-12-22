@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.16.0] — 2026-12-22
+
+- При экспорте и объединении профилей Ctrl/Cmd+Z отменяет изменение выбора или порядка в активном списке полей или форматов ZIP. Ctrl/Cmd+Shift+Z повторяет его.
+
 ## [2.15.0] — 2026-12-22
 
 - В браузере можно отменять и повторять изменение состава полей и форматов ZIP вместе с их перестановками при экспорте и объединении профилей. Выбор или снятие всех отметок считается одним действием.
@@ -233,7 +237,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.15.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.16.0...main
+[2.16.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.15.0...v2.16.0
 [2.15.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.14.0...v2.15.0
 [2.14.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.13.0...v2.14.0
 [2.13.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.12.0...v2.13.0
