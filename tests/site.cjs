@@ -650,7 +650,13 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.ok(await page.locator('select.pageStep').evaluateAll(nodes=>nodes.every(n=>n.value==='5')));
   await page.selectOption('#language','en');
   assert.match(await page.innerText('#stepStatus'),/All six/);
+  const checkStepCounts=async(past,future,ru=false)=>{
+    assert.equal(await page.innerText('#undoSteps'),(ru?'Отменить':'Undo')+' ('+past+')');
+    assert.equal(await page.innerText('#redoSteps'),(ru?'Повторить':'Redo')+' ('+future+')');
+  };
   const history=await storedHistory();
+  const count=history.past.length;
+  await checkStepCounts(count,0);
   assert.deepEqual(Object.keys(history).sort(),['current','future','past']);
   assert.ok([history.current,...history.past,...history.future].every(row=>
     row.length===6 && row.every(n=>Number.isInteger(n) && n>=1 && n<=17)));
@@ -662,11 +668,14 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.reload();
   await page.locator('#stepSettings').evaluate(el=>el.open=true);
   assert.ok(await page.isEnabled('#undoSteps') && await page.isEnabled('#redoSteps'));
+  await checkStepCounts(count-1,1);
   await page.click('#redoSteps');
+  await checkStepCounts(count,0);
   assert.deepEqual(await stepValues(),[5,5,5,5,5,5]);
   await page.click('#undoSteps');
   await panelSteps.last().selectOption('2');
   assert.deepEqual((await storedHistory()).future,[]);
+  await checkStepCounts(count,0);
   assert.ok(await page.isDisabled('#redoSteps'));
   await panelSteps.first().selectOption('8');
   await page.click('#undoSteps');
@@ -677,6 +686,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.click('#clearStepHistory');
   assert.ok(await page.isEnabled('#undoSteps') && await page.isEnabled('#redoSteps'));
   await page.selectOption('#language','ru');
+  await checkStepCounts(count,1,true);
   assert.equal(await page.innerText('#clearStepHistory'),'Очистить историю');
   page.once('dialog',dialog=>dialog.accept());
   await page.click('#clearStepHistory');
@@ -684,12 +694,14 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.deepEqual(await stepValues(),beforeClear);
   assert.deepEqual((await storedKeys()).sort(),beforeKeys);
   assert.equal(await storedHistory(),null);
+  await checkStepCounts(0,0,true);
   await page.reload();
   await page.locator('#stepSettings').evaluate(el=>el.open=true);
   assert.deepEqual(await stepValues(),beforeClear);
   for(const id of ['undoSteps','redoSteps','clearStepHistory']) assert.ok(await page.isDisabled('#'+id));
   await page.click('#resetSteps');
   assert.deepEqual(await storedKeys(),[]);
+  await checkStepCounts(1,0);
   assert.deepEqual(errors,[]);
   await ctx.close();
 }

@@ -129,3 +129,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.28.0 — Track movement step edits and resets separately from list order. Test persistence, language changes, shortcuts and redo after undo.
 - [x] 2.29.0 — Persist and validate movement step history. Test undo and redo after reload, resets, history limits and storage failures.
 - [x] 2.30.0 — Add a step history clear button. Test cancellation, removal, storage failures and retained settings after reload.
+- [x] 2.31.0 — Show undo and redo counts for movement steps. Test resets, history limits, reloads, language changes and clearing.

@@ -98,7 +98,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.30.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.31.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -130,8 +130,8 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </fieldset>
 </div>
 <div class="selection">
-<button type="button" id="undoSteps" data-ru="Отменить" disabled>Undo</button>
-<button type="button" id="redoSteps" data-ru="Повторить" disabled>Redo</button>
+<button type="button" id="undoSteps" disabled>Undo (0)</button>
+<button type="button" id="redoSteps" disabled>Redo (0)</button>
 <button type="button" id="clearStepHistory" data-ru="Очистить историю" disabled>Clear history</button>
 <button type="button" id="resetSteps" data-ru="Сбросить все шаги до 5">Reset all steps to 5</button>
 <small id="stepStatus" role="status"></small>
@@ -220,7 +220,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.30.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.31.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -863,7 +863,10 @@ function syncStepPanel() {
     button.setAttribute('aria-label',button.title);
   }
   $('resetSteps').disabled=stepModes.every(mode=>modeResets[mode].disabled);
-  const empty=!stepStacks.past.length && !stepStacks.future.length;
+  const {past,future}=stepStacks;
+  $('undoSteps').textContent=tr('undoOrder')+' ('+past.length+')';
+  $('redoSteps').textContent=tr('redoOrder')+' ('+future.length+')';
+  const empty=!past.length && !future.length;
   $('clearStepHistory').disabled=empty && historySaved && !storedHistoryPresent;
   $('stepStatus').textContent=empty && !historySaved?tr('historyClearFailed'):
     !saved?tr('stepsUnsaved'):!historySaved?tr('historyUnsaved'):stepMessage.map(tr).join(' · ');
