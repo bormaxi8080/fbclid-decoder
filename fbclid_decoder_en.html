@@ -88,7 +88,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.14.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.15.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -189,7 +189,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.14.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.15.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -721,10 +721,10 @@ function defaultOrder(fields,selected) {
   return Object.keys(fields).filter(key=>selected.includes(key));
 }
 // Only field/format keys belong in history. Profiles and report data stay outside it.
-function orderHistory() {
+function selectionHistory() {
   return {past:[],future:[]};
 }
-function bindOrderHistory(history,undo,redo,current,apply) {
+function bindSelectionHistory(history,undo,redo,current,apply) {
   const {past,future}=history;
   function sync() {
     undo.disabled=!past.length;
@@ -759,19 +759,34 @@ function fieldControls(container,fields,onchange,list) {
   let keys=[];
   const rows=()=>keys.map(key=>controls.get(key).row);
   const reset=$('resetOrder-'+list);
-  function setOrder(next) {
-    // Keep deferred private fields in their original slots.
-    const order=orderedKeys([...controls.keys()],profileOrder?.[list]);
-    let position=0;
-    profileOrder={...profileOrder,[list]:order.map(k=>keys.includes(k)?next[position++]:k)};
-    onchange(true);
+  let applying=false,restricted;
+  function applySelection(next) {
+    const reorder=keys.length===next.length && keys.every(key=>next.includes(key));
+    if(reorder) {
+      // Keep deferred private fields in their original slots.
+      const order=orderedKeys([...controls.keys()],profileOrder?.[list]);
+      let position=0;
+      profileOrder={...profileOrder,[list]:order.map(k=>keys.includes(k)?next[position++]:k)};
+    }
+    for(const [key,{input}] of controls) input.checked=!input.disabled && next.includes(key);
+    applying=true;
+    try { onchange(reorder); }
+    finally { applying=false; }
   }
-  const history=bindOrderHistory(orderHistory(),$('undoOrder-'+list),$('redoOrder-'+list),()=>keys,setOrder);
+  const history=bindSelectionHistory(selectionHistory(),$('undoOrder-'+list),$('redoOrder-'+list),
+    ()=>keys,applySelection);
   controls.clearHistory=history.clear;
+  controls.select=values=>{
+    const available=values.filter(key=>!controls.get(key).input.disabled);
+    history.change(orderedKeys(available,profileOrder?.[list]));
+  };
   reset.onclick=()=>history.change(defaultOrder(fields,keys));
   controls.syncOrder=selected=>{
     const changed=keys.join()!==selected.join();
-    if(keys.length!==selected.length || keys.some(key=>!selected.includes(key))) history.clear();
+    const safe=list==='fields' && redacting();
+    // A profile load or privacy transition must not be undoable as a checkbox edit.
+    if((!applying && changed) || restricted!==safe) history.clear();
+    restricted=safe;
     keys=selected.slice();
     reset.disabled=keys.join()===defaultOrder(fields,keys).join();
     hint.hidden=keys.length<2;
@@ -797,7 +812,7 @@ function fieldControls(container,fields,onchange,list) {
     input.type='checkbox';
     input.value=key;
     input.checked=Object.hasOwn(summaryFields,key);
-    input.onchange=()=>onchange(false);
+    input.onchange=()=>controls.select([...controls.keys()].filter(k=>controls.get(k).input.checked));
     const caption=el('span',null,label);
     const title=el('span',null,caption);
     if(fields===fullFields) el('code',key,caption);
@@ -811,7 +826,7 @@ function fieldControls(container,fields,onchange,list) {
   return controls;
 }
 const controls=fieldControls($('choices'),fullFields,reorder=>{
-  if(reorder!==true) return syncColumns(true);
+  if(!reorder && !redacting()) return syncColumns(true);
   syncColumns();
   if(current && !redacting()) updatePngPages(Number($('pngPage').value)||0,tableRows(current).length);
 },'fields');
@@ -837,12 +852,8 @@ function changeReportFields() {
   reportKeys=orderedKeys(Object.keys(summaryFields),profileOrder?.reportFields).filter(key=>reportControls.get(key).input.checked);
   syncReportFields();
 }
-function selectReportFields(checked) {
-  for(const {input} of reportControls.values()) input.checked=checked;
-  changeReportFields();
-}
-$('allReport').onclick=()=>selectReportFields(true);
-$('noReport').onclick=()=>selectReportFields(false);
+$('allReport').onclick=()=>reportControls.select(Object.keys(summaryFields));
+$('noReport').onclick=()=>reportControls.select([]);
 // Keep private input out of the textarea, including when a new file finishes loading.
 let privateInput='';
 const screenMode=()=>$('screenMode').checked;
@@ -863,7 +874,7 @@ function setInput(text) {
   syncScreen();
 }
 let profileOrder=null;
-function clearOrderHistory() {
+function clearSelectionHistory() {
   for(const list of [controls,reportControls,zipControls]) list.clearHistory();
 }
 function orderedKeys(keys,preferred) {
@@ -913,8 +924,8 @@ $('redact').onchange=()=>{
   showProfileStatus('');
   syncColumns(true);
 };
-$('allColumns').onclick=()=>markColumns(allowedFields());
-$('noColumns').onclick=()=>markColumns([]);
+$('allColumns').onclick=()=>controls.select(allowedFields());
+$('noColumns').onclick=()=>controls.select([]);
 const originalText=new WeakMap();
 function translate() {
   const lang=$('language').value || 'en';
@@ -1257,7 +1268,7 @@ $('clear').onclick=()=>{
   profileTicket++;
   resetLocalSelection();
   profileFilters=false;
-  clearOrderHistory();
+  clearSelectionHistory();
   profileOrder=null;
   deferredFields=[];
   showProfileStatus('');
@@ -1266,7 +1277,8 @@ $('clear').onclick=()=>{
   $('layout').value='standard';
   invalidate();
   markColumns(Object.keys(summaryFields));
-  selectReportFields(true);
+  reportKeys=Object.keys(summaryFields);
+  syncReportFields();
   $('reportFields').open=$('zipFormats').open=false;
   setZipTypes(['png']);
 };
@@ -1340,7 +1352,7 @@ function applyProfile(p) {
   $('layout').value=p.layout;
   $('format').value=p.format;
   deferredFields=safe?p.fields.filter(key=>!Object.hasOwn(summaryFields,key)):[];
-  clearOrderHistory();
+  clearSelectionHistory();
   profileOrder=p;
   markColumns(p.fields);
   reportKeys=p.reportFields.slice();
@@ -1613,7 +1625,7 @@ function mergeItems(line,key,label,saved,incoming,state,onchange) {
   }
   const rows=new Map();
   let order=state.items.slice();
-  const history=bindOrderHistory(state.history,action('undoOrder'),action('redoOrder'),()=>order,next=>{
+  const history=bindSelectionHistory(state.history,action('undoOrder'),action('redoOrder'),()=>order,next=>{
     order=next;
     render();
     onchange(order);
@@ -1633,7 +1645,8 @@ function mergeItems(line,key,label,saved,incoming,state,onchange) {
     group.append(toolbar);
     if(order.length>1) group.append(hint);
     for(const item of new Set([...order,...items])) {
-      const {row,text,actions}=rows.get(item);
+      const {row,text,actions,input}=rows.get(item);
+      input.checked=order.includes(item);
       actions.sync(text,order.indexOf(item),order.length);
       group.append(row);
     }
@@ -1646,10 +1659,7 @@ function mergeItems(line,key,label,saved,incoming,state,onchange) {
     input.value=item;
     input.checked=order.includes(item);
     input.onchange=()=>{
-      history.clear();
-      order=input.checked?[...order,item]:order.filter(value=>value!==item);
-      render();
-      onchange(order);
+      history.change(input.checked?[...order,item]:order.filter(value=>value!==item));
       input.focus?.();
     };
     const text=key==='zipFormats'?zipLabels[item]:fullFields[item][$('language').value==='ru'?1:0];
@@ -1658,7 +1668,7 @@ function mergeItems(line,key,label,saved,incoming,state,onchange) {
     el('small',tr(origin),caption);
     const actions=orderActions(row,input,$('transferChoices'),()=>order.map(k=>rows.get(k).row),
       target=>moveItem(item,target));
-    rows.set(item,{row,text,actions});
+    rows.set(item,{row,text,actions,input});
   }
   render();
   return group;
@@ -1706,7 +1716,7 @@ function conflictControls(row) {
       source.setAttribute('aria-label',title+' · '+label);
       el('option',tr('mergeSaved'),source).value='saved';
       el('option',tr('mergeIncoming'),source).value='incoming';
-      if(!settings.has(key)) settings.set(key,{mode:'saved',items:saved[key],history:orderHistory()});
+      if(!settings.has(key)) settings.set(key,{mode:'saved',items:saved[key],history:selectionHistory()});
       const state=settings.get(key);
       let group;
       const choose=values=>{
@@ -2023,8 +2033,8 @@ function setZipTypes(types) {
   zipTypes=orderedKeys(types,profileOrder?.zipFormats);
   syncPageSelection(true);
 }
-$('allZip').onclick=()=>setZipTypes(Object.keys(zipLabels));
-$('noZip').onclick=()=>setZipTypes([]);
+$('allZip').onclick=()=>zipControls.select(Object.keys(zipLabels));
+$('noZip').onclick=()=>zipControls.select([]);
 
 function syncPageSelection(keepDraft=false) {
   for(const [key,{input}] of zipControls) input.checked=zipTypes.includes(key);

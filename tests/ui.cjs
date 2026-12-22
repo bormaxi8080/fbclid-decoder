@@ -1061,11 +1061,28 @@ async function checkLocalProfiles() {
   mergeButton('fields','undo').onclick();
   assert.ok(itemRow('fields','token').up.disabled);
   assert.ok(itemRow('reportFields','platform').up.disabled);
-  mergeButton('fields','redo').onclick();
+  mergeButton('fields','undo').onclick();
+  assert.ok(!itemRow('fields','url').item.checked);
+  mergeButton('fields','undo').onclick();
+  assert.ok(itemRow('fields','platform').item.checked);
+  assert.ok(mergeButton('fields','undo').disabled);
+  assert.ok(itemRow('zipFormats','pdf').item.checked);
+  for(let i=0;i<3;i++) mergeButton('fields','redo').onclick();
+  assert.ok(!itemRow('fields','platform').item.checked);
+  assert.ok(itemRow('fields','url').item.checked);
   assert.ok(itemRow('fields','url').up.disabled);
   mergeButton('reportFields','undo').onclick();
   itemRow('reportFields','format').down.onclick();
   assert.ok(mergeButton('reportFields','redo').disabled);
+  for(const [key,value] of [['reportFields','platform'],['zipFormats','csv']]) {
+    toggle(key,value);
+    assert.ok(!itemRow(key,value).item.checked);
+    mergeButton(key,'undo').onclick();
+    assert.ok(itemRow(key,value).item.checked);
+    mergeButton(key,'redo').onclick();
+    assert.ok(!itemRow(key,value).item.checked);
+    mergeButton(key,'undo').onclick();
+  }
   assert.match(JSON.stringify(get('transferChoices')),/Только из файла/);
   get('finishTransfer').onclick();
   const reordered={...base,fields:['url','token'],reportFields:['platform','format'],zipFormats:['pdf','png','csv']};
@@ -1136,9 +1153,40 @@ async function checkLocalProfiles() {
   get('undoOrder-fields').onclick();
   run("controls.get('format').actions.down.onclick()");
   assert.ok(get('redoOrder-fields').disabled);
-  get('noColumns').onclick();
-  assert.ok(get('undoOrder-fields').disabled);
+  for(const [key,group,map,first] of [
+    ['fields','Columns','controls','platform'],
+    ['reportFields','Report','reportControls','platform'],
+    ['zipFormats','Zip','zipControls','json']
+  ]) {
+    const values=()=>JSON.parse(run('JSON.stringify(exportProfile())'))[key];
+    const before=values();
+    const undo=get('undoOrder-'+key),redo=get('redoOrder-'+key);
+    get('no'+group).onclick();
+    assert.deepEqual(values(),[]);
+    assert.ok(!undo.disabled);
+    undo.onclick();
+    assert.deepEqual(values(),before);
+    redo.onclick();
+    assert.deepEqual(values(),[]);
+    get('all'+group).onclick();
+    assert.deepEqual(values(),before);
+    undo.onclick();
+    assert.deepEqual(values(),[]);
+    const {input}=run(map).get(first);
+    input.checked=true;
+    input.onchange();
+    assert.deepEqual(values(),[first]);
+    assert.ok(redo.disabled);
+    undo.onclick();
+    assert.ok(!input.checked);
+    get('language').value='ru';
+    get('language').onchange();
+    redo.onclick();
+    assert.deepEqual(values(),[first]);
+    assert.ok(input.checked);
+  }
   assert.ok(!get('undoOrder-zipFormats').disabled);
+  assert.deepEqual([...run('exportPages')],[1]);
   assert.equal(stored,beforeOrder);
   get('clear').onclick();
   assert.deepEqual([...run('selectedFields()')],summary);
@@ -1156,6 +1204,12 @@ async function checkLocalProfiles() {
   assert.deepEqual([...run('visualKeys()')],['url','token']);
   assert.deepEqual([...run('zipTypes')],['csv','pdf','png']);
   assert.equal(get('pngPage').value,'0');
+  run("controls.get('token').input.checked=false;controls.get('token').input.onchange()");
+  assert.ok(!get('undoOrder-fields').disabled);
+  get('redact').checked=true;
+  get('redact').onchange();
+  assert.ok(get('undoOrder-fields').disabled && get('redoOrder-fields').disabled);
+  assert.deepEqual([...run('selectedFields()')],[]);
   assert.equal(stored,beforeOrder);
   const merge=run('mergeSettings');
   assert.equal(merge(legacy,edited,new Map([['format','incoming']])).redacted,true);

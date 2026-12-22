@@ -222,7 +222,15 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     }
     await page.click('#noColumns');
     assert.ok(await page.isDisabled('#save') && await page.isDisabled('#copy'));
+    await page.click('#undoOrder-fields');
+    assert.equal(await page.locator('#choices input:checked').count(),5);
+    await page.click('#redoOrder-fields');
+    assert.equal(await page.locator('#choices input:checked').count(),0);
     await page.check('#choices input[value=platform]');
+    await page.click('#undoOrder-fields');
+    assert.ok(await page.isDisabled('#save'));
+    await page.click('#redoOrder-fields');
+    assert.ok(await page.isEnabled('#save'));
     assert.match(await page.innerText('#columns'),/Платформа/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.uncheck('#redact');
@@ -282,6 +290,10 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       assert.equal(await page.locator('#previewCanvas').evaluate(c=>c.width),0);
       for(const id of ['png','zip','pdf']) assert.ok(await page.isDisabled('#'+id));
       assert.ok(await page.isEnabled('#save'));
+      await page.click('#undoOrder-reportFields');
+      assert.deepEqual(await previewBytes(),single);
+      await page.click('#redoOrder-reportFields');
+      assert.equal(await page.locator('#previewCanvas').evaluate(c=>c.width),0);
       await page.check('#reportChoices input[value=format]');
       assert.equal(await page.locator('#reportChoices input:checked').count(),1);
       assert.notDeepEqual(await previewBytes(),single);
@@ -341,6 +353,10 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await page.click('#noZip');
       assert.ok(await page.isDisabled('#zip') && await page.isEnabled('#pdf'));
       await page.click('#allZip');
+      await page.click('#undoOrder-zipFormats');
+      assert.ok(await page.isDisabled('#zip'));
+      await page.click('#redoOrder-zipFormats');
+      assert.equal(await page.locator('#zipChoices input:checked').count(),5);
       await orderRow('zipChoices','csv').locator('[data-move=up]').click();
       assert.match(await page.textContent('#zipTypes'),/^CSV, JSON/);
       await page.click('#resetOrder-zipFormats');
@@ -461,6 +477,10 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.selectOption('#transferChoices [data-setting="zipFormats"]','custom');
   const pdfItem='#transferChoices .mergeItems input[value="pdf"]';
   await page.check(pdfItem);
+  await page.click('#transferChoices [data-undo-order="zipFormats"]');
+  assert.ok(!await page.isChecked(pdfItem));
+  await page.click('#transferChoices [data-redo-order="zipFormats"]');
+  assert.ok(await page.isChecked(pdfItem));
   const pdfRow=page.locator('#transferChoices .mergeItems > div').filter({has:page.locator('input[value="pdf"]')});
   if(scale===100) {
     const pngRow=page.locator('#transferChoices .mergeItems > div').filter({has:page.locator('input[value="png"]')});
