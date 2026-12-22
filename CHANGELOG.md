@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.34.1] — 2026-12-22
+
+- Add a synthetic regression corpus and compare Python and browser results against expected outcomes.
+
 ## [2.34.0] — 2026-12-22
 
 - Step history shows the local date, time and time zone of each change. Undo, redo and navigation preserve the original timestamp. Older entries without a timestamp are marked as unavailable.
@@ -309,7 +313,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.1...main
+[2.34.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.0...v2.34.1
 [2.34.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.33.0...v2.34.0
 [2.33.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.32.0...v2.33.0
 [2.32.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.31.0...v2.32.0

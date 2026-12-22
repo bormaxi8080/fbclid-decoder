@@ -6,6 +6,24 @@
 
 Checked items track implemented features and automated checks. Each publication runs the release checks and the deployed site has a separate smoke test.
 
+## Decoder accuracy roadmap
+
+Order of work — 1 + 11 → 2 → 3 → 5 → 4 → 6 → 7 → 8 → 9 → 10.
+
+- [ ] 1. P0 — Align Python and JS validation, Base64URL checks, duplicate fields, conflicting headers and trailers, unknown and incomplete data. Share diagnostic codes.
+- [ ] 2. P0 — Rate interpretations as confirmed, high, medium, low or unknown. Show sources and evidence separately from structural validity and completeness.
+- [ ] 3. P0 — Check time plausibility, future dates and intervals against collection time. Build a UTC timeline with optional local time and explicit unknowns.
+- [ ] 4. P1 — Compare unknown byte ranges by offset, bytes and frequency. Export experimental JSON without guessing meanings.
+- [ ] 5. P1 — Version a shared offline RU/EN registry of fields, formats, platforms, apps and times with sources, evidence, sensitivity and review dates.
+- [ ] 6. P1 — Recheck 17 app IDs and expand coverage. Separate app metadata from token platform and avoid device attribution.
+- [ ] 7. P1 — Group duplicates, URLs, overlapping time ranges and shared brid, adid or app_id values without inferring identities.
+- [ ] 8. P1 — Prioritize anomalies in sizes, times, combinations, versions and AEM without claiming tampering.
+- [ ] 9. P2 — Extract URL context offline from text, nested redirects, HTML, encoded values and UTM. Preserve original and normalized inputs.
+- [ ] 10. P2 — Add reproducible DFIR packages with hashes, provenance, metadata and transformation logs.
+- [x] 11. P0 — Maintain synthetic cases with expected results and measure coverage, partial parses, errors, false recognition and Python/JS parity.
+
+Run `python3 -B -m tests.test_corpus` with Node.js. Metrics describe only the synthetic cases. Keep authorized real samples outside the repository.
+
 ## 1.1.0 — Privacy and release checks
 
 ### Reports
@@ -133,3 +151,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.32.0 — Show localized previews for the next step undo and redo. Test grouped resets, reloads, language switches and clearing history.
 - [x] 2.33.0 — Add a chronological step history with direct navigation. Test the 100-action limit, reloads, branching and both languages.
 - [x] 2.34.0 — Timestamp step changes and resets. Test older histories, navigation, truncation, reloads and both locales.
+- [x] 2.34.1 — Add a synthetic regression corpus and compare Python and browser results against expected outcomes.
