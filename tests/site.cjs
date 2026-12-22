@@ -586,6 +586,25 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   }
   assert.deepEqual(await storedKeys(),[mergeZipKey]);
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),mergeZipKey),'1');
+  await page.click('#stepSettings summary');
+  const panelSteps=page.locator('#stepSettings select');
+  assert.equal(await panelSteps.count(),6);
+  assert.equal(await page.inputValue('#mergeSteps [data-step-group="merge-zipFormats"]'),'1');
+  for(let i=0;i<6;i++) await panelSteps.nth(i).selectOption(String(i+6));
+  assert.equal(await page.inputValue('#choices .pageStep'),'6');
+  assert.equal(await page.inputValue('#reportChoices .pageStep'),'7');
+  assert.equal(await page.inputValue('#zipChoices .pageStep'),'8');
+  assert.equal((await storedKeys()).length,6);
+  await page.selectOption('#language','ru');
+  assert.equal(await page.innerText('#mergeSteps legend'),'Объединение профилей');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.click('#resetSteps');
+  assert.ok(await page.isDisabled('#resetSteps'));
+  assert.match(await page.innerText('#stepStatus'),/сброшены/);
+  assert.deepEqual(await storedKeys(),[]);
+  assert.ok(await page.locator('select.pageStep').evaluateAll(nodes=>nodes.every(n=>n.value==='5')));
+  await page.selectOption('#language','en');
+  assert.match(await page.innerText('#stepStatus'),/All six/);
   assert.deepEqual(errors,[]);
   await ctx.close();
 }

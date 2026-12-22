@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.25.0] — 2026-12-22
+
+- Manage all six Alt+PageUp and Alt+PageDown steps in one panel. Reset all six to 5 without changing profiles, selections or order.
+
 ## [2.24.0] — 2026-12-22
 
 - Export and profile merging now have separate Alt+PageUp and Alt+PageDown steps for table fields, report fields and ZIP formats. Both modes inherit your existing steps.
@@ -269,7 +273,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.24.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.25.0...main
+[2.25.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.24.0...v2.25.0
 [2.24.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.23.0...v2.24.0
 [2.23.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.22.0...v2.23.0
 [2.22.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.21.0...v2.22.0

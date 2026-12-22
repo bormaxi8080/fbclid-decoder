@@ -69,11 +69,16 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 .filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:.75rem 0}
 .filter-grid label {display:grid;gap:.35rem;min-width:0;margin:0}
 .filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
-#columns,#reportFields,#zipFormats,#profiles {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
+#columns,#reportFields,#zipFormats,#profiles,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
 .field-grid {display:grid;column-gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));max-height:24rem;overflow:auto;margin:.5rem 0;padding:.2rem}
 .field-grid>small {grid-column:1/-1;color:var(--os-muted,inherit);margin-bottom:.35rem}
 :is(.field-grid,.mergeItems)>small label span {min-width:0;overflow-wrap:anywhere}
+#stepSettings {overflow-wrap:anywhere}
+#stepSettings fieldset {min-width:0;margin:0;padding:.75rem;border:1px solid var(--os-border,#8888);border-radius:8px}
+#stepSettings legend {font-weight:700;max-width:100%}
+#stepSettings label {grid-template-columns:minmax(0,1fr) auto;align-items:center;margin:.35rem 0}
+#stepSettings select {width:auto}
 .pageStep {flex:none;min-width:4rem}
 .field-grid>div {min-width:0}
 .field-grid>.ordered {display:flex;align-items:center;flex-wrap:wrap;gap:.25rem;grid-column:1/-1;padding:.2rem 0;border-bottom:1px solid var(--os-border,#8885)}
@@ -117,7 +122,7 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 #profileName {font:inherit;color:inherit;background:var(--os-panel,transparent);padding:.5rem .75rem;border:1px solid var(--os-border,#888);border-radius:10px}
 #profiles button {max-width:100%;white-space:normal;overflow-wrap:anywhere}
 #profileStatus {display:block;margin-top:.6rem;font-weight:600}
-#reportFields summary,#zipFormats summary,#profiles summary {cursor:pointer;font-weight:700}
+#reportFields summary,#zipFormats summary,#profiles summary,#stepSettings summary {cursor:pointer;font-weight:700}
 #reportCount,#zipTypes {display:inline-block;margin-inline-start:.5rem;color:var(--os-muted,inherit);font-size:.92em}
 #count {font-weight:600}
 .screen-mode {display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin-block:1rem;padding:.5rem 1rem;border:1px solid var(--os-border,#8888);border-radius:10px}

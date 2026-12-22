@@ -123,3 +123,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.22.0 — Separate field and ZIP steps. Test migration, reloads, independent resets and storage failures.
 - [x] 2.23.0 — Separate table, report and ZIP steps for exports and profile merges. Test migration, keyboard moves, reloads and independent resets.
 - [x] 2.24.0 — Store six independent keyboard steps. Test migration, mode isolation, reloads and resets.
+- [x] 2.25.0 — Add a shared step settings panel. Test synchronization, reset, storage errors and both languages.
