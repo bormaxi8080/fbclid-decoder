@@ -433,6 +433,21 @@ with open('urls.txt', encoding='utf-8') as src, \
 
 Общий профиль хранит один текстовый формат (первый из указанных), состав ZIP, режим отчёта, поля, фильтры и признак обезличивания. По умолчанию CLI использует сохранённый текстовый формат и свою обычную построчную схему. Для PNG, PDF, ZIP или нескольких отдельных файлов укажите `--format` явно. Изменить состав архива можно через `--zip-formats`. Номера страниц задавайте через `--pages` при каждом запуске.
 
+### Порядок элементов при обычном экспорте в CLI
+
+Укажите `--order СПИСОК ПОРЯДОК` один раз для каждого нужного списка. Состав задаётся профилем или параметрами выбора. Перечислите все выбранные элементы через запятую ровно по одному разу. При пропуске, повторе или лишнем элементе команда завершится до записи файлов.
+
+| Список | Что меняется |
+|---|---|
+| `fields` | Порядок выбранных столбцов после служебных полей. В полном режиме действует и для PNG, PDF и ZIP. |
+| `reportFields` | Порядок полей обезличенных PNG, PDF и ZIP, включая таблицы в архиве. |
+| `zipFormats` | Очерёдность файлов в ZIP. Доступны `json`, `csv`, `markdown` (или `md`), `pdf` и `png`. Параметр включает экспорт в ZIP, кроме режима сохранения только настроек. |
+
+    python3 fbclid_decoder_en.py --lang ru --example --redacted --fields platform,format --order fields format,platform --format csv
+    python3 fbclid_decoder_en.py --lang ru --profile summary.json --example --order reportFields warning_count,format --order zipFormats pdf,png,json,md -o ordered.zip
+
+Вторая команда использует `summary.json` из примера выше. Новый порядок действует для текущего запуска, если не сохранить профиль явно. Без `--order` порядок остаётся прежним. Для объединения профилей используется отдельный параметр `--merge-order`.
+
 ### Именованные профили CLI
 
     python3 fbclid_decoder_en.py --lang ru --save-named-profile "Сводка за день" --format csv --redacted --fields platform,format --result recognized --zip-formats json,pdf

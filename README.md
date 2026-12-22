@@ -464,6 +464,21 @@ Explicit options override profile settings. Use `--reset-filters` to clear store
 
 The shared profile stores one text format (the first requested), ZIP contents, layout, fields, filters and redaction. The CLI defaults to the stored text format using its normal row schema. Request `--format png`, `--format pdf`, `--format zip` or multiple output files explicitly. `--zip-formats` overrides the archive contents. Supply `--pages` separately for each run.
 
+### Reorder an ordinary CLI export
+
+Use `--order LIST ORDER` once per list. Choose items first with a profile or the existing selection options. Include every selected item exactly once, separated by commas. A missing, repeated or extra item stops the command before it writes files.
+
+| List | What changes |
+|---|---|
+| `fields` | Selected columns after the fixed metadata. Full PNG, PDF and ZIP reports share this order. |
+| `reportFields` | Redacted PNG, PDF and ZIP fields, including the tables inside ZIP. |
+| `zipFormats` | File sequence in the ZIP. Use `json`, `csv`, `markdown` (or `md`), `pdf` and `png`. This implies ZIP output unless saving settings only. |
+
+    python3 fbclid_decoder_en.py --example --redacted --fields platform,format --order fields format,platform --format csv
+    python3 fbclid_decoder_en.py --profile summary.json --example --order reportFields warning_count,format --order zipFormats pdf,png,json,md -o ordered.zip
+
+The second command uses `summary.json` from the example above. Reordering applies to this run unless you explicitly save a profile. With no `--order`, the existing selection order is unchanged. Use `--merge-order` only when merging profiles.
+
 ### Named CLI profiles
 
     python3 fbclid_decoder_en.py --save-named-profile "Daily review" --format csv --redacted --fields platform,format --result recognized --zip-formats json,pdf

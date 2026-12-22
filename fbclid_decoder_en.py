@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.11.0'
+VERSION = '2.12.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -569,6 +569,8 @@ class RussianParser(argparse.ArgumentParser):
                 message = f'Укажите значение параметра {name}'
             elif name == '--format':
                 message = 'Для --format выберите json, csv, markdown, png, pdf или zip'
+            elif name == '--order':
+                message = 'Для --order укажите список и порядок элементов через запятую'
             elif name == '--on-conflict':
                 message = 'Для --on-conflict выберите skip, rename, merge, replace или error'
             elif name == '--lang':
@@ -1192,7 +1194,7 @@ def profile_changes(saved, incoming, ru):
             for key, label in MERGE_SETTINGS.items() if before[key] != after[key]}
 
 
-MERGE_LISTS = ('fields', 'reportFields', 'zipFormats')
+PROFILE_LISTS = ('fields', 'reportFields', 'zipFormats')
 
 
 def merge_selection(source, saved, incoming, ru):
@@ -1243,7 +1245,7 @@ def plan_import(profiles, incoming, args, ru):
         if setting not in MERGE_SETTINGS or setting in sources:
             raise ReportError('Для --merge-setting укажите допустимый параметр один раз для каждого профиля.'
                               if ru else 'Use each valid --merge-setting key once per profile.')
-        if setting in MERGE_LISTS and source not in ('saved', 'incoming'):
+        if setting in PROFILE_LISTS and source not in ('saved', 'incoming'):
             source = merge_selection(source, profiles[key]['profile'][setting],
                                      incoming[key]['profile'][setting], ru)
         elif source not in ('saved', 'incoming'):
@@ -1254,7 +1256,7 @@ def plan_import(profiles, incoming, args, ru):
     ordered = set()
     for name, setting, order in args.merge_order or ():
         key = profile_name(name, ru).lower()
-        if key not in conflicts or overrides.get(key, default) != 'merge' or setting not in MERGE_LISTS:
+        if key not in conflicts or overrides.get(key, default) != 'merge' or setting not in PROFILE_LISTS:
             raise ReportError('Для --merge-order выберите список профиля с действием merge.' if ru else
                               '--merge-order requires a list in a selected matching profile with action merge.')
         sources = choices.setdefault(key, {})
@@ -1446,6 +1448,29 @@ def manage_profiles(args, parser, ru):
     return True
 
 
+def apply_export_order(profile, orders, allowed, parser, ru):
+    # Resolve selection and redaction first. Never use an order to add a field.
+    for key, value in orders.items():
+        items = [item.strip() for item in value.split(',')]
+        if key == 'zipFormats':
+            items = [ZIP_FORMATS.get(item.lower(), item.lower()) for item in items]
+        if key == 'reportFields' and not profile['redacted']:
+            parser.error('Для --order reportFields включите обезличивание. Для полного отчёта используйте --order fields.'
+                         if ru else 'Use --order reportFields with redaction. For full reports use --order fields.')
+        if key == 'fields' and profile['layout'] == 'standard':
+            profile['layout'] = 'custom'
+            profile[key] = list(allowed)
+        selected = profile[key]
+        if key == 'fields':
+            selected = [field for field in selected if field in allowed]
+        if len(items) != len(selected) or set(items) != set(selected):
+            parser.error(f'Для --order {key} перечислите все выбранные элементы ровно один раз.'
+                         if ru else f'For --order {key} include each selected item exactly once.')
+        # Preserve the positions of private fields deferred by a redacted profile.
+        ordered = iter(items)
+        profile[key] = [next(ordered) if item in selected else item for item in profile[key]]
+
+
 def profile_settings(args, parser, ru):
     if args.use_profile is not None and args.profile is not None:
         parser.error('Выберите --profile или --use-profile' if ru else 'Choose --profile or --use-profile')
@@ -1489,8 +1514,8 @@ def profile_settings(args, parser, ru):
         profile['format'] = 'json'
     if args.zip_formats:
         profile['zipFormats'] = [ZIP_FORMATS[fmt] for fmt in args.zip_formats]
-    else:
-        args.zip_formats = ['markdown' if fmt == 'md' else fmt for fmt in profile['zipFormats']]
+    apply_export_order(profile, args.order, allowed, parser, ru)
+    args.zip_formats = ['markdown' if fmt == 'md' else fmt for fmt in profile['zipFormats']]
     if (args.profile or args.use_profile) and not args.format:
         args.format = ['markdown' if profile['format'] == 'md' else profile['format']]
     profile['format'] = next((TEXT_FORMATS[f] for f in args.format if f in TEXT_FORMATS), profile['format'])
@@ -1607,6 +1632,12 @@ def cli_parser(ru):
                          help='Отключить обезличивание профиля' if ru else 'Override profile redaction')
     options.add_argument('--reset-filters', action='store_true',
                          help='Сбросить фильтры профиля' if ru else 'Clear profile filters')
+    options.add_argument('--order', action='append', nargs=2,
+                         metavar=('СПИСОК', 'ПОРЯДОК') if ru else ('LIST', 'ORDER'),
+                         help='Изменить порядок fields, reportFields (обезличенные PNG, PDF и ZIP) или zipFormats. '
+                              'Укажите все выбранные элементы через запятую один раз. Повторите для других списков.'
+                         if ru else 'Reorder fields, reportFields (redacted PNG, PDF and ZIP), or zipFormats. '
+                                    'List each selected item once, separated by commas. Repeat for other lists.')
     options.add_argument('--report-fields', metavar='ПОЛЯ' if ru else 'FIELDS',
                          help='Поля обезличенных PNG, PDF и ZIP через запятую'
                          if ru else 'Comma-separated fields for redacted PNG, PDF and ZIP')
@@ -1676,9 +1707,16 @@ def main():
     def parse_formats(groups):
         return [fmt.strip().lower() for group in groups for fmt in group.split(',')]
 
+    orders = {}
+    for key, value in args.order or ():
+        if key not in PROFILE_LISTS or key in orders:
+            p.error('Для --order выберите fields, reportFields или zipFormats. Укажите каждый список один раз.'
+                    if ru else 'For --order choose fields, reportFields or zipFormats. Use each list only once.')
+        orders[key] = value
+    args.order = orders
     args.format = parse_formats(args.format or [])
     args.zip_formats = parse_formats(args.zip_formats or [])
-    if args.zip_formats:
+    if args.zip_formats or 'zipFormats' in orders:
         if any(fmt not in REPORT_FORMATS or fmt == 'zip' for fmt in args.zip_formats):
             p.error('Для --zip-formats выберите json, csv, markdown, pdf или png' if ru else
                     'For --zip-formats choose json, csv, markdown, pdf or png')
@@ -1687,8 +1725,9 @@ def main():
         if not args.format:
             args.format = ['zip']
         elif 'zip' not in args.format and not save_only:
-            p.error('Параметр --zip-formats требует zip в --format' if ru else
-                    'Include zip in --format when using --zip-formats')
+            option = '--zip-formats' if args.zip_formats else '--order zipFormats'
+            p.error(f'Параметр {option} требует zip в --format' if ru else
+                    f'Include zip in --format when using {option}')
     if any(fmt not in REPORT_FORMATS for fmt in args.format):
         p.error('Для --format выберите json, csv, markdown, png, pdf или zip' if ru else
                 'For --format choose json, csv, markdown, png, pdf or zip')
@@ -1754,10 +1793,10 @@ def main():
 
 
 def run_export(args, columns, filters, visual, multiple, ru):
-    if not args.redacted and (args.input or args.format or args.fields or args.output or args.json):
+    detailed = args.input or args.format or args.fields or 'fields' in args.order
+    if not args.redacted and (detailed or args.output or args.json):
         print('Предупреждение: отчёт может содержать конфиденциальные ссылки и токены.'
               if ru else 'Warning: reports may contain confidential URLs and tokens.', file=sys.stderr)
-    detailed = args.input or args.format or args.fields
     if detailed:
         urls = batch_urls(args.input) if args.input else [
             EXAMPLE if args.example else args.url or input()]

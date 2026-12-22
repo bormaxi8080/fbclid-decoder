@@ -128,6 +128,74 @@ class Profiles(unittest.TestCase):
         self.cli('--compare', code=2)
         self.cli('--conflict', 'B', 'replace', '--export-profiles', self.profile, code=2)
 
+    def test_export_order_from_profile(self):
+        self.cli('--save-named-profile', 'Review', '--redacted', '--fields', 'platform,format',
+                 '--report-fields', 'format,warning_count', '--zip-formats', 'json,csv,markdown')
+        original = self.store.read_bytes()
+        order = ['--order', 'fields', 'format,platform', '--order', 'reportFields', 'warning_count,format',
+                 '--order', 'zipFormats', 'markdown, csv, JSON']
+        for lang in ('en', 'ru'):
+            args = ['--lang', lang, '--use-profile', 'Review']
+            prefix = self.root / lang
+            run = self.cli(*args, '--example', *order, '--format', 'csv,zip', '-o', prefix,
+                           '--save-profile', self.profile)
+            self.assertEqual(run.stdout + run.stderr, '')
+            self.assertTrue(prefix.with_suffix('.csv').read_text().splitlines()[0].endswith('format,platform'))
+            profile = json.loads(self.profile.read_bytes())
+            self.assertEqual(profile['fields'], ['format', 'platform'])
+            self.assertEqual(profile['reportFields'], ['warning_count', 'format'])
+            self.assertEqual(profile['zipFormats'], ['md', 'csv', 'json'])
+            self.assertEqual(self.web(), profile)
+            with zipfile.ZipFile(prefix.with_suffix('.zip')) as z:
+                self.assertEqual(z.namelist(), ['fbclid-redacted.' + ext for ext in ('md', 'csv', 'json')])
+                row = json.loads(z.read('fbclid-redacted.json'))[0]
+                self.assertEqual(list(row)[-2:], ['warning_count', 'format'])
+                self.assertNotIn('token', row)
+        self.assertEqual(original, self.store.read_bytes())
+        archive = self.root/'report.zip'
+        self.cli('--example', '--profile', self.profile, '--order', 'zipFormats', 'json,md,csv', '-o', archive)
+        with zipfile.ZipFile(archive) as z:
+            self.assertEqual(z.namelist(), ['fbclid-redacted.' + ext for ext in ('json', 'md', 'csv')])
+
+    def test_export_order_overrides_and_redaction(self):
+        args = ['--example', '--fields', 'platform,token,format']
+        old = json.loads(self.cli(*args).stdout)[0]
+        new = json.loads(self.cli('--order', 'fields', 'format,token,platform', *args).stdout)[0]
+        self.assertEqual(list(old)[-3:], ['platform', 'token', 'format'])
+        self.assertEqual(list(new)[-3:], ['format', 'token', 'platform'])
+        self.assertEqual(list(old)[:-3], list(new)[:-3])
+        self.assertEqual({k: old[k] for k in new if k != 'utc'}, {k: v for k, v in new.items() if k != 'utc'})
+        self.cli('--fields', 'platform,token,format', '--save-named-profile', 'Full')
+        safe = self.cli('--use-profile', 'Full', '--redacted', '--order', 'fields', 'format,platform',
+                        '--example', '--save-profile', self.profile)
+        self.assertNotIn('token', json.loads(safe.stdout)[0])
+        self.assertEqual(json.loads(self.profile.read_bytes())['fields'], ['format', 'token', 'platform'])
+        summary = 'warning_count,platform,format,structure_valid,field_count'
+        result = self.cli('--redacted', '--example', '--order', 'fields', summary)
+        self.assertEqual(list(json.loads(result.stdout)[0])[-5:], summary.split(','))
+
+    def test_export_order_validation(self):
+        target = self.root/'report.csv'
+        target.write_text('original')
+        for lang in ('ru', 'en'):
+            help_text = self.cli('--lang', lang, '--help').stdout
+            self.assertIn('--order ' + ('СПИСОК' if lang == 'ru' else 'LIST'), help_text)
+            for extra in (['--order', 'fields', 'format'], ['--order', 'fields', 'format,format'],
+                          ['--order', 'fields', 'platform,token'], ['--order', 'fields', 'platform,private-marker'],
+                          ['--order', 'fields', 'format,platform']*2, ['--order', 'bad', 'private-marker'],
+                          ['--order', 'zipFormats', 'png'], ['--order', 'reportFields', 'token,platform']):
+                result = self.cli('--lang', lang, '--example', '--redacted', '--fields', 'platform,format',
+                                  '--format', 'csv', '-o', target, '--save-profile', self.profile, *extra, code=2)
+                self.assertIn('ошибка' if lang == 'ru' else 'error', result.stderr)
+                self.assertNotIn('private-marker', result.stderr)
+                self.assertEqual(result.stdout, '')
+        self.cli('--example', '--zip-formats', 'csv,markdown', '--order', 'zipFormats', 'markdown,md',
+                 '-o', target, code=2)
+        self.cli('--example', '--order', 'reportFields', 'platform', code=2)
+        self.cli('--order', 'fields', 'format', '--list-profiles', code=2)
+        self.assertEqual(target.read_text(), 'original')
+        self.assertFalse(self.profile.exists())
+
     def test_merge_order_and_actual_exports(self):
         self.cli('--save-named-profile', 'A', '--fields', 'platform,format', '--redacted',
                  '--report-fields', 'platform,format', '--zip-formats', 'json,csv')
