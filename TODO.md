@@ -125,3 +125,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.24.0 — Store six independent keyboard steps. Test migration, mode isolation, reloads and resets.
 - [x] 2.25.0 — Add a shared step settings panel. Test synchronization, reset, storage errors and both languages.
 - [x] 2.26.0 — Add separate export and merge resets. Test independent storage, inherited values, blocked storage and both languages.
+- [x] 2.27.0 — Add individual reset buttons for all six steps. Test independent storage, accessible names, synchronization and both languages.

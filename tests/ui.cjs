@@ -264,13 +264,25 @@ assert.deepEqual(mergeKeys.map(key=>preferences.get(key)),['7','7','7']);
 for(const list of ['fields','reportFields','zipFormats'])
   assert.ok(run("savePageStep('"+list+"','merge',5)"));
 assert.equal(preferences.size,0);
-const panelSteps=['exportStepLists','mergeStepLists'].flatMap(id=>get(id).children.map(label=>label.children[1]));
+const panelRows=['exportStepLists','mergeStepLists'].flatMap(id=>get(id).children);
+const panelSteps=panelRows.map(row=>row.children[1].children[0]);
+const individualResets=panelRows.map(row=>row.children[1].children[1]);
+assert.ok(individualResets.every(button=>button.disabled));
 assert.equal(panelSteps.length,6);
 panelSteps.forEach((select,i)=>{
   select.value=String(6+i);
   select.onchange();
 });
 assert.equal(preferences.size,6);
+const keysByRow=[stepKey,reportStepKey,zipStepKey,...mergeKeys];
+individualResets.forEach((button,i)=>{
+  assert.ok(!button.disabled);
+  button.onclick();
+  assert.ok(button.disabled);
+  assert.deepEqual(keysByRow.map(key=>preferences.get(key)),keysByRow.map((_,j)=>i===j?undefined:String(j+6)));
+  panelSteps[i].value=String(i+6);
+  panelSteps[i].onchange();
+});
 const resetExport=get('resetExportSteps'), resetMerge=get('resetMergeSteps');
 assert.ok(!resetExport.disabled && !resetMerge.disabled);
 resetExport.onclick();
@@ -302,6 +314,9 @@ assert.equal(run('pageSteps.export.fields.value'),2);
 assert.equal(run('pageSteps.export.fields.saved'),false);
 assert.equal(run('pageSteps.export.zipFormats.saved'),true);
 assert.equal(run('pageSteps.export.zipFormats.value'),5);
+individualResets[0].onclick();
+assert.ok(!individualResets[0].disabled);
+assert.ok(individualResets.slice(1).every(button=>button.disabled));
 resetExport.onclick();
 assert.ok(!resetExport.disabled && resetMerge.disabled);
 assert.equal(get('stepStatus').textContent,run("tr('stepsUnsaved')"));

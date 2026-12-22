@@ -77,7 +77,10 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
 #stepSettings {overflow-wrap:anywhere}
 #stepSettings fieldset {min-width:0;margin:0;padding:.75rem;border:1px solid var(--os-border,#8888);border-radius:8px}
 #stepSettings legend {font-weight:700;max-width:100%}
-#stepSettings label {grid-template-columns:minmax(0,1fr) auto;align-items:center;margin:.35rem 0}
+#stepSettings .stepRow {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.5rem 0}
+#stepSettings label {display:block;flex:1 1 8rem;min-width:0}
+#stepSettings .stepActions {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+#stepSettings .resetStep {padding:.4rem .65rem;min-height:44px}
 #stepSettings select {width:auto}
 .pageStep {flex:none;min-width:4rem}
 .field-grid>div {min-width:0}

@@ -599,6 +599,15 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.equal(await page.innerText('#mergeSteps legend'),'Объединение профилей');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   const stepValues=()=>panelSteps.evaluateAll(nodes=>nodes.map(n=>Number(n.value)));
+  const resetOne=page.locator('#stepSettings .resetStep');
+  assert.equal(await resetOne.count(),6);
+  assert.equal(new Set(await resetOne.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))).size,6);
+  await resetOne.nth(1).click();
+  assert.deepEqual(await stepValues(),[6,5,8,9,10,11]);
+  assert.equal(await page.inputValue('#reportChoices .pageStep'),'5');
+  assert.ok(await resetOne.nth(1).isDisabled());
+  assert.match(await page.innerText('#stepStatus'),/Поля отчётов/);
+  assert.equal((await storedKeys()).length,5);
   await page.click('#resetExportSteps');
   assert.deepEqual(await stepValues(),[5,5,5,9,10,11]);
   assert.equal(await page.inputValue('#zipChoices .pageStep'),'5');
@@ -608,6 +617,10 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.equal((await storedKeys()).length,3);
   await panelSteps.first().selectOption('4');
   await page.selectOption('#language','en');
+  await resetOne.last().click();
+  assert.equal(await resetOne.last().innerText(),'Reset');
+  assert.deepEqual(await stepValues(),[4,5,5,9,10,5]);
+  assert.match(await page.innerText('#stepStatus'),/Profile merge.*ZIP formats/);
   await page.click('#resetMergeSteps');
   assert.deepEqual(await stepValues(),[4,5,5,5,5,5]);
   assert.deepEqual(await storedKeys(),[stepKey]);

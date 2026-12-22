@@ -19,7 +19,10 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #stepSettings {overflow-wrap:anywhere}
 #stepSettings fieldset {min-width:0;margin:0;padding:.75rem;border:1px solid var(--os-border,#8888);border-radius:8px}
 #stepSettings legend {font-weight:700;max-width:100%}
-#stepSettings label {grid-template-columns:minmax(0,1fr) auto;align-items:center;margin:.35rem 0}
+#stepSettings .stepRow {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.5rem 0}
+#stepSettings label {display:block;flex:1 1 8rem;min-width:0}
+#stepSettings .stepActions {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+#stepSettings .resetStep {padding:.4rem .65rem;min-height:44px}
 #stepSettings select {width:auto}
 .pageStep {flex:none;min-width:4rem}
 .field-grid>div {min-width:0}
@@ -95,7 +98,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.26.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.27.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -214,7 +217,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.26.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.27.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -607,6 +610,9 @@ const messages = {
   redoOrder:['Redo','Повторить'],
   resetOrder:['Reset order','Сбросить порядок'],
   dragItem:['Drag to reorder','Перетащить для смены порядка'],
+  resetStep:['Reset','Сбросить'],
+  resetStepLabel:['Reset step to 5','Сбросить шаг до 5'],
+  stepResetDone:['Step reset to 5.','Шаг сброшен до 5.'],
   stepTable:['Table fields','Поля таблиц'],
   stepReport:['Report fields','Поля отчётов'],
   stepZip:['ZIP formats','Форматы ZIP'],
@@ -795,7 +801,11 @@ const pageSteps=Object.fromEntries(stepModes.map(mode=>[mode,{
   zipFormats:{value:readPageStep('zipFormats',mode),saved:true,label:'zipStep'}
 }]));
 const modeResets={export:$('resetExportSteps'),merge:$('resetMergeSteps')};
-let resetMessage='';
+const singleResets=[];
+let resetMessage=[];
+function stepNames(mode,group) {
+  return [mode+'StepMode',stepCaptions[group]];
+}
 function syncStepPanel() {
   let saved=true;
   for(const mode of stepModes) {
@@ -803,8 +813,15 @@ function syncStepPanel() {
     modeResets[mode].disabled=preferences.every(p=>p.saved && p.value===defaultStep);
     if(preferences.some(p=>!p.saved)) saved=false;
   }
+  for(const {button,mode,group} of singleResets) {
+    const preference=pageSteps[mode][group];
+    button.disabled=preference.saved && preference.value===defaultStep;
+    button.textContent=tr('resetStep');
+    button.title=['resetStepLabel',...stepNames(mode,group)].map(tr).join(' · ');
+    button.setAttribute('aria-label',button.title);
+  }
   $('resetSteps').disabled=stepModes.every(mode=>modeResets[mode].disabled);
-  $('stepStatus').textContent=!saved?tr('stepsUnsaved'):resetMessage?tr(resetMessage):'';
+  $('stepStatus').textContent=!saved?tr('stepsUnsaved'):resetMessage.map(tr).join(' · ');
 }
 function setStep(group,mode,value,saved) {
   const preference=pageSteps[mode][group];
@@ -816,9 +833,9 @@ function setStep(group,mode,value,saved) {
   for(const status of document.querySelectorAll('.stepNotice[data-step-group="'+scope+'"]'))
     status.textContent=preference.saved?'':tr('stepTemporary');
 }
-function stepSelect(label,group,mode) {
+function stepSelect(parent,group,mode) {
   const preference=pageSteps[mode][group];
-  const select=el('select',null,label);
+  const select=el('select',null,parent);
   select.className='pageStep';
   select.dataset.stepGroup=mode+'-'+group;
   select.autocomplete='off';
@@ -831,7 +848,7 @@ function stepSelect(label,group,mode) {
     }
     const value=Number(select.value);
     setStep(group,mode,value,savePageStep(group,mode,value));
-    resetMessage='';
+    resetMessage=[];
     syncStepPanel();
   };
   return select;
@@ -839,16 +856,30 @@ function stepSelect(label,group,mode) {
 const stepCaptions={fields:'stepTable',reportFields:'stepReport',zipFormats:'stepZip'};
 for(const mode of stepModes) {
   for(const [group,key] of Object.entries(stepCaptions)) {
-    const label=el('label',null,$(mode+'StepLists'));
-    const caption=el('span',messages[key][0],label);
-    caption.dataset.ru=messages[key][1];
-    stepSelect(label,group,mode);
+    const row=el('div',null,$(mode+'StepLists'));
+    row.className='stepRow';
+    const label=el('label',messages[key][0],row);
+    label.dataset.ru=messages[key][1];
+    const actions=el('div',null,row);
+    actions.className='stepActions';
+    const select=stepSelect(actions,group,mode);
+    label.htmlFor=select.id='step-'+mode+'-'+group;
+    const button=el('button',null,actions);
+    button.type='button';
+    button.className='resetStep';
+    singleResets.push({button,mode,group});
+    button.onclick=()=>{
+      setStep(group,mode,defaultStep,savePageStep(group,mode,defaultStep));
+      resetMessage=[...stepNames(mode,group),'stepResetDone'];
+      syncStepPanel();
+      if(button.disabled) select.focus?.({preventScroll:true});
+    };
   }
   modeResets[mode].onclick=()=>{
     // The single-step save path also preserves inherited settings in the other mode.
     for(const group of Object.keys(stepKeys))
       setStep(group,mode,defaultStep,savePageStep(group,mode,defaultStep));
-    resetMessage=mode+'StepsReset';
+    resetMessage=[mode+'StepsReset'];
     syncStepPanel();
   };
 }
@@ -856,7 +887,7 @@ $('resetSteps').onclick=()=>{
   const saved=clearStepStorage();
   for(const mode of stepModes)
     for(const group of Object.keys(stepKeys)) setStep(group,mode,defaultStep,saved);
-  resetMessage='stepsReset';
+  resetMessage=['stepsReset'];
   syncStepPanel();
 };
 function orderHint(parent,group,mode) {
