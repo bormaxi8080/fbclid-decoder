@@ -130,6 +130,23 @@ The full web view shows diagnostic codes with localized explanations. For one UR
 
 Repeated fields retain all values. Nonzero unused Base64URL bits are flagged without rejecting previously readable data. Unknown or incomplete fields stop parsing at their first byte. The remaining bytes may include multiple fields and a trailer. These checks cannot verify authenticity.
 
+### Interpretation confidence
+
+Expand **Interpretation confidence** in the full web view. For one URL in the CLI, run
+`python3 fbclid_decoder_en.py --example --confidence`. Add `--diagnostics` for structural issues or `--json` for language-independent codes. Existing exports and the default CLI output stay unchanged. Batch and tabular CLI exports do not accept this flag.
+
+| Level | What the evidence supports |
+| --- | --- |
+| Confirmed | A direct observation or reproducible calculation, such as converting a number to UTC using the assumed epoch. |
+| High | A prefix and trailer agree on the platform, or an app ID matches a local registry entry. Neither identifies a device. |
+| Medium | A plausible interpretation, such as a click time inferred from `clck`, or a platform suggested only by the prefix. |
+| Low | A tentative ad or browser association, or a platform inference contradicted by the trailer. |
+| Unknown | No supported meaning, a missing registry entry or no basis to prioritize one repeated value. |
+
+Levels are qualitative project rules, not probabilities. They cannot verify authenticity or identify a person. The field table and references below document the sources.
+`structure_valid` checks the payload layout separately. `confidence.completeness` describes parsing coverage (`complete`, `partial`, `legacy_block` or `unavailable`). A malformed AEM suffix can reduce coverage even with a valid payload. `complete` does not imply that all meanings are known.
+Each entry in `confidence.claims` gives a subject, level, evidence and source. Optional offsets are decimal byte positions of the enclosing field in the payload. Map indices start at zero. With `--redacted`, only completeness and counts by level remain in `confidence`. The protected web view hides the panel.
+
 ### Base64URL
 
 The payload uses the URL-safe alphabet defined in RFC 4648, with omitted padding. The parser restores padding before decoding. The current implementation accepts unpadded tokens only, checks the alphabet and rejects impossible encoded lengths. Base64 is an encoding mechanism, not encryption.

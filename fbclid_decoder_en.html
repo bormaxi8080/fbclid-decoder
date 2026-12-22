@@ -107,7 +107,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.35.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.36.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -238,7 +238,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.35.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.36.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -585,6 +585,43 @@ function diagnosticCodes(item) {
     }
   }
   return codes;
+}
+function assessConfidence(item) {
+  if(item.error) return {completeness:'unavailable',claims:[]};
+  const claims=[],seen=new Set();
+  function add(subject,level,evidence,source='format',offset) {
+    const claim={subject,level,evidence,source};
+    if(offset!==undefined) claim.offset=offset;
+    claims.push(claim);
+  }
+  if(item.structure_valid) add('platform','high','matched');
+  else if(diagnosticCodes(item).includes('platform_mismatch')) add('platform','low','conflict');
+  else add('platform','medium','prefix');
+  for(const {name,offset,type,value} of item.fields) {
+    const key=name.toLowerCase();
+    if(seen.has(key)) add(name,'unknown','duplicate','bytes',offset);
+    seen.add(key);
+    if(type==='timestamp') {
+      add(name,'confirmed','utc','bytes',offset);
+      const click=key==='clck';
+      add(name,click?'medium':'unknown',click?'click':'event','benson',offset);
+    } else if(type==='map') {
+      add(name,'confirmed','map','bytes',offset);
+      value.forEach((entry,index)=>{
+        if(entry.key!=='app_id') return;
+        const known=entry.app_name!==null;
+        add(name+'['+index+'].app_id',known?'high':'unknown',known?'app':'no_app','registry',offset);
+      });
+    } else if(key==='adid'||key==='brid') {
+      add(name,'low',key==='adid'?'ad':'browser','guide',offset);
+    } else add(name,'unknown','opaque','format',offset);
+  }
+  if(item.format==='legacy') add('trailer','unknown','legacy','bytes',0);
+  else if(!item.structure_valid && item.trailer.length) add('trailer','unknown','remainder','bytes',item.trailer.offset);
+  if(item.aem) add('AEM','unknown','aem','bytes');
+  let completeness=item.format==='legacy'?'legacy_block':'complete';
+  if(!item.structure_valid || (item.aem && item.aem.length===undefined)) completeness='partial';
+  return {completeness,claims};
 }
 function decodeToken(token){
  if(token.length>65536 && (token.length>131072 || [...token].length>65536))throw Error('Token too long');const header=token.slice(0,2);if(!['Iw','PA'].includes(header))throw Error('Unknown header; Base64 is case-sensitive');
@@ -1496,6 +1533,56 @@ function reset() {
   $('pngPage').hidden=true;
   updatePreview();
 }
+const confidenceText = {
+  title: ["Interpretation confidence", "Достоверность интерпретации"],
+  coverage: ["Parsing coverage", "Разбор данных"],
+  legacy_block: ["Opaque legacy block", "Непрозрачный блок старого формата"],
+  complete: ["Complete", "Полный"],
+  partial: ["Partial", "Частичный"],
+  unavailable: ["Unavailable", "Недоступен"],
+  limit: ["Levels describe individual claims. They do not verify authenticity, identity or device.", "Уровни относятся к отдельным выводам. Они не подтверждают подлинность, личность или устройство."],
+  confirmed: ["Confirmed", "Подтверждено"],
+  high: ["High", "Высокая"],
+  medium: ["Medium", "Средняя"],
+  low: ["Low", "Низкая"],
+  unknown: ["Unknown", "Неизвестно"],
+  bytes: ["Decoded bytes", "Декодированные байты"],
+  registry: ["Local app registry", "Локальный справочник приложений"],
+  benson: ["Ryan Benson, Decoding Facebook’s fbclid", "Райан Бенсон, Decoding Facebook’s fbclid"],
+  format: ["Local format rules (Unfurl)", "Правила формата в декодере (Unfurl)"],
+  platform: ["Platform", "Платформа"],
+  matched: ["Prefix and trailer version agree.", "Префикс и версия завершающего блока согласуются."],
+  conflict: ["Prefix and trailer version disagree.", "Префикс и версия завершающего блока противоречат друг другу."],
+  prefix: ["Only the prefix supports the platform inference.", "Вывод о платформе основан только на префиксе."],
+  utc: ["UTC is calculated from the stored number using the assumed epoch.", "UTC рассчитано из записанного числа по принятой в декодере эпохе."],
+  click: ["The clck field suggests a click time. The event is unverified.", "Поле clck указывает на возможное время перехода. Само событие не подтверждено."],
+  event: ["A timestamp is readable, but the event type is unknown.", "Временная метка прочитана, тип события неизвестен."],
+  ad: ["The field may refer to an ad. There is no independent match.", "Возможна связь с рекламой. Независимого подтверждения нет."],
+  guide: ["Project field guide", "Справочник полей проекта"],
+  browser: ["Possible browser association. Scope and lifetime are unknown.", "Возможна связь с браузером. Область действия и срок жизни неизвестны."],
+  map: ["Key/value pairs are directly readable.", "Пары ключей и значений прочитаны из данных."],
+  app: ["Exact app_id match in the bundled registry.", "Значение app_id точно совпадает с записью в справочнике."],
+  no_app: ["No matching app_id in the bundled registry.", "В справочнике нет такого app_id."],
+  opaque: ["The value is readable, but its purpose is unknown.", "Значение прочитано, его назначение неизвестно."],
+  remainder: ["Remaining bytes have no reliable interpretation.", "Для оставшихся байтов нет надёжной интерпретации."],
+  legacy: ["The legacy block is opaque.", "Содержимое блока старого формата неизвестно."],
+  aem: ["Suffix length alone cannot establish its meaning.", "По одной длине суффикса нельзя определить его смысл."],
+  duplicate: ["Multiple values. No single occurrence takes precedence.", "Несколько значений. Ни одно не имеет приоритета."],
+};
+function showConfidence(item,parent) {
+  const {completeness,claims}=assessConfidence(item);
+  const local=key=>confidenceText[key][$('language').value==='ru'?1:0];
+  const panel=el('details',null,parent);
+  el('summary',local('title')+' · '+local('coverage')+': '+local(completeness),panel);
+  el('p',local('limit'),panel);
+  const list=el('ul',null,panel);
+  for(const {subject,level,evidence,source,offset} of claims) {
+    const row=el('li',null,list);
+    const label=subject==='platform'?local(subject):subject==='trailer'?tr('trailer'):subject;
+    el('strong',label+(offset===undefined?'':' @'+offset)+' — '+local(level)+'. ',row);
+    el('span',local(evidence)+' ['+local(source)+']',row);
+  }
+}
 function inspectToken(r,out) {
   const section=el('section',null,out);
   if(r.token!==undefined) {
@@ -1504,6 +1591,7 @@ function inspectToken(r,out) {
   if(r.error) { el('p',tr(r.error==='Invalid URL'?'badUrl':'invalid'),section).className='warn'; return; }
   el('h2',r.platform+' · '+tr(r.format),section);
   el('p',tr(r.structure_valid?'recognized':'partial'),section);
+  showConfidence(r,section);
   if(r.warnings.some(w=>w.includes('AEM'))) el('p',tr('suffix'),section).className='warn';
   const table=el('table',null,section);
   const header=el('tr',null,table);

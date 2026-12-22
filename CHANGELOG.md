@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.36.0] — 2026-12-22
+
+- Show interpretation confidence, evidence and sources in the full web view and with --confidence for a single URL in the CLI. Report parsing coverage separately. Redacted CLI output includes only coverage and counts by level for this assessment.
+
 ## [2.35.0] — 2026-12-22
 
 - Align parser warnings and URL port checks. Show diagnostic codes in the full web view and with --diagnostics for a single URL in the CLI. Detect repeated fields, Base64URL anomalies and trailer conflicts.
@@ -317,7 +321,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.35.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.36.0...main
+[2.36.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.35.0...v2.36.0
 [2.35.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.1...v2.35.0
 [2.34.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.0...v2.34.1
 [2.34.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.33.0...v2.34.0

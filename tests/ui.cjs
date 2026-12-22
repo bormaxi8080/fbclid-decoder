@@ -482,12 +482,16 @@ get('clear').onclick();
 get('language').value='en';
 get('url').value='https://example.org/?fbclid=IwAQI';
 get('decode').onclick();
+assert.match(JSON.stringify(get('out')), /Interpretation confidence/);
+assert.match(JSON.stringify(get('out')), /Only the prefix/);
 assert.match(JSON.stringify(get('out')), /Unrecognized trailer version .unknown_version/);
 get('language').value='ru';
 get('language').onchange();
+assert.match(JSON.stringify(get('out')), /Достоверность интерпретации/);
+assert.match(JSON.stringify(get('out')), /только на префиксе/);
 assert.match(JSON.stringify(get('out')), /Неизвестная версия завершающего блока .unknown_version/);
 screen(true);
-assert.doesNotMatch(JSON.stringify(get('out')), /unknown_version|IwAQI/);
+assert.doesNotMatch(JSON.stringify(get('out')), /unknown_version|IwAQI|Достоверность интерпретации|только на префиксе/);
 screen(false);
 
 // Screen privacy must remove the original input and rendered details, not just style them.

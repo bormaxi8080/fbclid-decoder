@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.35.0'
+VERSION = '2.36.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -104,6 +104,114 @@ def diagnostic_codes(item):
             if aem['length'] not in (16, 66):
                 codes.append('unusual_aem_length')
     return codes
+
+
+CONFIDENCE_TEXT = {
+    'title': ('Interpretation confidence', 'Достоверность интерпретации'),
+    'coverage': ('Parsing coverage', 'Разбор данных'),
+    'legacy_block': ('Opaque legacy block', 'Непрозрачный блок старого формата'),
+    'complete': ('Complete', 'Полный'),
+    'partial': ('Partial', 'Частичный'),
+    'unavailable': ('Unavailable', 'Недоступен'),
+    'limit': ('Levels describe individual claims. They do not verify authenticity, identity or device.', 'Уровни относятся к отдельным выводам. Они не подтверждают подлинность, личность или устройство.'),
+    'confirmed': ('Confirmed', 'Подтверждено'),
+    'high': ('High', 'Высокая'),
+    'medium': ('Medium', 'Средняя'),
+    'low': ('Low', 'Низкая'),
+    'unknown': ('Unknown', 'Неизвестно'),
+    'bytes': ('Decoded bytes', 'Декодированные байты'),
+    'registry': ('Local app registry', 'Локальный справочник приложений'),
+    'benson': ('Ryan Benson, Decoding Facebook’s fbclid', 'Райан Бенсон, Decoding Facebook’s fbclid'),
+    'format': ('Local format rules (Unfurl)', 'Правила формата в декодере (Unfurl)'),
+    'platform': ('Platform', 'Платформа'),
+    'matched': ('Prefix and trailer version agree.', 'Префикс и версия завершающего блока согласуются.'),
+    'conflict': ('Prefix and trailer version disagree.', 'Префикс и версия завершающего блока противоречат друг другу.'),
+    'prefix': ('Only the prefix supports the platform inference.', 'Вывод о платформе основан только на префиксе.'),
+    'utc': ('UTC is calculated from the stored number using the assumed epoch.', 'UTC рассчитано из записанного числа по принятой в декодере эпохе.'),
+    'click': ('The clck field suggests a click time. The event is unverified.', 'Поле clck указывает на возможное время перехода. Само событие не подтверждено.'),
+    'event': ('A timestamp is readable, but the event type is unknown.', 'Временная метка прочитана, тип события неизвестен.'),
+    'ad': ('The field may refer to an ad. There is no independent match.', 'Возможна связь с рекламой. Независимого подтверждения нет.'),
+    'guide': ('Project field guide', 'Справочник полей проекта'),
+    'browser': ('Possible browser association. Scope and lifetime are unknown.', 'Возможна связь с браузером. Область действия и срок жизни неизвестны.'),
+    'map': ('Key/value pairs are directly readable.', 'Пары ключей и значений прочитаны из данных.'),
+    'app': ('Exact app_id match in the bundled registry.', 'Значение app_id точно совпадает с записью в справочнике.'),
+    'no_app': ('No matching app_id in the bundled registry.', 'В справочнике нет такого app_id.'),
+    'opaque': ('The value is readable, but its purpose is unknown.', 'Значение прочитано, его назначение неизвестно.'),
+    'remainder': ('Remaining bytes have no reliable interpretation.', 'Для оставшихся байтов нет надёжной интерпретации.'),
+    'legacy': ('The legacy block is opaque.', 'Содержимое блока старого формата неизвестно.'),
+    'aem': ('Suffix length alone cannot establish its meaning.', 'По одной длине суффикса нельзя определить его смысл.'),
+    'duplicate': ('Multiple values. No single occurrence takes precedence.', 'Несколько значений. Ни одно не имеет приоритета.'),
+}
+
+
+def assess_confidence(item):
+    if 'error' in item:
+        return {'completeness': 'unavailable', 'claims': []}
+    claims = []
+
+    def add(subject, level, evidence, source='format', offset=None):
+        claim = dict(subject=subject, level=level, evidence=evidence, source=source)
+        if offset is not None:
+            claim['offset'] = offset
+        claims.append(claim)
+
+    valid = item['structure_valid']
+    if valid:
+        add('platform', 'high', 'matched')
+    elif 'platform_mismatch' in diagnostic_codes(item):
+        add('platform', 'low', 'conflict')
+    else:
+        add('platform', 'medium', 'prefix')
+    seen = set()
+    for field in item['fields']:
+        name, offset = field['name'], field['offset']
+        key = name.lower()
+        if key in seen:
+            add(name, 'unknown', 'duplicate', 'bytes', offset)
+        seen.add(key)
+        if field['type'] == 'timestamp':
+            add(name, 'confirmed', 'utc', 'bytes', offset)
+            click = key == 'clck'
+            add(name, 'medium' if click else 'unknown', 'click' if click else 'event', 'benson', offset)
+        elif field['type'] == 'map':
+            add(name, 'confirmed', 'map', 'bytes', offset)
+            for index, entry in enumerate(field['value']):
+                if entry['key'] == 'app_id':
+                    known = entry['app_name'] is not None
+                    add(f'{name}[{index}].app_id', 'high' if known else 'unknown',
+                        'app' if known else 'no_app', 'registry', offset)
+        elif key in ('adid', 'brid'):
+            add(name, 'low', 'ad' if key == 'adid' else 'browser', 'guide', offset)
+        else:
+            add(name, 'unknown', 'opaque', 'format', offset)
+    if item['format'] == 'legacy':
+        add('trailer', 'unknown', 'legacy', 'bytes', 0)
+    elif not valid and item['trailer']['length']:
+        add('trailer', 'unknown', 'remainder', 'bytes', item['trailer']['offset'])
+    if item['aem'] is not None:
+        add('AEM', 'unknown', 'aem', 'bytes')
+    coverage = 'legacy_block' if item['format'] == 'legacy' else 'complete'
+    if not valid or (item['aem'] is not None and 'length' not in item['aem']):
+        coverage = 'partial'
+    return {'completeness': coverage, 'claims': claims}
+
+
+def confidence_lines(value, ru):
+    def tr(key):
+        return CONFIDENCE_TEXT[key][ru]
+
+    yield tr('title')
+    yield tr('coverage') + ': ' + tr(value['completeness'])
+    yield tr('limit')
+    for claim in value['claims']:
+        subject = claim['subject']
+        if subject == 'platform':
+            subject = tr(subject)
+        elif subject == 'trailer':
+            subject = 'Остаток' if ru else 'Remainder'
+        if 'offset' in claim:
+            subject += ' @' + str(claim['offset'])
+        yield f"  {subject} — {tr(claim['level'])}. {tr(claim['evidence'])} [{tr(claim['source'])}]"
 
 
 def decode_token(token):
@@ -617,7 +725,9 @@ def human_report(result, ru):
     for record in result['results']:
         lines.append('\n--- FBCLID ---')
         for key, value in record.items():
-            if key == 'diagnostic_codes':
+            if key == 'confidence':
+                lines.extend(confidence_lines(value, ru))
+            elif key == 'diagnostic_codes':
                 lines.append(('Диагностика' if ru else 'Diagnostics') + ':')
                 for code in value:
                     lines.append(f'  {code} — {DIAGNOSTICS[code][ru]}')
@@ -1649,6 +1759,9 @@ def cli_parser(ru):
                          if ru else 'Interface language (default: en). Data formats stay unchanged')
     options.add_argument('--example', action='store_true',
                          help='Использовать учебный пример' if ru else 'Use a synthetic example URL')
+    options.add_argument('--confidence', action='store_true',
+                         help='Оценить достоверность интерпретаций для одной ссылки (текст или --json)' if ru else
+                              'Assess interpretation confidence for one URL (text or --json)')
     options.add_argument('--diagnostics', action='store_true',
                          help='Показать коды диагностики для одной ссылки (текст или --json)' if ru else
                               'Show diagnostic codes for one URL (text or --json)')
@@ -1899,6 +2012,9 @@ def main():
 
 def run_export(args, columns, filters, visual, multiple, ru):
     detailed = args.input or args.format or args.fields or args.order.get('fields') is not None
+    if args.confidence and detailed:
+        raise ReportError('Для оценки достоверности укажите одну ссылку без параметров табличного экспорта.' if ru else
+                          'Confidence requires one URL without tabular export options.')
     if args.diagnostics and detailed:
         raise ReportError('Для диагностики укажите одну ссылку без параметров табличного экспорта.' if ru else
                           'Diagnostics require one URL without tabular export options.')
@@ -1916,7 +2032,7 @@ def run_export(args, columns, filters, visual, multiple, ru):
         text = serialize(rows, args.format[0] if args.format else 'json', columns)
     else:
         prompt = 'Полная ссылка: ' if ru else 'Full URL: '
-        if (args.diagnostics or args.lang or any(filters.values())) and (args.json or args.redacted) and not (args.example or args.url):
+        if (args.confidence or args.diagnostics or args.lang or any(filters.values())) and (args.json or args.redacted) and not (args.example or args.url):
             # Keep stdout clean in explicit language modes, preserving legacy prompts otherwise.
             if sys.stdin.isatty():
                 print(prompt, end='', file=sys.stderr, flush=True)
@@ -1926,15 +2042,21 @@ def run_export(args, columns, filters, visual, multiple, ru):
         selected, ok = select_results(result, filters)
         if len(selected) != len(result['results']):
             result = {'url': '', 'results': [item for _, item in selected]}
-        if args.diagnostics and not args.redacted:
-            for row in result['results']:
-                row['diagnostic_codes'] = diagnostic_codes(row)
-        if args.redacted:
-            summary = redact(result)
+        report = redact(result) if args.redacted else result
+        for row, original in zip(report['results'], result['results']):
             if args.diagnostics:
-                for row, original in zip(summary['results'], result['results']):
-                    row['diagnostic_codes'] = diagnostic_codes(original)
-            text=json.dumps(summary, indent=2)
+                row['diagnostic_codes'] = diagnostic_codes(original)
+            if args.confidence:
+                assessment = assess_confidence(original)
+                if args.redacted:
+                    counts = {}
+                    for claim in assessment.pop('claims'):
+                        level = claim['level']
+                        counts[level] = counts.get(level, 0) + 1
+                    assessment['counts'] = counts
+                row['confidence'] = assessment
+        if args.redacted:
+            text=json.dumps(report, indent=2)
         elif args.json: text=json.dumps(result,ensure_ascii=False,indent=2)
         else:
             text = human_report(result, ru)
