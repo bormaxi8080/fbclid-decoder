@@ -255,6 +255,24 @@ Each token has its own timeline, including readable timestamps from partial data
 
 With `--redacted`, the timeline contains only event and flagged-event counts. Existing export formats and default CLI output are unchanged.
 
+### URL context, nested links and UTM
+
+Enable **Analyze URLs, HTML and UTM** before pasting text or loading a file. Loading an HTML or HTM file in the browser enables it automatically. Use TXT for text and markup, CSV for a `url` column. Expand **URL context and UTM** to inspect individual links and download the separate JSON report. Links with `fbclid` also enter the usual decoder and report tools. A URL without `fbclid` can still contribute context.
+
+```bash
+python3 fbclid_decoder_en.py --url-context --input links.html
+python3 fbclid_decoder_en.py --url-context --input urls.csv --json -o context.json
+python3 fbclid_decoder_en.py --url-context --input notes.txt --redacted --json
+```
+
+The CLI also accepts quoted text or multiline standard input. This mode has its own text and JSON output (`fbclid-context-v1`). Existing single URL and batch modes remain unchanged.
+
+- The offline scanner reads absolute HTTP(S) URLs as text. It never renders supplied HTML, executes scripts, requests URLs or resolves relative addresses. It may pick up unrelated links in comments or assets. A nested URL is a candidate destination, not proof of a redirect.
+- `original` retains the matched text or the raw parameter value at that level. `normalized` is the address passed to the decoder after the transformations listed in `steps`. The scanner handles numeric and common URL-related HTML entities, surrounding prose punctuation and up to four percent-decoding passes per link. It stops unwrapping as soon as the HTTP(S) scheme is readable to preserve encoded separators inside values.
+- Links are numbered in traversal order. `row` is the source line or CSV data row, `parent` references the enclosing link ID and `parameter` identifies its parameter. Ordinary browser reports use the link ID as the row number. Repeated and empty `utm_*` entries retain their order, spelling, decoded values and query or fragment origin.
+- Limits are 1,000 links, five nesting levels below each root and 262,144 characters per candidate. A limit sets `truncated`. The CLI exits with status 2 for incomplete scans, malformed links, partial or erroneous tokens or no links.
+- Filters keep matching tokens and their ancestors. If a token is filtered out, the containing URL and its ancestors withhold their addresses and parameters. Full reports can contain confidential data. Redacted JSON contains counts and report metadata only. Protected screen mode hides the details.
+
 ### Link correlations
 
 Decode several links and open **Link correlations**. The panel and its separate JSON download use the current filters. Screen privacy hides details. Export redaction limits the file to summary counts and schema metadata. Full reports may contain original URLs, tokens, IDs and UTC times.

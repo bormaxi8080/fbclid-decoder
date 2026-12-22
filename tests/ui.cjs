@@ -517,6 +517,60 @@ if(process.argv.includes('--parity')) {
   process.stdout.write(JSON.stringify(reports));
 }
 
+// Context extraction never renders supplied markup or exports hidden parents.
+{
+  const prev=context.confirm,save=run('download');
+  get('clear').onclick();
+  get('language').value='en';
+  const nested='https://example.net/?fbclid=bad&utm_source=secret';
+  const wrapped=sample+'&amp;url='+encodeURIComponent(nested)+'&amp;utm_source=outer';
+  get('contextMode').checked=true;
+  get('contextMode').onchange();
+  get('url').value='<a href="'+wrapped+'">example</a>';
+  get('decode').onclick();
+  const panel=get('urlContext');
+  panel.open=true;
+  panel.ontoggle();
+  const body=()=>JSON.stringify(get('contextBody'));
+  assert.match(get('contextTitle').textContent,/Nested: 1/);
+  assert.match(body(),/utm_source = secret/);
+  assert.match(body(),/Parent #1/);
+  get('language').value='ru';
+  get('language').onchange();
+  assert.match(body(),/Родительская ссылка #1/);
+  get('filterPlatform').value='Facebook';
+  get('filterPlatform').onchange();
+  assert.doesNotMatch(body(),/secret|outer/);
+  assert.doesNotMatch(run('JSON.stringify(current)'),/secret|outer/);
+  assert.match(body(),/скрыты из-за фильтров/);
+  get('resetFilters').onclick();
+  context.Blob=class {constructor(parts){this.data=JSON.parse(parts[0])}};
+  run('download=blob=>globalThis.urlData=blob.data');
+  get('redact').checked=false;
+  context.confirm=()=>false;
+  get('contextSave').onclick();
+  assert.equal(context.urlData,undefined);
+  context.confirm=()=>true;
+  get('contextSave').onclick();
+  assert.equal(context.urlData.links[0].original,wrapped);
+  screen(true);
+  assert.doesNotMatch(body(),/https|secret|outer/);
+  get('contextSave').onclick();
+  assert.ok(context.urlData.redacted && !context.urlData.links);
+  get('clear').onclick();
+  screen(false);
+  assert.ok(panel.hidden && !get('contextMode').checked);
+  get('url').value='https://example.org/?utm_source=standalone';
+  get('contextMode').checked=true;
+  get('decode').onclick();
+  assert.ok(!panel.hidden && get('save').disabled);
+  assert.match(body(),/standalone/);
+  get('clear').onclick();
+  panel.open=false;
+  context.confirm=prev;
+  context.download=save;
+  delete context.Blob;
+}
 // Automatic priorities are separate from legacy warning filters and exports.
 {
   const prev=context.confirm,save=run('download');

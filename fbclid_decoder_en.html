@@ -11,7 +11,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:.75rem 0}
 .filter-grid label {display:grid;gap:.35rem;min-width:0;margin:0}
 .filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
-#columns,#reportFields,#zipFormats,#profiles,#anomalies,#correlations,#unknownResearch,#knowledge,#timeSettings,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
+#columns,#reportFields,#zipFormats,#profiles,#urlContext,#anomalies,#correlations,#unknownResearch,#knowledge,#timeSettings,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
 .field-grid {display:grid;column-gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));max-height:24rem;overflow:auto;margin:.5rem 0;padding:.2rem}
 .field-grid>small {grid-column:1/-1;color:var(--os-muted,inherit);margin-bottom:.35rem}
@@ -20,6 +20,9 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #unknownResearch code {display:block;white-space:normal;max-height:12rem;overflow:auto;padding:.5rem 0}
 #correlationResults .correlationCounts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.4rem 1rem}
 #correlations details {margin:.65rem 0}
+#urlContext {overflow-wrap:anywhere}
+#urlContext details {margin:.75rem 0}
+#urlContext code {display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-height:9rem;overflow:auto;padding:.45rem 0}
 #anomalies ul,#correlations ul {padding-inline-start:1.35rem;max-height:22rem;overflow:auto}
 #anomalies li,#correlations li {margin:.5rem 0}
 #unknownResearch details {margin:.7rem 0}
@@ -119,7 +122,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.42.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.43.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -132,9 +135,12 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <label id="prompt" for="url"></label>
 <div class="batch">
 <select id="source"><option value="txt">TXT</option><option value="csv">CSV</option></select>
-<input type="file" hidden id="file" accept=".txt,.csv,text/plain,text/csv">
+<input type="file" hidden id="file" accept=".txt,.csv,.html,.htm,text/plain,text/csv,text/html">
 <button id="load"></button><small id="hint"></small>
 </div>
+<label><input id="contextMode" type="checkbox" autocomplete="off" aria-describedby="contextHint">
+<span data-ru="Расширенный анализ URL, HTML и UTM">Analyze URLs, HTML and UTM</span></label>
+<small id="contextHint" hidden></small>
 <textarea id="url" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://example.com/?fbclid=..."></textarea>
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
 <details id="timeSettings">
@@ -258,7 +264,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.42.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.43.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -341,6 +347,12 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="В PDF можно выделять, копировать и искать текст.">You can select, copy and search text in the PDF.</small>
 <span id="pageStatus" role="status"></span>
 </div>
+<details id="urlContext" hidden>
+<summary id="contextTitle"></summary>
+<div id="contextBody"></div>
+<p id="contextPrivacy" class="warn"></p>
+<button type="button" id="contextSave"></button>
+</details>
 <details id="anomalies" hidden>
 <summary id="anomalyTitle"></summary>
 <div id="anomalyResults"></div>
@@ -935,14 +947,138 @@ function decodeToken(token){
  if(suffix!==null){try{const b=b64(suffix);aem={token:suffix,length:b.length,hex:hex(b)};if(!AEM.lengths.includes(b.length))warnings.push('Unusual AEM length')}catch(e){warnings.push('AEM: '+e.message);aem={token:suffix}}}
  return {token,platform:PLATFORMS[header].name,header,format:valid?(fields.length?'modern':'legacy'):'unknown/partial',epoch:EPOCH,fields,payload_hex:hex(data),trailer:{offset:pos,length:tail.length,hex:hex(tail),version:valid?tail[1]:null},aem,structure_valid:valid,authenticity_verified:false,warnings};
 }
-function decodeUrl(url){url=url.trim();
+function splitHttp(url){
  const authority=url.match(/^https?:\/\/([^/?#]+)/i);
  let u;
  try {
    if(!authority || /[\s\\]/.test(authority[1])) throw Error();
    u=new URL(url);
  } catch {throw Error('Expected a full HTTP(S) URL')}
- if(!['http:','https:'].includes(u.protocol)||!u.hostname)throw Error('Expected a full HTTP(S) URL');const tokens=u.searchParams.getAll('fbclid');if(!tokens.length)throw Error('No fbclid query parameter');return {url,results:tokens.map(t=>{try{return decodeToken(t)}catch(e){return {token:t,error:e.message}}})}}
+ if(!['http:','https:'].includes(u.protocol)||!u.hostname)throw Error('Expected a full HTTP(S) URL');
+ return u;
+}
+function queryResults(parsed) {
+  return parsed.searchParams.getAll('fbclid').map(token=>{
+    try {return decodeToken(token)}
+    catch(e) {return {token,error:e.message}}
+  });
+}
+function decodeUrl(url) {
+  url=url.trim();
+  const results=queryResults(splitHttp(url));
+  if(!results.length) throw Error('No fbclid query parameter');
+  return {url,results};
+}
+const urlStart=/(?:https?(?::|%(?:25){0,4}3a|&(?:colon|#0*58|#x0*3a);)|%(?:25){0,3}(?:68|48)%(?:25){0,3}(?:74|54))/i;
+const urlPattern=new RegExp(urlStart.source+String.raw`[^\s<>"'«»“”‘’]+`,'gi');
+const nestedStart=new RegExp('^'+urlStart.source,'i');
+const entityNames={amp:'&',quot:'"',apos:"'",lt:'<',gt:'>',colon:':',sol:'/',quest:'?',equals:'=',num:'#',percnt:'%',plus:'+'};
+function urlEntity(match,key) {
+  const code=key.toLowerCase();
+  if(!code.startsWith('#')) return Object.hasOwn(entityNames,code)?entityNames[code]:match;
+  const n=code.startsWith('#x')?parseInt(code.slice(2),16):Number(code.slice(1));
+  return n>=32 && n<=0x10ffff && !(n>=0xd800 && n<=0xdfff)?String.fromCodePoint(n):match;
+}
+function unwrapUrl(url) {
+  const steps=[];
+  for(let layer=0;layer<=4;layer++) {
+    const decoded=url.replace(/&([a-z]+|#[0-9]{1,7}|#x[0-9a-f]{1,6});/gi,urlEntity);
+    if(decoded!==url) steps.push('html');
+    url=decoded;
+    if(/^https?:\/\//i.test(url)) return {url,steps};
+    if(layer===4 || !url.includes('%')) break;
+    const next=decodeURIComponent(url.replace(/%(?![0-9a-f]{2})/gi,'%25'));
+    if(next===url) break;
+    steps.push('percent');
+    url=next;
+  }
+  return {url:null,steps};
+}
+function formValue(text) {
+  try { return decodeURIComponent(text.replace(/\+/g,' ')) }
+  catch { return new URL('https://example.org/?x='+text).searchParams.get('x') }
+}
+function* contextParameters(url) {
+  const hash=url.indexOf('#'),before=hash<0?url:url.slice(0,hash),fragment=hash<0?'':url.slice(hash+1);
+  const query=before.includes('?')?before.slice(before.indexOf('?')+1):'';
+  for(const [source,part] of [['query',query],['fragment',fragment.slice(fragment.indexOf('?')+1)]]) {
+    for(const pair of part.split('&')) {
+      const i=pair.indexOf('=');
+      yield [source,formValue(i<0?pair:pair.slice(0,i)),i<0?'':pair.slice(i+1)];
+    }
+  }
+}
+function extractContext(rows) {
+  const links=[],state={invalid:0,truncated:false};
+  function visit(raw,row,parent=null,parameter=null,depth=0,quoted=false) {
+    if(depth>5 || links.length>=1000 || (raw.length>262144 && (raw.length>524288 || [...raw].length>262144))) {state.truncated=true;return}
+    let candidate=raw;
+    if(parent===null && !quoted) {
+      candidate=raw.replace(/&(?:quot|apos|lt|gt|#34|#39);$/i,'');
+      let end=candidate.length;
+      if(!candidate.endsWith(';')) {
+        while(end && '.,;!'.includes(candidate[end-1])) end--;
+        candidate=candidate.slice(0,end);
+      }
+      for(const [left,right] of [['(',')'],['[',']']]) {
+        let extra=candidate.split(right).length-candidate.split(left).length;
+        while(extra-->0 && candidate.endsWith(right)) candidate=candidate.slice(0,-1);
+      }
+    }
+    let url,steps,parsed;
+    try {
+      ({url,steps}=unwrapUrl(candidate));
+      if(!url) {
+        if(steps.length>=4) state.truncated=true;
+        else state.invalid++;
+        return;
+      }
+      if(raw!==candidate) steps.unshift('trim');
+      parsed=splitHttp(url);
+    } catch {state.invalid++;return}
+    const id=links.length+1,utm=[];
+    const results=queryResults(parsed);
+    links.push({id,row,parent,parameter,depth,original:raw,normalized:url,steps,utm,results});
+    for(const [source,key,value] of contextParameters(url)) {
+      if(key.toLowerCase().startsWith('utm_')) utm.push({source,key,value:formValue(value)});
+      if(key!=='fbclid' && nestedStart.test(value)) visit(value,row,id,key,depth+1);
+    }
+  }
+  for(let i=0;i<rows.length;i++) {
+    for(const match of rows[i].matchAll(urlPattern)) {
+      if(links.length>=1000) {state.truncated=true;return {links,state}}
+      visit(match[0],i+1,null,null,0,['"',"'"].includes(rows[i][match.index-1]));
+    }
+  }
+  return {links,state};
+}
+function contextReport({links,state},match,redacted,version) {
+  const keep=new Set(),hidden=new Set(),output=[];
+  for(let i=links.length-1;i>=0;i--) {
+    const link=links[i],{id,row,parent,depth}=link;
+    const results=[];
+    link.results.forEach((item,j)=>{
+      if(!match || match(item)) results.push({...item,token_index:j+1});
+    });
+    if(results.length<link.results.length || hidden.has(id)) {
+      hidden.add(id);
+      hidden.add(parent);
+    }
+    if(match && !results.length && !keep.has(id)) continue;
+    keep.add(parent);
+    output.push(hidden.has(id)?{id,row,parent,depth,withheld:true,utm:[],results}:{...link,results});
+  }
+  output.reverse();
+  const summary={urls:output.length,nested:0,tokens:0,utm:0,invalid:state.invalid};
+  for(const link of output) {
+    if(link.depth) summary.nested++;
+    summary.tokens+=link.results.length;
+    summary.utm+=link.utm.length;
+  }
+  const report={schema:'fbclid-context-v1',version,redacted,truncated:state.truncated,summary};
+  if(!redacted) report.links=output;
+  return report;
+}
 function redact(report) {
   return {redacted:true, results:report.results.map(r=>r.error ? {error:'Invalid input'} : {
     platform:r.platform, format:r.format, structure_valid:r.structure_valid,
@@ -1739,6 +1875,7 @@ function selectedFields() {
 function syncColumns(refreshPages=false) {
   unknownPrivacy();
   const safe=redacting();
+  $('contextPrivacy').textContent=contextLabel(safe?'safe':'raw');
   $('anomalyPrivacy').textContent=anomalyLabel(safe?'safe':'raw');
   $('correlationPrivacy').textContent=correlationLabel(safe?'safe':'raw');
   $('confidential').hidden=safe;
@@ -1852,7 +1989,7 @@ function translate() {
     $(key).textContent=tr(key);
   $('format').setAttribute('aria-label',tr('output'));
   $('source').setAttribute('aria-label',tr('source'));
-  $('hint').textContent=tr($('source').value || 'txt');
+  contextHint();
   $('licenses').querySelector('summary').textContent=tr('licenses');
   syncScreen();
   showProfileStatus(profileStatus);
@@ -1868,6 +2005,8 @@ function translate() {
 function reset() {
   $('out').replaceChildren();
   current=null;
+  contextInput=null;
+  updateContext(null);
   renderUnknown();
   renderCorrelations();
   refreshAnomalies();
@@ -2020,7 +2159,91 @@ function recordStatus(results) {
   return results.some(r=>r.error) ? 'error' :
     results.some(r=>r.warnings.length) ? 'partial' : 'ok';
 }
+const contextText={
+  title: ["URL context and UTM", "Контекст ссылок и UTM"],
+  hint: ["Extract HTTP(S) links from text, HTML and encoded redirects locally. No links are opened.", "Извлекать HTTP(S)-ссылки из текста, HTML и кодированных перенаправлений локально. Переходов по ссылкам нет."],
+  urls: ["URLs", "Ссылки"],
+  nested: ["Nested", "Вложенные"],
+  tokens: ["Tokens", "Токены"],
+  utm: ["UTM entries", "UTM-метки"],
+  row: ["Source row", "Исходная строка"],
+  parent: ["Parent", "Родительская ссылка"],
+  original: ["Original", "Исходный адрес"],
+  normalized: ["Normalized", "После преобразований"],
+  html: ["HTML entities", "HTML-сущности"],
+  percent: ["Percent decoding", "Процентное декодирование"],
+  trim: ["Removed surrounding punctuation", "Удалены внешние знаки препинания"],
+  none: ["No HTTP(S) links found.", "HTTP(S)-ссылки не найдены."],
+  noTokens: ["No fbclid in these links. URL context is available above.", "В ссылках нет fbclid. Контекст доступен выше."],
+  limit: ["Extraction limit reached. Results are partial.", "Достигнут предел извлечения. Результаты частичные."],
+  invalid: ["Skipped malformed links", "Пропущено некорректных ссылок"],
+  hidden: ["Address and parameters withheld by filters.", "Адрес и параметры скрыты из-за фильтров."],
+  raw: ["Full context may contain sensitive links, parameters and tokens.", "Полный контекст может содержать конфиденциальные ссылки, параметры и токены."],
+  safe: ["Redacted JSON contains totals only.", "В обезличенном JSON остаются только общие счётчики."],
+  save: ["Download URL context (JSON)", "Скачать контекст ссылок (JSON)"],
+  query: ["Query", "Запрос"],
+  fragment: ["Fragment", "Фрагмент"],
+};
+const contextLabel=key=>contextText[key][$('language').value==='ru'?1:0];
+let contextInput=null,contextData=null;
+function contextHint() {
+  const enabled=$('contextMode').checked;
+  $('contextHint').hidden=!enabled;
+  $('contextHint').textContent=contextLabel('hint');
+  $('hint').textContent=enabled && $('source').value!=='csv'?'TXT / HTML':tr($('source').value || 'txt');
+}
+function contextRecords(text,csv) {
+  const rows=csv?csvUrls(text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')):text.split(/\r\n?|\n/);
+  contextInput=extractContext(rows);
+  return {records:contextInput.links.filter(link=>link.results.length).map(link=>({
+    row:link.id,url:link.normalized,results:link.results,status:recordStatus(link.results)
+  }))};
+}
+function updateContext(predicate) {
+  contextData=contextInput?contextReport(contextInput,predicate,false,$('exports').dataset.version):null;
+  $('urlContext').hidden=!contextData;
+  $('contextBody').replaceChildren();
+  if(!contextData) return new Set();
+  const label=contextLabel;
+  $('contextSave').textContent=label('save');
+  $('contextTitle').textContent=label('title')+' · '+
+    Object.entries(contextData.summary).map(([key,n])=>label(key)+': '+n).join(' · ')+
+    (contextData.truncated?' · '+label('limit'):'');
+  showContext();
+  return new Set(contextData.links.filter(link=>link.withheld).map(link=>link.id));
+}
+function showContext() {
+  const body=$('contextBody'),label=contextLabel;
+  body.replaceChildren();
+  if(!contextData || !$('urlContext').open || screenMode()) return;
+  for(const link of contextData.links) {
+    const panel=el('details',null,body);
+    let heading='#'+link.id+' · '+label('row')+' '+link.row;
+    if(link.parent) heading+=' · '+label('parent')+' #'+link.parent+(link.parameter?' · '+link.parameter:'');
+    el('summary',heading+' · '+label('tokens')+': '+link.results.length+' · UTM: '+link.utm.length,panel);
+    if(link.withheld) {el('p',label('hidden'),panel);continue}
+    for(const key of ['original','normalized']) {
+      el('strong',label(key),panel);
+      el('code',link[key],panel);
+    }
+    if(link.steps.length) el('p',link.steps.map(label).join(' → '),panel);
+    if(link.utm.length) {
+      const list=el('ul',null,panel);
+      for(const {source,key,value} of link.utm) el('li',label(source)+' · '+key+' = '+value,list);
+    }
+  }
+}
+$('urlContext').ontoggle=showContext;
+$('contextSave').onclick=()=>{
+  if(!contextData) return;
+  const safe=redacting();
+  if(!safe && !confirm(tr('confirm'))) return;
+  const {schema,version,truncated,summary}=contextData;
+  const data=safe?{schema,version,redacted:true,truncated,summary}:contextData;
+  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'fbclid-context.json');
+};
 function parseInput(text,csv) {
+  if($('contextMode').checked) return contextRecords(text,csv);
   text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
   const urls=csv ? csvUrls(text) : text.split('\n').filter(u=>u.trim());
   if(!urls.length) throw Error('badUrl');
@@ -2270,6 +2493,7 @@ function applyFilters(page=0) {
   if(!decoded) return;
   const values=filters.map(input=>input.value);
   const active=values.some(Boolean);
+  const withheld=updateContext(active?item=>matchesResult(item,...values):null);
   const records=decoded.records || [decoded];
   let total=0, count=0;
   const matches=[];
@@ -2284,7 +2508,7 @@ function applyFilters(page=0) {
     count+=results.length;
     const match={...record,results};
     // A source URL may contain tokens excluded by the filters.
-    if(results.length!==record.results.length) delete match.url;
+    if(results.length!==record.results.length || withheld.has(record.row)) delete match.url;
     if(decoded.records) match.status=recordStatus(results);
     matches.push(match);
   }
@@ -2295,7 +2519,8 @@ function applyFilters(page=0) {
   $('out').replaceChildren();
   if(!count) {
     current=null;
-    el('p',tr('noMatches'),$('out'));
+    const empty=contextInput && !total;
+    el('p',empty?contextLabel(contextInput.links.length?'noTokens':'none'):tr('noMatches'),$('out'));
   } else if(current.records) showRecords(current.records,$('out'));
   else inspectReport(current,$('out'));
   renderUnknown();
@@ -2436,7 +2661,7 @@ function invalidate() {
   $('pageChoices').replaceChildren();
   $('previewZoom').checked=false;
   reset();
-  $('hint').textContent=tr($('source').value || 'txt');
+  contextHint();
 }
 $('screenMode').onchange=()=>{
   if(!screenMode() && privateInput && !confirm(tr('reveal'))) {
@@ -2455,6 +2680,7 @@ for(const id of ['collectedAt','timeZone']) $(id).onchange=()=>{
 };
 $('decode').onclick=()=>render();
 $('source').onchange=invalidate;
+$('contextMode').onchange=invalidate;
 $('example').onclick=()=>{$('source').value='txt';invalidate();setInput(EXAMPLE);render()};
 $('clear').onclick=()=>{
   profileTicket++;
@@ -2467,6 +2693,7 @@ $('clear').onclick=()=>{
   deferredFields=[];
   showProfileStatus('');
   $('format').value='json';
+  $('contextMode').checked=false;
   setInput('');$('source').value='txt';
   $('layout').value='standard';
   invalidate();
@@ -2500,6 +2727,7 @@ $('file').onchange=async()=>{
     const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     if(ticket!==revision) return;
     $('source').value=/\.csv$/i.test(file.name)?'csv':'txt';
+    if(/\.html?$/i.test(file.name)) $('contextMode').checked=true;
     setInput(text);
     syncColumns();
     invalidate();

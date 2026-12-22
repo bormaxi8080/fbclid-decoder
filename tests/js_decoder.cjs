@@ -12,6 +12,8 @@ const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
 const results = cases.map(({ kind, value }) => {
   if (kind === 'knowledge') return vm.runInContext('KNOWLEDGE', context);
   context.input = value;
+  if (kind === 'context') return vm.runInContext(
+    'contextReport(extractContext(input.rows),input.platform?item=>item.platform?.toLowerCase()===input.platform:null,input.safe,input.version)',context);
   if (kind === 'anomalies') return vm.runInContext(
     'anomalyReport(input.report,input.analyzed,input.collected,input.safe,input.version)',context);
   if (kind === 'correlate') return vm.runInContext(

@@ -112,6 +112,21 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.ok(!await page.isChecked('#redact'));
   requests.length=0;
   await ctx.setOffline(true);
+  // Treat imported markup strictly as data. The offline request assertion covers this input too.
+  if(width===1280 && scale===100) {
+    const dest='https://example.org/?utm_source=offline';
+    const html='<a href="https://example.org/?next='+encodeURIComponent(dest)+'">link</a>'+
+      '<img src="https://example.org/pixel.png">';
+    await page.setInputFiles('#file',{name:'links.html',mimeType:'text/html',buffer:Buffer.from(html)});
+    await page.waitForSelector('#urlContext:not([hidden])');
+    assert.ok(await page.isChecked('#contextMode'));
+    await page.click('#urlContext > summary');
+    await page.waitForSelector('#contextBody li',{state:'attached'});
+    assert.match(await page.textContent('#contextBody'),/utm_source = offline/);
+    assert.equal(await page.locator('#contextBody img, #contextBody a').count(),0);
+    await page.click('#clear');
+    assert.ok(!await page.isChecked('#contextMode'));
+  }
   for(const theme of ['light','dark']){
     await page.click('#theme');
     assert.equal(await page.locator('body').getAttribute('data-theme'),theme);
