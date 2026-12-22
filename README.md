@@ -223,6 +223,18 @@ print(result.isoformat())
 
 The research methodology uses archival capture times to constrain the epoch and controlled clicks to refine the estimate. Archive time is not equivalent to click time: a capture can occur long after the token is generated. The decoder treats `clck` as an estimated click-related timestamp and leaves the event semantics of other timestamp-like fields unresolved. The output is expressed in UTC to avoid timezone ambiguity. A displayed precision of one second does not establish one-second forensic accuracy.
 
+### Event timeline
+
+Open **Timeline** above the export settings to supply a collection time and an IANA time zone for all URLs. Expand the timeline in each token result. Protected screen mode clears these inputs and hides the timeline.
+
+`python3 fbclid_decoder_en.py --example --timeline --collected-at 2024-01-02T20:30:00Z --timezone Europe/Paris --json`
+
+The CLI accepts one URL with `--timeline`. Omit `--json` for text. Without `--collected-at` the decoder checks against the analysis clock only. Use whole seconds and an explicit offset (`Z` or `±HH:MM`). UTC is always shown. `--timezone` adds local time using the installed time zone database. DST changes do not affect intervals.
+
+Each token has its own timeline, including readable timestamps from partial data. Equal timestamps retain byte order. `interval_seconds` is null for the first event. `collection_delta_seconds` is event time minus collection time (−24 seconds in this example). Unknown events retain field names. The decoder flags events later than analysis or collection, a future collection time and zero or maximum raw values. Check clock settings and provenance before drawing conclusions. A flag does not establish manipulation.
+
+With `--redacted`, the timeline contains only event and flagged-event counts. Existing export formats and default CLI output are unchanged.
+
 ## Supported fields
 
 The following registry documents the actual shipped implementations. It is not a complete specification of all possible Meta tokens.

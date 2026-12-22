@@ -14,6 +14,8 @@ const results = cases.map(({ kind, value }) => {
   if (kind === 'confidence') return vm.runInContext('assessConfidence(decodeUrl(input).results[0])', context);
   if (kind === 'codes') return vm.runInContext('diagnosticCodes(decodeUrl(input).results[0])', context);
   try {
+    if (kind === 'timeline') return vm.runInContext(
+      'timeline(decodeToken(input.token),input.analyzed,timeOptions(input.collected,input.zone))',context);
     return vm.runInContext(kind === 'redact' ? 'redact(decodeUrl(input))' : kind === 'url' ? 'decodeUrl(input)' : 'decodeToken(input)', context);
   } catch (error) {
     return { error: error.message };

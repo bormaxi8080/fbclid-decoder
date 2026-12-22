@@ -68,9 +68,25 @@ if(process.argv[3]==='--profile-roundtrip') {
 }
 get('example').onclick();
 assert.match(JSON.stringify(get('out')),/0–7/);
+assert.match(JSON.stringify(get('out')),/Event timeline/);
+get('collectedAt').value='2024-01-01T12:00:00Z';
+get('timeZone').value='Europe/Paris';
+get('timeZone').onchange();
+assert.match(JSON.stringify(get('out')),/2024-01-02T21:29:36\+01:00/);
+assert.match(JSON.stringify(get('out')),/Later than collection/);
 get('language').value='ru';
 get('language').onchange();
 assert.match(JSON.stringify(get('out')),/Предполагаемое время клика/);
+assert.match(JSON.stringify(get('out')),/Позже сбора/);
+get('collectedAt').value='2024-02-31T12:00:00Z';
+get('collectedAt').onchange();
+assert.match(get('timeError').textContent,/время сбора/);
+assert.doesNotMatch(JSON.stringify(get('out')),/Хронология событий/);
+get('collectedAt').value='';
+get('timeZone').value='';
+get('timeZone').onchange();
+assert.ok(get('timeError').hidden);
+assert.match(JSON.stringify(get('out')),/Время сбора не указано/);
 get('redact').checked=true;
 assert.equal(JSON.parse(run('exportText()')).redacted,true);
 get('redact').checked=false;
@@ -514,7 +530,14 @@ function checkPrivate(node) {
     assert.ok(!content.includes(secret));
   assert.equal(get('url').value,'');
 }
+get('collectedAt').value='2024-01-01T12:00:00Z';
+get('timeZone').value='Europe/Paris';
+get('timeZone').onchange();
 screen(true);
+assert.ok(get('timeSettings').hidden);
+assert.equal(get('collectedAt').value,'');
+assert.equal(get('timeZone').value,'');
+assert.doesNotMatch(JSON.stringify(get('out')),/Europe\/Paris|Event timeline|2024-01-01T12:00:00Z/);
 checkPrivate(get('out'));
 assert.ok(get('redact').disabled && get('redact').checked);
 assert.match(JSON.stringify(get('out')),/Field count: 3/);

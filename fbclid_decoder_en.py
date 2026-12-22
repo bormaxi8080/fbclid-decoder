@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.36.0'
+VERSION = '2.37.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -142,6 +142,98 @@ CONFIDENCE_TEXT = {
     'aem': ('Suffix length alone cannot establish its meaning.', 'По одной длине суффикса нельзя определить его смысл.'),
     'duplicate': ('Multiple values. No single occurrence takes precedence.', 'Несколько значений. Ни одно не имеет приоритета.'),
 }
+
+
+TIME_TEXT = {
+    'heading': ('Event timeline', 'Хронология событий'),
+    'empty': ('No readable timestamps', 'Нет читаемых временных меток'),
+    'analysis': ('Analysis time', 'Время анализа'),
+    'collection': ('Collection time', 'Время сбора'),
+    'noCollection': ('Collection time not supplied', 'Время сбора не указано'),
+    'gap': ('Since previous event, s', 'От предыдущего события, с'),
+    'span': ('Total span, s', 'Общий интервал, с'),
+    'delta': ('Event minus collection, s', 'Событие минус время сбора, с'),
+    'click': ('Estimated click time', 'Предполагаемое время перехода'),
+    'event': ('Unknown event', 'Неизвестное событие'),
+    'future': ('Later than analysis', 'Позже анализа'),
+    'after_collection': ('Later than collection', 'Позже сбора'),
+    'collection_future': ('Collection time is later than analysis', 'Время сбора позже анализа'),
+    'boundary': ('Boundary value (zero or maximum), check the source', 'Граничное значение (ноль или максимум), проверьте источник'),
+    'badZone': ('Unknown or unavailable time zone. Use UTC or an IANA name such as Europe/Paris.', 'Неизвестный или недоступный часовой пояс. Укажите UTC или имя IANA, например Europe/Paris.'),
+    'badDate': ('Provide a valid collection time with seconds and Z or ±HH:MM.', 'Укажите корректное время сбора с секундами и Z или ±ЧЧ:ММ.'),
+}
+
+
+def time_options(collected_at, zone_name, ru=False):
+    from zoneinfo import ZoneInfo
+    collected = None
+    if collected_at is not None:
+        try:
+            if not re.fullmatch(r'[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])', collected_at):
+                raise ValueError
+            collected = int(datetime.fromisoformat(collected_at.replace('Z', '+00:00')).timestamp())
+        except ValueError:
+            raise ReportError(TIME_TEXT['badDate'][ru]) from None
+    try:
+        if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*', zone_name):
+            raise ValueError
+        zone = timezone.utc if zone_name == 'UTC' else ZoneInfo(zone_name)
+    except (ValueError, KeyError, OSError):
+        raise ReportError(TIME_TEXT['badZone'][ru]) from None
+    return collected, zone
+
+
+def timeline(item, analyzed, collected, zone):
+    def utc(stamp):
+        return datetime.fromtimestamp(stamp, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+    events = []
+    fields = (f for f in item.get('fields', []) if f['type'] == 'timestamp')
+    previous = None
+    for field in sorted(fields, key=lambda f: f['value']['unix']):
+        value = field['value']
+        stamp = value['unix']
+        flags = []
+        if stamp > analyzed:
+            flags.append('future')
+        if collected is not None and stamp > collected:
+            flags.append('after_collection')
+        if value['raw'] in (0, 0xffffffff):
+            flags.append('boundary')
+        events.append(dict(field=field['name'], offset=field['offset'],
+                           kind='click' if field['name'].lower() == 'clck' else 'event',
+                           utc=value['utc'], local=datetime.fromtimestamp(stamp, zone).isoformat(),
+                           interval_seconds=None if previous is None else stamp - previous,
+                           collection_delta_seconds=None if collected is None else stamp - collected,
+                           flags=flags))
+        previous = stamp
+    return dict(analyzed_at=utc(analyzed), collected_at=None if collected is None else utc(collected),
+                timezone=str(zone), flags=['collection_future'] if collected is not None and collected > analyzed else [],
+                span_seconds=sum(e['interval_seconds'] or 0 for e in events) if events else None, events=events)
+
+
+def timeline_lines(data, ru):
+    def tr(key):
+        return TIME_TEXT[key][ru]
+
+    yield tr('heading') + ' · ' + data['timezone']
+    yield tr('analysis') + ': ' + data['analyzed_at']
+    yield tr('collection') + ': ' + data['collected_at'] if data['collected_at'] else tr('noCollection')
+    for code in data['flags']:
+        yield tr(code)
+    if not data['events']:
+        yield tr('empty')
+        return
+    for event in data['events']:
+        parts = [event['field'] + ' @' + str(event['offset']), tr(event['kind']), event['utc']]
+        if data['timezone'] != 'UTC':
+            parts.append(event['local'])
+        for key, label in [('interval_seconds', 'gap'), ('collection_delta_seconds', 'delta')]:
+            if event[key] is not None:
+                parts.append(tr(label) + ': ' + str(event[key]))
+        parts.extend(tr(code) for code in event['flags'])
+        yield '  ' + ' · '.join(parts)
+    yield tr('span') + ': ' + str(data['span_seconds'])
 
 
 def assess_confidence(item):
@@ -725,7 +817,9 @@ def human_report(result, ru):
     for record in result['results']:
         lines.append('\n--- FBCLID ---')
         for key, value in record.items():
-            if key == 'confidence':
+            if key == 'timeline':
+                lines.extend(timeline_lines(value, ru))
+            elif key == 'confidence':
                 lines.extend(confidence_lines(value, ru))
             elif key == 'diagnostic_codes':
                 lines.append(('Диагностика' if ru else 'Diagnostics') + ':')
@@ -1759,6 +1853,15 @@ def cli_parser(ru):
                          if ru else 'Interface language (default: en). Data formats stay unchanged')
     options.add_argument('--example', action='store_true',
                          help='Использовать учебный пример' if ru else 'Use a synthetic example URL')
+    options.add_argument('--timeline', action='store_true',
+                         help='Хронология для одной ссылки (текст или --json)' if ru else
+                              'Event timeline for one URL (text or --json)')
+    options.add_argument('--collected-at', metavar='ISO8601',
+                         help='Время сбора для --timeline, например 2026-01-01T12:00:00Z' if ru else
+                              'Collection time for --timeline, e.g. 2026-01-01T12:00:00Z')
+    options.add_argument('--timezone', metavar='IANA',
+                         help='Часовой пояс для --timeline (по умолчанию UTC)' if ru else
+                              'Time zone for --timeline (default UTC)')
     options.add_argument('--confidence', action='store_true',
                          help='Оценить достоверность интерпретаций для одной ссылки (текст или --json)' if ru else
                               'Assess interpretation confidence for one URL (text or --json)')
@@ -2012,6 +2115,14 @@ def main():
 
 def run_export(args, columns, filters, visual, multiple, ru):
     detailed = args.input or args.format or args.fields or args.order.get('fields') is not None
+    if args.timeline:
+        if detailed:
+            raise ReportError('Для хронологии укажите одну ссылку без параметров табличного экспорта.' if ru else
+                              'Timeline requires one URL without tabular export options.')
+        collected, zone = time_options(args.collected_at, 'UTC' if args.timezone is None else args.timezone, ru)
+    elif args.collected_at is not None or args.timezone is not None:
+        raise ReportError('Для --collected-at и --timezone нужен --timeline.' if ru else
+                          '--collected-at and --timezone require --timeline.')
     if args.confidence and detailed:
         raise ReportError('Для оценки достоверности укажите одну ссылку без параметров табличного экспорта.' if ru else
                           'Confidence requires one URL without tabular export options.')
@@ -2032,7 +2143,7 @@ def run_export(args, columns, filters, visual, multiple, ru):
         text = serialize(rows, args.format[0] if args.format else 'json', columns)
     else:
         prompt = 'Полная ссылка: ' if ru else 'Full URL: '
-        if (args.confidence or args.diagnostics or args.lang or any(filters.values())) and (args.json or args.redacted) and not (args.example or args.url):
+        if (args.timeline or args.confidence or args.diagnostics or args.lang or any(filters.values())) and (args.json or args.redacted) and not (args.example or args.url):
             # Keep stdout clean in explicit language modes, preserving legacy prompts otherwise.
             if sys.stdin.isatty():
                 print(prompt, end='', file=sys.stderr, flush=True)
@@ -2043,7 +2154,15 @@ def run_export(args, columns, filters, visual, multiple, ru):
         if len(selected) != len(result['results']):
             result = {'url': '', 'results': [item for _, item in selected]}
         report = redact(result) if args.redacted else result
+        if args.timeline:
+            analyzed = int(datetime.now(timezone.utc).timestamp())
         for row, original in zip(report['results'], result['results']):
+            if args.timeline:
+                data = timeline(original, analyzed, collected, zone)
+                if args.redacted:
+                    data = {'event_count': len(data['events']),
+                            'flagged_event_count': sum(bool(e['flags']) for e in data['events'])}
+                row['timeline'] = data
             if args.diagnostics:
                 row['diagnostic_codes'] = diagnostic_codes(original)
             if args.confidence:
