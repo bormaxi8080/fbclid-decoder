@@ -95,7 +95,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.25.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.26.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -117,8 +117,14 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <summary data-ru="Шаг перемещения · Alt+PageUp / Alt+PageDown">Move step · Alt+PageUp / Alt+PageDown</summary>
 <small data-ru="Выберите число позиций для каждого списка. Браузер запоминает изменения автоматически.">Choose how many positions to move in each list. This browser saves changes automatically.</small>
 <div class="filter-grid">
-<fieldset id="exportSteps"><legend data-ru="Экспорт">Export</legend></fieldset>
-<fieldset id="mergeSteps"><legend data-ru="Объединение профилей">Profile merge</legend></fieldset>
+<fieldset id="exportSteps"><legend data-ru="Экспорт">Export</legend>
+<div id="exportStepLists"></div>
+<button type="button" id="resetExportSteps" data-ru="Сбросить шаги экспорта до 5">Reset export steps to 5</button>
+</fieldset>
+<fieldset id="mergeSteps"><legend data-ru="Объединение профилей">Profile merge</legend>
+<div id="mergeStepLists"></div>
+<button type="button" id="resetMergeSteps" data-ru="Сбросить шаги объединения до 5">Reset merge steps to 5</button>
+</fieldset>
 </div>
 <div class="selection">
 <button type="button" id="resetSteps" data-ru="Сбросить все шаги до 5">Reset all steps to 5</button>
@@ -208,7 +214,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.25.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.26.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -604,6 +610,8 @@ const messages = {
   stepTable:['Table fields','Поля таблиц'],
   stepReport:['Report fields','Поля отчётов'],
   stepZip:['ZIP formats','Форматы ZIP'],
+  exportStepsReset:['All three export steps are set to 5.','Три шага экспорта сброшены до 5.'],
+  mergeStepsReset:['All three profile merge steps are set to 5.','Три шага объединения профилей сброшены до 5.'],
   stepsReset:['All six steps are set to 5.','Все шесть шагов сброшены до 5.'],
   stepsUnsaved:['Some changes apply only until reload. Browser storage is unavailable.','Часть изменений действует только до перезагрузки. Хранилище браузера недоступно.'],
   stepTemporary:['Could not save the step. It applies only to this page until reload.','Не удалось сохранить шаг. Он действует только до перезагрузки страницы.'],
@@ -786,12 +794,17 @@ const pageSteps=Object.fromEntries(stepModes.map(mode=>[mode,{
   reportFields:{value:readPageStep('reportFields',mode),saved:true,label:'reportStep'},
   zipFormats:{value:readPageStep('zipFormats',mode),saved:true,label:'zipStep'}
 }]));
-let stepsReset=false;
+const modeResets={export:$('resetExportSteps'),merge:$('resetMergeSteps')};
+let resetMessage='';
 function syncStepPanel() {
-  const preferences=Object.values(pageSteps).flatMap(lists=>Object.values(lists));
-  const saved=preferences.every(p=>p.saved);
-  $('resetSteps').disabled=saved && preferences.every(p=>p.value===defaultStep);
-  $('stepStatus').textContent=!saved?tr('stepsUnsaved'):stepsReset?tr('stepsReset'):'';
+  let saved=true;
+  for(const mode of stepModes) {
+    const preferences=Object.values(pageSteps[mode]);
+    modeResets[mode].disabled=preferences.every(p=>p.saved && p.value===defaultStep);
+    if(preferences.some(p=>!p.saved)) saved=false;
+  }
+  $('resetSteps').disabled=stepModes.every(mode=>modeResets[mode].disabled);
+  $('stepStatus').textContent=!saved?tr('stepsUnsaved'):resetMessage?tr(resetMessage):'';
 }
 function setStep(group,mode,value,saved) {
   const preference=pageSteps[mode][group];
@@ -818,7 +831,7 @@ function stepSelect(label,group,mode) {
     }
     const value=Number(select.value);
     setStep(group,mode,value,savePageStep(group,mode,value));
-    stepsReset=false;
+    resetMessage='';
     syncStepPanel();
   };
   return select;
@@ -826,17 +839,24 @@ function stepSelect(label,group,mode) {
 const stepCaptions={fields:'stepTable',reportFields:'stepReport',zipFormats:'stepZip'};
 for(const mode of stepModes) {
   for(const [group,key] of Object.entries(stepCaptions)) {
-    const label=el('label',null,$(mode+'Steps'));
+    const label=el('label',null,$(mode+'StepLists'));
     const caption=el('span',messages[key][0],label);
     caption.dataset.ru=messages[key][1];
     stepSelect(label,group,mode);
   }
+  modeResets[mode].onclick=()=>{
+    // The single-step save path also preserves inherited settings in the other mode.
+    for(const group of Object.keys(stepKeys))
+      setStep(group,mode,defaultStep,savePageStep(group,mode,defaultStep));
+    resetMessage=mode+'StepsReset';
+    syncStepPanel();
+  };
 }
 $('resetSteps').onclick=()=>{
   const saved=clearStepStorage();
   for(const mode of stepModes)
     for(const group of Object.keys(stepKeys)) setStep(group,mode,defaultStep,saved);
-  stepsReset=true;
+  resetMessage='stepsReset';
   syncStepPanel();
 };
 function orderHint(parent,group,mode) {
