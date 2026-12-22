@@ -657,7 +657,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   const history=await storedHistory();
   const count=history.past.length;
   await checkStepCounts(count,0);
-  assert.deepEqual(Object.keys(history).sort(),['current','future','past']);
+  assert.deepEqual(Object.keys(history).sort(),['current','future','past','times']);
   assert.ok([history.current,...history.past,...history.future].every(row=>
     row.length===6 && row.every(n=>Number.isInteger(n) && n>=1 && n<=17)));
   await page.reload();
@@ -716,6 +716,12 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   const states=page.locator('#stepStates > li');
   await states.nth(3).waitFor();
   assert.equal(await states.count(),4);
+  assert.match(await states.first().innerText(),/Date and time unavailable/);
+  const timestamps=()=>page.locator('#stepStates time').evaluateAll(nodes=>nodes.map(node=>node.dateTime));
+  const originalTimes=await timestamps();
+  assert.equal(originalTimes.length,3);
+  assert.deepEqual(originalTimes,(await storedHistory()).times.slice(1).map(n=>new Date(n).toISOString()));
+  const englishTime=await states.last().locator('time').innerText();
   assert.match(await states.last().innerText(),/ZIP formats 5 → 7/);
   await states.nth(1).locator('button').click();
   assert.deepEqual(await stepValues(),[5,5,5,5,5,5]);
@@ -727,6 +733,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.locator('#stepTimeline').evaluate(el=>el.open=true);
   await states.nth(3).waitFor();
   assert.match(await states.nth(1).innerText(),/Текущее/);
+  assert.match(await states.first().innerText(),/Дата и время неизвестны/);
+  assert.deepEqual(await timestamps(),originalTimes);
+  assert.notEqual(await states.last().locator('time').innerText(),englishTime);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await states.last().locator('button').click();
   assert.deepEqual(await stepValues(),[3,5,5,5,5,7]);
@@ -736,6 +745,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.click('#redoSteps');
   await panelSteps.first().selectOption('8');
   assert.equal(await states.count(),3);
+  assert.equal((await timestamps()).length,2);
+  assert.equal((await timestamps())[0],originalTimes[0]);
   await checkStepCounts(2,0,true);
   assert.deepEqual((await storedHistory()).future,[]);
   assert.deepEqual(errors,[]);

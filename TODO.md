@@ -132,3 +132,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.31.0 — Show undo and redo counts for movement steps. Test resets, history limits, reloads, language changes and clearing.
 - [x] 2.32.0 — Show localized previews for the next step undo and redo. Test grouped resets, reloads, language switches and clearing history.
 - [x] 2.33.0 — Add a chronological step history with direct navigation. Test the 100-action limit, reloads, branching and both languages.
+- [x] 2.34.0 — Timestamp step changes and resets. Test older histories, navigation, truncation, reloads and both locales.

@@ -260,7 +260,9 @@ assert.ok(redoSteps.title.endsWith('Ctrl/Cmd+Shift+Z'));
 checkStepCounts(0,1);
 assert.equal(run('pageSteps.export.fields.value'),5);
 assert.ok(undoSteps.disabled && !redoSteps.disabled);
-assert.deepEqual(JSON.parse(historyData),{current:Array(6).fill(5),past:[],future:[[3,5,5,5,5,5]]});
+const firstStamp=JSON.parse(historyData).times[1];
+assert.ok(Number.isSafeInteger(firstStamp) && firstStamp>0);
+assert.deepEqual(JSON.parse(historyData),{current:Array(6).fill(5),past:[],future:[[3,5,5,5,5,5]],times:[null,firstStamp]});
 assert.equal(run('loadStepHistory().future.length'),1);
 redoSteps.onclick();
 checkStepCounts(1,0);
@@ -360,10 +362,19 @@ for(const malformed of ['{',null,'x'.repeat(5000),...[
   historyData=malformed;
   assert.equal(run('JSON.stringify(loadStepHistory())'),'{"past":[],"future":[]}');
 }
+historyData=JSON.stringify({current:cleanSnapshot,past:[Array(6).fill(4)],future:[]});
+assert.deepEqual([...run('loadStepHistory().times')],[null,null]);
+historyData=JSON.stringify({...JSON.parse(historyData),times:[firstStamp,'bad']});
+assert.deepEqual([...run('loadStepHistory().times')],[firstStamp,null]);
+run('globalThis.savedNow=Date.now; Date.now=()=>1700000000000');
 for(let i=0;i<110;i++){
+  run('Date.now=()=>'+(1700000000000+i*1000));
   stepSelect.value=String(1+i%2);
   stepSelect.onchange();
 }
+run('Date.now=savedNow');
+const retainedTimes=Array.from({length:101},(_,i)=>1700000000000+(i+9)*1000);
+assert.deepEqual(JSON.parse(historyData).times,retainedTimes);
 checkStepCounts(100,0);
 assert.equal(JSON.parse(historyData).past.length,100);
 assert.equal(run('loadStepHistory().past.length'),100);
@@ -373,9 +384,10 @@ timeline.ontoggle();
 assert.equal(states.children.length,101);
 const snapshots=run('JSON.stringify(stepStatesInOrder())');
 function jump(index) {
-  states.children[index].children[0].children[1].onclick();
+  states.children[index].children[0].children.find(node=>node.onclick).onclick();
   checkStepCounts(index,100-index);
   assert.equal(run('JSON.stringify(stepStatesInOrder())'),snapshots);
+  assert.deepEqual(JSON.parse(historyData).times,retainedTimes);
   assert.deepEqual(JSON.parse(historyData).current,JSON.parse(snapshots)[index]);
   assert.equal(get('stepPosition').textContent,'('+(index+1)+' / 101)');
 }
@@ -399,6 +411,7 @@ context.localStorage={...storage,removeItem(){throw Error()}};
 clearHistory.onclick();
 checkStepCounts(0,0);
 assert.equal(states.children.length,1);
+assert.deepEqual([...run('stepStacks.times')],[null]);
 timeline.open=false;
 timeline.ontoggle();
 assert.ok(undoSteps.disabled && redoSteps.disabled && !clearHistory.disabled);
