@@ -117,3 +117,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.16.0 — Add keyboard undo and redo to export and merge lists. Test focus, modifiers and Russian keyboard input.
 - [x] 2.17.0 — Support Alt+↑ and Alt+↓ in export and merge lists. Test focus, list boundaries and undo.
 - [x] 2.18.0 — Add Alt+Home and Alt+End to export and merge lists. Test focus, boundaries and single-step undo.
+- [x] 2.19.0 — Add five-position keyboard moves to export and merge lists. Test focus, short lists, undo and redo.

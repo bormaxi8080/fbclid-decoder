@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.19.0] — 2026-12-22
+
+- Alt+PageUp and Alt+PageDown move a checked field or ZIP format up or down five positions during export and profile merges. Moves stop at the list boundaries and undo in one step.
+
 ## [2.18.0] — 2026-12-22
 
 - Use Alt+Home or Alt+End to move a checked field or ZIP format to the top or bottom during export and profile merges. Each move takes one undo step.
@@ -245,7 +249,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.18.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.19.0...main
+[2.19.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.18.0...v2.19.0
 [2.18.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.17.0...v2.18.0
 [2.17.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.16.0...v2.17.0
 [2.16.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.15.0...v2.16.0

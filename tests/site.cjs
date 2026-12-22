@@ -275,6 +275,14 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     if(checkPng) {
       await page.uncheck('#redact');
       await page.click('#allColumns');
+      const checkedOrder=()=>page.locator('#choices input:checked').evaluateAll(items=>items.map(i=>i.value));
+      const original=await checkedOrder();
+      await formatInput.focus();
+      await page.keyboard.press('Alt+PageDown');
+      assert.equal((await checkedOrder()).indexOf('format'),original.indexOf('format')+5);
+      assert.ok(await formatInput.evaluate(el=>el===document.activeElement));
+      await page.keyboard.press('Alt+PageUp');
+      assert.deepEqual(await checkedOrder(),original);
       await page.check('#redact');
       await page.selectOption('#source','txt');
       const replacement=sample.replace('example.com','other.example').replace('UYB','UAB');
@@ -502,6 +510,11 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     await pdfRow.locator('[data-move="down"]').click();
   }
   await page.focus(pdfItem);
+  await page.keyboard.press('Alt+PageUp');
+  assert.ok(await pdfRow.locator('[data-move="up"]').isDisabled());
+  await page.keyboard.press('Alt+PageDown');
+  assert.ok(await pdfRow.locator('[data-move="down"]').isDisabled());
+  assert.ok(await page.locator(pdfItem).evaluate(el=>el===document.activeElement));
   await page.keyboard.press('Alt+Home');
   assert.ok(await pdfRow.locator('[data-move="up"]').isDisabled());
   await page.keyboard.press('Alt+End');
