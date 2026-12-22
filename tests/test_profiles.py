@@ -128,6 +128,52 @@ class Profiles(unittest.TestCase):
         self.cli('--compare', code=2)
         self.cli('--conflict', 'B', 'replace', '--export-profiles', self.profile, code=2)
 
+    def test_reset_export_order(self):
+        self.cli('--save-named-profile', 'Example', '--redacted', '--fields', 'warning_count,platform',
+                 '--report-fields', 'field_count,format', '--zip-formats', 'png,markdown,json')
+        original = self.store.read_bytes()
+        saved = json.loads(original)[0]['profile']
+        args = ['--use-profile', 'Example']
+        for lang in ('ru', 'en'):
+            self.cli('--lang', lang, *args, '--reset-order', 'fields', '--save-profile', self.profile)
+            self.assertEqual(json.loads(self.profile.read_bytes()), dict(saved, fields=['platform', 'warning_count']))
+            prefix = self.root / lang
+            self.cli('--lang', lang, *args, '--reset-order', 'all', '--format', 'csv,zip', '--example',
+                     '-o', prefix, '--save-profile', self.profile)
+            self.assertTrue(prefix.with_suffix('.csv').read_text().splitlines()[0].endswith('platform,warning_count'))
+            expected = dict(saved, fields=['platform', 'warning_count'], reportFields=['format', 'field_count'],
+                            zipFormats=['json', 'md', 'png'], format='csv')
+            self.assertEqual(json.loads(self.profile.read_bytes()), expected)
+            self.assertEqual(self.web(), expected)
+            with zipfile.ZipFile(prefix.with_suffix('.zip')) as z:
+                self.assertEqual(z.namelist(), ['fbclid-redacted.'+ext for ext in ('json', 'md', 'png')])
+                self.assertEqual(list(json.loads(z.read(z.namelist()[0]))[0])[-2:], expected['reportFields'])
+            for flags in (['--reset-order', 'fields', '--order', 'fields', 'platform,warning_count'],
+                          ['--reset-order', 'all', '--reset-order', 'zipFormats'],
+                          ['--reset-order', 'invalid']):
+                run = self.cli('--lang', lang, *args, *flags, '--save-profile', self.profile, code=2)
+                self.assertIn('ошибка' if lang == 'ru' else 'error', run.stderr)
+                self.assertEqual(json.loads(self.profile.read_bytes()), expected)
+        self.assertEqual(original, self.store.read_bytes())
+        self.cli('--fields', 'format,token,platform', '--save-named-profile', 'Private')
+        run = self.cli('--use-profile', 'Private', '--redacted', '--reset-order', 'fields',
+                       '--reset-order', 'reportFields', '--example', '--save-profile', self.profile)
+        self.assertEqual(list(json.loads(run.stdout)[0])[-2:], ['platform', 'format'])
+        self.assertNotIn('token', json.loads(run.stdout)[0])
+        self.assertEqual(json.loads(self.profile.read_bytes())['fields'], ['platform', 'token', 'format'])
+
+    def test_reset_merge_order(self):
+        self.cli('--save-named-profile', 'A', '--fields', 'token,platform', '--zip-formats', 'png,csv')
+        self.cli('--export-profiles', self.profile)
+        original = self.store.read_bytes()
+        args = ['--import-profiles', self.profile, '--on-conflict', 'merge',
+                '--merge-order', 'A', 'fields', 'default', '--merge-order', 'A', 'zipFormats', 'default']
+        self.assertIn('platform, token', self.cli(*args, '--compare').stdout)
+        self.assertEqual(original, self.store.read_bytes())
+        self.cli(*args, '--yes')
+        self.assertEqual(json.loads(self.store.read_bytes())[0]['profile'],
+                         dict(json.loads(original)[0]['profile'], fields=['platform', 'token'], zipFormats=['csv', 'png']))
+
     def test_export_order_from_profile(self):
         self.cli('--save-named-profile', 'Review', '--redacted', '--fields', 'platform,format',
                  '--report-fields', 'format,warning_count', '--zip-formats', 'json,csv,markdown')

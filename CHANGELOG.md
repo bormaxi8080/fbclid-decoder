@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.13.0] — 2026-12-22
+
+- Restore default field and ZIP format order without changing the selection. Use **Reset order** in the browser, `--reset-order LIST` or `--reset-order all` for CLI exports, and `--merge-order NAME LIST default` during import.
+
 ## [2.12.0] — 2026-12-22
 
 - Use `--order LIST ORDER` during ordinary CLI exports to reorder selected fields, redacted report fields and ZIP formats without changing the selection. Existing commands and profile files keep their previous behavior.
@@ -221,7 +225,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.12.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.13.0...main
+[2.13.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.12.0...v2.13.0
 [2.12.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.9.0...v2.10.0

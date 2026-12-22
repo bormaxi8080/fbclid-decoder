@@ -201,7 +201,10 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await source.evaluate(el=>el.scrollIntoView({block:'center'}));
       await source.dragTo(orderRow('choices','platform').locator('.dragHandle'));
       assert.ok(await orderRow('choices','format').locator('[data-move=up]').isDisabled());
-      await orderRow('choices','format').locator('[data-move=down]').click();
+      assert.equal(await page.innerText('#resetOrder-fields'),'Сбросить порядок');
+      await page.click('#resetOrder-fields');
+      assert.ok(await page.isDisabled('#resetOrder-fields'));
+      assert.ok(await orderRow('choices','platform').locator('[data-move=up]').isDisabled());
     }
     await page.click('#noColumns');
     assert.ok(await page.isDisabled('#save') && await page.isDisabled('#copy'));
@@ -254,7 +257,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await page.click('#reportFields summary');
       await orderRow('reportChoices','format').locator('[data-move=up]').click();
       assert.notDeepEqual(await previewBytes(),single);
-      await orderRow('reportChoices','format').locator('[data-move=down]').click();
+      assert.equal(await page.innerText('#resetOrder-reportFields'),'Reset order');
+      await page.click('#resetOrder-reportFields');
       assert.deepEqual(await previewBytes(),single);
       await page.click('#noReport');
       assert.equal(await page.locator('#previewCanvas').evaluate(c=>c.width),0);
@@ -321,7 +325,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await page.click('#allZip');
       await orderRow('zipChoices','csv').locator('[data-move=up]').click();
       assert.match(await page.textContent('#zipTypes'),/^CSV, JSON/);
-      await orderRow('zipChoices','csv').locator('[data-move=down]').click();
+      await page.click('#resetOrder-zipFormats');
       await zip([['fbclid-redacted.pdf',reportPdf],[first,firstPng],[last,lastPng]],true);
       assert.equal(await page.inputValue('#pngPage'),'2');
       await page.click('#profiles summary');

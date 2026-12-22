@@ -282,6 +282,8 @@ On Windows, double-click the file or open it from the browser's File menu.
 
 To reorder checked entries in **Choose fields**, **PNG, PDF and ZIP fields** or **ZIP formats**, drag **⠿** with a mouse or finger or use the ↑ and ↓ buttons. Press `Esc` to cancel a drag. The preview reflects the report field order. Metadata stays first. Files are written to the ZIP in the chosen order, though archive viewers may sort by name. Save the settings to reuse the order. Applying a profile and reordering fields leaves the stored profile unchanged until you save.
 
+**Reset order** restores the built-in sequence for the checked items in that list. It also works in **Choose items** during profile merges. No checkboxes change. ZIP formats follow JSON, CSV, Markdown, PDF, PNG, skipping unchecked formats. The button is disabled when the order is already standard.
+
 Open **Export profiles**, enter a name and choose **Save settings**. The browser stores the name and current settings locally. Select a profile and choose **Apply** to use it. To rename it, edit the name and choose **Rename**. Saving under an existing name asks before replacing its settings. **Delete** asks for confirmation and leaves the current settings unchanged. **Clear** keeps saved profiles. No profile is applied automatically when the page opens.
 
 Use neutral names up to 80 characters. Screenshot mode shows numbers instead of saved names. Browser storage is shared by pages of the same origin, including other projects on the same GitHub Pages host. Clearing site data can remove profiles. Storage may be unavailable for offline files or private windows.
@@ -478,6 +480,11 @@ Use `--order LIST ORDER` once per list. Choose items first with a profile or the
     python3 fbclid_decoder_en.py --profile summary.json --example --order reportFields warning_count,format --order zipFormats pdf,png,json,md -o ordered.zip
 
 The second command uses `summary.json` from the example above. Reordering applies to this run unless you explicitly save a profile. With no `--order`, the existing selection order is unchanged. Use `--merge-order` only when merging profiles.
+
+Use `--reset-order fields`, `--reset-order reportFields` or `--reset-order zipFormats` to restore the built-in order of a selected list. Repeat for different lists or use `--reset-order all`. The selection, export mode and saved profile stay unchanged unless you explicitly save the settings. Do not combine `--order` and `--reset-order` for the same list. During a profile merge use `--merge-order NAME LIST default`.
+
+    python3 fbclid_decoder_en.py --example --redacted --fields warning_count,platform --reset-order fields --format csv
+    python3 fbclid_decoder_en.py --profile summary.json --example --format zip --reset-order all -o standard.zip
 
 ### Named CLI profiles
 

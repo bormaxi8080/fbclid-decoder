@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.12.0'
+VERSION = '2.13.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -1194,7 +1194,11 @@ def profile_changes(saved, incoming, ru):
             for key, label in MERGE_SETTINGS.items() if before[key] != after[key]}
 
 
-PROFILE_LISTS = ('fields', 'reportFields', 'zipFormats')
+PROFILE_LISTS = {'fields': FULL, 'reportFields': SUMMARY, 'zipFormats': tuple(ZIP_FORMATS.values())}
+
+
+def default_order(key, selected):
+    return [item for item in PROFILE_LISTS[key] if item in selected]
 
 
 def merge_selection(source, saved, incoming, ru):
@@ -1263,7 +1267,8 @@ def plan_import(profiles, incoming, args, ru):
         selection = sources.get(setting, 'saved')
         if not isinstance(selection, list):
             selection = (incoming if selection == 'incoming' else profiles)[key]['profile'][setting]
-        items = [item.strip() for item in order.split(',')]
+        items = (default_order(setting, selection) if order == 'default'
+                 else [item.strip() for item in order.split(',')])
         if (key, setting) in ordered or len(items) != len(selection) or set(items) != set(selection):
             raise ReportError('Для --merge-order перечислите все выбранные элементы ровно один раз. '
                               'Укажите порядок списка один раз.' if ru else
@@ -1449,20 +1454,23 @@ def manage_profiles(args, parser, ru):
 
 
 def apply_export_order(profile, orders, allowed, parser, ru):
-    # Resolve selection and redaction first. Never use an order to add a field.
+    # A reset sorts the existing selection, including empty and inactive lists.
     for key, value in orders.items():
-        items = [item.strip() for item in value.split(',')]
-        if key == 'zipFormats':
-            items = [ZIP_FORMATS.get(item.lower(), item.lower()) for item in items]
-        if key == 'reportFields' and not profile['redacted']:
+        if value is not None and key == 'reportFields' and not profile['redacted']:
             parser.error('Для --order reportFields включите обезличивание. Для полного отчёта используйте --order fields.'
                          if ru else 'Use --order reportFields with redaction. For full reports use --order fields.')
-        if key == 'fields' and profile['layout'] == 'standard':
+        if value is not None and key == 'fields' and profile['layout'] == 'standard':
             profile['layout'] = 'custom'
             profile[key] = list(allowed)
         selected = profile[key]
         if key == 'fields':
             selected = [field for field in selected if field in allowed]
+        if value is None:
+            items = default_order(key, selected)
+        else:
+            items = [item.strip() for item in value.split(',')]
+            if key == 'zipFormats':
+                items = [ZIP_FORMATS.get(item.lower(), item.lower()) for item in items]
         if len(items) != len(selected) or set(items) != set(selected):
             parser.error(f'Для --order {key} перечислите все выбранные элементы ровно один раз.'
                          if ru else f'For --order {key} include each selected item exactly once.')
@@ -1604,9 +1612,9 @@ def cli_parser(ru):
     manager.add_argument('--merge-order', action='append', nargs=3,
                          metavar=(name, 'СПИСОК', 'ПОРЯДОК') if ru else (name, 'LIST', 'ORDER'),
                          help='Для merge задайте порядок fields, reportFields или zipFormats. Перечислите все '
-                              'выбранные элементы через запятую. Повторите для других списков.' if ru else
+                              'выбранные элементы через запятую или укажите default для сброса порядка.' if ru else
                               'For merge, order fields, reportFields or zipFormats. List every selected item '
-                              'separated by commas. Repeat for other lists.')
+                              'separated by commas or use default to reset the order.')
     manager.add_argument('--merge-setting', action='append', nargs=3,
                          metavar=(name, 'ПАРАМЕТР', 'ИСТОЧНИК') if ru else (name, 'KEY', 'SOURCE'),
                          help=(('Для merge выберите saved (сохранённое, по умолчанию) или incoming (из файла). '
@@ -1632,6 +1640,11 @@ def cli_parser(ru):
                          help='Отключить обезличивание профиля' if ru else 'Override profile redaction')
     options.add_argument('--reset-filters', action='store_true',
                          help='Сбросить фильтры профиля' if ru else 'Clear profile filters')
+    options.add_argument('--reset-order', action='append', metavar='СПИСОК' if ru else 'LIST',
+                         help='Вернуть стандартный порядок без изменения выбора. Укажите fields, reportFields, '
+                              'zipFormats или all. Можно повторять для разных списков.'
+                         if ru else 'Restore default order without changing selection. Choose fields, reportFields, '
+                                    'zipFormats or all. Repeat for different lists.')
     options.add_argument('--order', action='append', nargs=2,
                          metavar=('СПИСОК', 'ПОРЯДОК') if ru else ('LIST', 'ORDER'),
                          help='Изменить порядок fields, reportFields (обезличенные PNG, PDF и ZIP) или zipFormats. '
@@ -1713,10 +1726,19 @@ def main():
             p.error('Для --order выберите fields, reportFields или zipFormats. Укажите каждый список один раз.'
                     if ru else 'For --order choose fields, reportFields or zipFormats. Use each list only once.')
         orders[key] = value
+    for target in args.reset_order or ():
+        if target not in PROFILE_LISTS and target != 'all':
+            p.error('Для --reset-order выберите fields, reportFields, zipFormats или all.' if ru else
+                    'For --reset-order choose fields, reportFields, zipFormats or all.')
+        for key in PROFILE_LISTS if target == 'all' else (target,):
+            if key in orders:
+                p.error('Для каждого списка укажите --order или --reset-order только один раз.' if ru else
+                        'Use --order or --reset-order only once per list.')
+            orders[key] = None
     args.order = orders
     args.format = parse_formats(args.format or [])
     args.zip_formats = parse_formats(args.zip_formats or [])
-    if args.zip_formats or 'zipFormats' in orders:
+    if args.zip_formats or orders.get('zipFormats') is not None:
         if any(fmt not in REPORT_FORMATS or fmt == 'zip' for fmt in args.zip_formats):
             p.error('Для --zip-formats выберите json, csv, markdown, pdf или png' if ru else
                     'For --zip-formats choose json, csv, markdown, pdf or png')
@@ -1793,7 +1815,7 @@ def main():
 
 
 def run_export(args, columns, filters, visual, multiple, ru):
-    detailed = args.input or args.format or args.fields or 'fields' in args.order
+    detailed = args.input or args.format or args.fields or args.order.get('fields') is not None
     if not args.redacted and (detailed or args.output or args.json):
         print('Предупреждение: отчёт может содержать конфиденциальные ссылки и токены.'
               if ru else 'Warning: reports may contain confidential URLs and tokens.', file=sys.stderr)

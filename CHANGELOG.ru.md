@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.13.0] — 2026-12-22
+
+- Можно вернуть стандартный порядок полей и форматов ZIP без изменения выбора. В браузере нажмите **«Сбросить порядок»**. В CLI используйте `--reset-order СПИСОК` или `--reset-order all`, а при объединении профилей — `--merge-order ИМЯ СПИСОК default`.
+
 ## [2.12.0] — 2026-12-22
 
 - При обычном экспорте в CLI параметр `--order СПИСОК ПОРЯДОК` меняет порядок выбранных полей, полей обезличенного отчёта и форматов ZIP. Прежние команды и файлы профилей работают как раньше.
@@ -221,7 +225,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.12.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.13.0...main
+[2.13.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.12.0...v2.13.0
 [2.12.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.9.0...v2.10.0
