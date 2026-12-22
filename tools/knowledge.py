@@ -1,6 +1,6 @@
 """Validate and embed the offline registry. Run with --write after editing knowledge.json."""
 import argparse
-from datetime import date
+from datetime import date, datetime
 import json
 from pathlib import Path
 import re
@@ -51,16 +51,36 @@ def validate(kb):
         for pair in (fmt['description'], fmt['label']):
             require(isinstance(pair, list) and len(pair) == 2 and
                     all(isinstance(v, str) and v.strip() for v in pair), name)
-    for app_id, name in kb['applications']['entries'].items():
+    apps = kb['applications']
+    require(apps['introduced'].keys() == apps['entries'].keys(), 'application coverage')
+    for app_id, name in apps['entries'].items():
+        version = apps['introduced'][app_id]
+        require(re.fullmatch(r'\d+\.\d+\.\d+', version) and
+                tuple(map(int, version.split('.'))) <= tuple(map(int, kb['version'].split('.'))), app_id)
         require(re.fullmatch('[0-9]+', app_id) and isinstance(name, str) and name.strip(), app_id)
     require(type(kb['time']['epoch']) is int, 'epoch')
     require(kb['aem']['delimiter'] and kb['aem']['lengths'] and
             all(type(n) is int and n > 0 for n in kb['aem']['lengths']), 'aem')
 
 
+def validate_snapshot(kb, snapshot):
+    apps = kb['applications']
+    checked = datetime.fromisoformat(snapshot['checked_at'])
+    if checked.tzinfo is None or checked.date().isoformat() != apps['reviewed']:
+        raise ValueError('Application review date differs from the snapshot')
+    if snapshot['endpoint'] != kb['sources'][apps['source']]:
+        raise ValueError('Application source differs from the snapshot')
+    entries = unique((row['id'], row['name']) for row in snapshot['results'])
+    if entries != apps['entries']:
+        raise ValueError('Application IDs or names differ from the reviewed snapshot')
+
+
 def sync(write=False):
     kb = json.loads((ROOT / 'knowledge.json').read_text(encoding='utf-8'), object_pairs_hook=unique)
     validate(kb)
+    day = date.fromisoformat(kb['applications']['reviewed'])
+    evidence = ROOT / 'evidence' / f'meta-apps-{day.isoformat()}.json'
+    validate_snapshot(kb, json.loads(evidence.read_text(encoding='utf-8'), object_pairs_hook=unique))
     payload = json.dumps(kb, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
     for ext, prefix, line in [
         ('py', 'KNOWLEDGE = ', f'KNOWLEDGE = json.loads({payload!r})'),

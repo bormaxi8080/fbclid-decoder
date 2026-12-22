@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.40.0] — 2026-12-22
+
+- Verify all 17 original application IDs against Meta Graph API and add five entries in registry v1.1.0. Check the dated snapshot offline and show token platform separately from registered application names.
+
 ## [2.39.0] — 2026-12-22
 
 - Compare unknown byte remainders in filtered web and CLI results (--inspect-unknown). Show offsets, frequencies, exact duplicates, shared ranges and consecutive patterns. Export separate experimental JSON with optional redaction.
@@ -333,7 +337,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.39.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.40.0...main
+[2.40.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.38.0...v2.39.0
 [2.38.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.37.0...v2.38.0
 [2.37.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.36.0...v2.37.0

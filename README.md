@@ -263,7 +263,7 @@ python3 fbclid_decoder_en.py --knowledge-base --json
 
 The first command displays the local reference in the selected language (`--lang en` or `--lang ru`). The second returns the complete bilingual registry without reading a URL or a profile. Both downloads embed [knowledge.json](knowledge.json) and work without it at runtime.
 
-The registry covers field types, evidence and interpretation levels, platform prefixes, trailer versions and sizes, formats, timestamp epoch, AEM lengths and application names. Each translation pair is ordered English then Russian. `definition` references the format source for a field. Its `source` and `evidence` keys look up the interpretation rationale in `confidence`. `reviewed` dates the comparison with the baseline decoder for the whole snapshot. Application labels are inherited and still await independent review. Sensitivity describes the decoded values. It does not change redaction or export defaults. See [maintenance and versioning](VERSIONING.md).
+The registry covers field types, evidence and interpretation levels, platform prefixes, trailer versions and sizes, formats, timestamp epoch, AEM lengths and application names. Each translation pair is ordered English then Russian. `definition` references the format source for a field. Its `source` and `evidence` keys look up the interpretation rationale in `confidence`. `reviewed` dates the comparison with the baseline decoder for the whole snapshot. The app review date is recorded separately in `applications.reviewed`. Sensitivity describes the decoded values. It does not change redaction or export defaults. See [maintenance and versioning](VERSIONING.md).
 
 ## Supported fields
 
@@ -288,29 +288,36 @@ All 15 timestamp names are matched case-insensitively while their original spell
 
 ## Application IDs
 
-Both decoders ship a static lookup table for `app_id` entries. The names are research-derived mappings, not live Graph API results. Unknown IDs are retained with a null application name.
+On 2026-12-22 we compared all 17 original IDs and names with the public Meta Graph API. All 17 matched. Five additional IDs returned matching names, bringing the offline registry to 22 IDs. [Review the dated ID and name snapshot](evidence/meta-apps-2026-12-22.json). The ID links below point to the individual Meta records. Availability and names can change.
 
-| App ID | Application label |
-| --- | --- |
-| `2220391788200892` | WWW (Comet) |
-| `256281040558` | WWW |
-| `350685531728` | Facebook for Android |
-| `6628568379` | Facebook for iPhone |
-| `124024574287414` | Instagram |
-| `567067343352427` | Instagram for Android (Analytics Only) |
-| `905593853150754` | Instagram Carbon |
-| `936619743392459` | Instagram Web |
-| `275254692598279` | Facebook Lite |
-| `409962623085609` | Facebook Lite for Web (WebLite) |
-| `173847642670370` | Facebook for iPad |
-| `437626316973788` | Messenger for iOS |
-| `514771569228061` | BizWeb |
-| `119211728144504` | Power editor |
-| `412378670482` | Msite |
-| `436761779744620` | Business Manager |
-| `2094176354154603` | Ads Events Manager |
+The token prefix determines `platform`. The `app_id` lookup only supplies `app_name`. Two distinct IDs resolve to Instagram Web. Unknown IDs retain their original value and a null name.
 
-An application ID identifies a category of client software, not an individual installation, device, account, or operator. Labels may change or become outdated. The tools do not query Graph API.
+| App ID | Registered name | First registry version |
+| --- | --- | --- |
+| [`2220391788200892`](https://graph.facebook.com/2220391788200892) | WWW (Comet) | 1.0.0 |
+| [`256281040558`](https://graph.facebook.com/256281040558) | WWW | 1.0.0 |
+| [`350685531728`](https://graph.facebook.com/350685531728) | Facebook for Android | 1.0.0 |
+| [`6628568379`](https://graph.facebook.com/6628568379) | Facebook for iPhone | 1.0.0 |
+| [`124024574287414`](https://graph.facebook.com/124024574287414) | Instagram | 1.0.0 |
+| [`567067343352427`](https://graph.facebook.com/567067343352427) | Instagram for Android (Analytics Only) | 1.0.0 |
+| [`905593853150754`](https://graph.facebook.com/905593853150754) | Instagram Carbon | 1.0.0 |
+| [`936619743392459`](https://graph.facebook.com/936619743392459) | Instagram Web | 1.0.0 |
+| [`275254692598279`](https://graph.facebook.com/275254692598279) | Facebook Lite | 1.0.0 |
+| [`409962623085609`](https://graph.facebook.com/409962623085609) | Facebook Lite for Web (WebLite) | 1.0.0 |
+| [`173847642670370`](https://graph.facebook.com/173847642670370) | Facebook for iPad | 1.0.0 |
+| [`437626316973788`](https://graph.facebook.com/437626316973788) | Messenger for iOS | 1.0.0 |
+| [`514771569228061`](https://graph.facebook.com/514771569228061) | BizWeb | 1.0.0 |
+| [`119211728144504`](https://graph.facebook.com/119211728144504) | Power editor | 1.0.0 |
+| [`412378670482`](https://graph.facebook.com/412378670482) | Msite | 1.0.0 |
+| [`436761779744620`](https://graph.facebook.com/436761779744620) | Business Manager | 1.0.0 |
+| [`2094176354154603`](https://graph.facebook.com/2094176354154603) | Ads Events Manager | 1.0.0 |
+| [`256002347743983`](https://graph.facebook.com/256002347743983) | Facebook Messenger for Android | 1.1.0 |
+| [`237759909591655`](https://graph.facebook.com/237759909591655) | Facebook Messenger for iPhone | 1.1.0 |
+| [`772021112871879`](https://graph.facebook.com/772021112871879) | Messenger.com | 1.1.0 |
+| [`1217981644879628`](https://graph.facebook.com/1217981644879628) | Instagram Web | 1.1.0 |
+| [`165907476854626`](https://graph.facebook.com/165907476854626) | Pages Manager for iOS | 1.1.0 |
+
+Expand **Application IDs** in a full result or use `--confidence` in text mode to see the platform and app separately. The decoder never contacts Meta. A match does not establish the app that created the token, the device, the account or the person. Registry additions are lookup candidates. No claim is made that each ID has been observed in a real FBCLID.
 
 ## HTML implementation
 

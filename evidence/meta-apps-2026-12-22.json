@@ -1,0 +1,94 @@
+{
+  "checked_at": "2026-12-22T13:25:01+00:00",
+  "endpoint": "https://graph.facebook.com/{id}",
+  "results": [
+    {
+      "id": "2220391788200892",
+      "name": "WWW (Comet)"
+    },
+    {
+      "id": "256281040558",
+      "name": "WWW"
+    },
+    {
+      "id": "350685531728",
+      "name": "Facebook for Android"
+    },
+    {
+      "id": "6628568379",
+      "name": "Facebook for iPhone"
+    },
+    {
+      "id": "124024574287414",
+      "name": "Instagram"
+    },
+    {
+      "id": "567067343352427",
+      "name": "Instagram for Android (Analytics Only)"
+    },
+    {
+      "id": "905593853150754",
+      "name": "Instagram Carbon"
+    },
+    {
+      "id": "936619743392459",
+      "name": "Instagram Web"
+    },
+    {
+      "id": "275254692598279",
+      "name": "Facebook Lite"
+    },
+    {
+      "id": "409962623085609",
+      "name": "Facebook Lite for Web (WebLite)"
+    },
+    {
+      "id": "173847642670370",
+      "name": "Facebook for iPad"
+    },
+    {
+      "id": "437626316973788",
+      "name": "Messenger for iOS"
+    },
+    {
+      "id": "514771569228061",
+      "name": "BizWeb"
+    },
+    {
+      "id": "119211728144504",
+      "name": "Power editor"
+    },
+    {
+      "id": "412378670482",
+      "name": "Msite"
+    },
+    {
+      "id": "436761779744620",
+      "name": "Business Manager"
+    },
+    {
+      "id": "2094176354154603",
+      "name": "Ads Events Manager"
+    },
+    {
+      "id": "256002347743983",
+      "name": "Facebook Messenger for Android"
+    },
+    {
+      "id": "237759909591655",
+      "name": "Facebook Messenger for iPhone"
+    },
+    {
+      "id": "772021112871879",
+      "name": "Messenger.com"
+    },
+    {
+      "id": "1217981644879628",
+      "name": "Instagram Web"
+    },
+    {
+      "id": "165907476854626",
+      "name": "Pages Manager for iOS"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import unittest
 
 from tests.test_decoders import ROOT, js, token, trailer
 from fbclid_decoder_en import KNOWLEDGE, TIMES, TYPES, APPS, decode_token
-from tools.knowledge import sync, unique, validate
+from tools.knowledge import sync, unique, validate, validate_snapshot
 
 
 class KnowledgeTests(unittest.TestCase):
@@ -18,7 +18,40 @@ class KnowledgeTests(unittest.TestCase):
         source = json.loads((ROOT / 'knowledge.json').read_text(encoding='utf-8'))
         self.assertEqual(KNOWLEDGE, source)
         self.assertEqual(js([{'kind': 'knowledge'}]), [source])
-        self.assertEqual((len(TYPES), len(TIMES), len(APPS)), (24, 15, 17))
+        self.assertEqual((len(TYPES), len(TIMES), len(APPS)), (24, 15, 22))
+
+    def test_application_evidence(self):
+        apps = KNOWLEDGE['applications']
+        record = json.loads((ROOT / 'evidence' / f"meta-apps-{apps['reviewed']}.json").read_text())
+        validate_snapshot(KNOWLEDGE, record)
+        self.assertEqual(list(apps['introduced'].values()).count('1.0.0'), 17)
+        self.assertEqual(list(apps['introduced'].values()).count('1.1.0'), 5)
+        for key, bad in [('endpoint', 'https://example.org'), ('checked_at', '2020-01-01T00:00:00Z'),
+                         ('results', record['results'][:-1]), ('results', record['results']*2)]:
+            with self.assertRaises(ValueError):
+                validate_snapshot(KNOWLEDGE, {**record, key: bad})
+        record['results'][0]['name'] = 'Changed name'
+        with self.assertRaises(ValueError):
+            validate_snapshot(KNOWLEDGE, record)
+
+    def test_app_does_not_override_platform(self):
+        from tests.test_confidence import cli, URL
+        self.assertEqual(APPS['1217981644879628'], APPS['936619743392459'])
+        value = token(b'srtc\x06app_id\x101217981644879628\x06app_id\x03999\x00' + trailer())
+        decoded = decode_token(value)
+        self.assertEqual(decoded['platform'], 'Facebook')
+        self.assertEqual(decoded['fields'][0]['value'], [
+            {'key': 'app_id', 'value': '1217981644879628', 'app_name': 'Instagram Web'},
+            {'key': 'app_id', 'value': '999', 'app_name': None}])
+        self.assertEqual(js([{'kind': 'token', 'value': value}]), [decoded])
+        for lang, phrase in [('ru', 'Платформа токена'), ('en', 'Token platform')]:
+            args = ['--lang', lang, '--confidence', URL + value]
+            full = cli(*args)
+            self.assertIn(phrase + ' · Iw → Facebook', full.stdout)
+            self.assertIn('1217981644879628 → Instagram Web', full.stdout)
+            safe = cli(*args, '--redacted')
+            self.assertNotIn('1217981644879628', safe.stdout + safe.stderr)
+            self.assertNotIn('Instagram Web', safe.stdout + safe.stderr)
 
     def test_all_apps_and_trailers(self):
         values = []

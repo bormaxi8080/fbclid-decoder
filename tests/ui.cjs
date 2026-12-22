@@ -68,7 +68,25 @@ if(process.argv[3]==='--profile-roundtrip') {
 }
 assert.match(get('knowledgeTitle').textContent,/Decoder knowledge base v/);
 assert.match(JSON.stringify(get('knowledgeBody')),/Facebook for iPhone/);
+assert.match(JSON.stringify(get('knowledgeBody')),/256002347743983 · Facebook Messenger for Android/);
 get('knowledgeBody').children[2].open=true;
+{
+  const bytes=Buffer.concat([Buffer.from('srtc\x06app_id\x101217981644879628\x00\x01\x1e'),Buffer.alloc(44)]);
+  get('url').value='https://example.org/?fbclid='+'Iw'+bytes.toString('base64url');
+  get('decode').onclick();
+  assert.match(JSON.stringify(get('out')),/Token platform · Iw → Facebook/);
+  assert.match(JSON.stringify(get('out')),/Registered application · 1217981644879628 → Instagram Web/);
+  get('language').value='ru';
+  get('language').onchange();
+  assert.match(JSON.stringify(get('out')),/Зарегистрированное приложение · 1217981644879628/);
+  screen(true);
+  assert.doesNotMatch(JSON.stringify(get('out')),/1217981644879628|Instagram Web/);
+  get('clear').onclick();
+  screen(false);
+  get('redact').checked=false;
+  get('language').value='en';
+  get('language').onchange();
+}
 get('example').onclick();
 assert.match(JSON.stringify(get('out')),/0–7/);
 assert.match(JSON.stringify(get('out')),/Event timeline/);
