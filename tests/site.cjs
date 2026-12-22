@@ -435,7 +435,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   const reportStepKey='fbclid-decoder:page-step:v3:export:reportFields';
   const zipStepKey='fbclid-decoder:page-step:v3:export:zipFormats';
   const mergeZipKey='fbclid-decoder:page-step:v3:merge:zipFormats';
-  const storedKeys=()=>page.evaluate(()=>Object.keys(localStorage).concat(Object.keys(sessionStorage)));
+  const historyKey='fbclid-decoder:step-history:v1';
+  const storedKeys=()=>page.evaluate(key=>Object.keys(localStorage).filter(k=>k!==key).concat(Object.keys(sessionStorage)),historyKey);
+  const storedHistory=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),historyKey);
   const customStep=width===1280 && scale===100;
   assert.deepEqual((await storedKeys()).sort(),customStep?[stepKey,reportStepKey]:[]);
   await page.locator('#profiles').evaluate(el=>el.open=true);
@@ -463,7 +465,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
   await ctx.setOffline(false);
   await page.reload();
-  assert.ok(await page.isDisabled('#undoSteps') && await page.isDisabled('#redoSteps'));
+  assert.equal(await page.isEnabled('#undoSteps'),customStep);
+  assert.equal(!!(await storedHistory()),customStep);
+  assert.ok(await page.isDisabled('#redoSteps'));
   assert.equal(await page.inputValue('#choices .pageStep'),customStep?'3':'5');
   assert.equal(await page.inputValue('#reportChoices .pageStep'),customStep?'2':'5');
   assert.equal(await page.inputValue('#zipChoices .pageStep'),'5');
@@ -566,7 +570,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.click('#deleteLocal');
   assert.deepEqual((await storedKeys()).sort(),customStep?[stepKey,reportStepKey,mergeZipKey]:[mergeZipKey]);
   await page.reload();
-  assert.ok(await page.isDisabled('#undoSteps') && await page.isDisabled('#redoSteps'));
+  assert.ok(await page.isEnabled('#undoSteps') && await page.isDisabled('#redoSteps'));
   assert.equal(await page.inputValue('#choices .pageStep'),customStep?'3':'5');
   assert.equal(await page.inputValue('#reportChoices .pageStep'),customStep?'2':'5');
   assert.equal(await page.inputValue('#zipChoices .pageStep'),'5');
@@ -646,10 +650,23 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.ok(await page.locator('select.pageStep').evaluateAll(nodes=>nodes.every(n=>n.value==='5')));
   await page.selectOption('#language','en');
   assert.match(await page.innerText('#stepStatus'),/All six/);
+  const history=await storedHistory();
+  assert.deepEqual(Object.keys(history).sort(),['current','future','past']);
+  assert.ok([history.current,...history.past,...history.future].every(row=>
+    row.length===6 && row.every(n=>Number.isInteger(n) && n>=1 && n<=17)));
+  await page.reload();
+  await page.locator('#stepSettings').evaluate(el=>el.open=true);
   await page.click('#undoSteps');
   assert.deepEqual(await stepValues(),[4,5,5,5,5,5]);
   assert.deepEqual(await storedKeys(),[stepKey]);
+  await page.reload();
+  await page.locator('#stepSettings').evaluate(el=>el.open=true);
+  assert.ok(await page.isEnabled('#undoSteps') && await page.isEnabled('#redoSteps'));
+  await page.click('#redoSteps');
+  assert.deepEqual(await stepValues(),[5,5,5,5,5,5]);
+  await page.click('#undoSteps');
   await panelSteps.last().selectOption('2');
+  assert.deepEqual((await storedHistory()).future,[]);
   assert.ok(await page.isDisabled('#redoSteps'));
   await page.click('#resetSteps');
   assert.deepEqual(await storedKeys(),[]);

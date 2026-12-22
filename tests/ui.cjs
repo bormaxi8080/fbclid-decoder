@@ -207,9 +207,11 @@ const zipStepKey='fbclid-decoder:page-step:v3:export:zipFormats';
 const mergeKeys=['fields','reportFields','zipFormats'].map(list=>'fbclid-decoder:page-step:v3:merge:'+list);
 const oldKeys=['tableFields','reportFields','zipFormats'].map(list=>'fbclid-decoder:page-step:v2:'+list);
 const preferences=new Map();
+const historyKey='fbclid-decoder:step-history:v1';
+let historyData=null;
 context.localStorage={
-  getItem:key=>preferences.get(key)??null,
-  setItem:(key,value)=>preferences.set(key,value),
+  getItem:key=>key===historyKey?historyData:preferences.get(key)??null,
+  setItem(key,value){if(key===historyKey)historyData=value;else preferences.set(key,value)},
   removeItem:key=>preferences.delete(key)
 };
 for(const invalid of ['','0','18','1.5','03','1e1','NaN','bad']) {
@@ -243,6 +245,8 @@ stepSelect.onchange();
 undoSteps.onclick();
 assert.equal(run('pageSteps.export.fields.value'),5);
 assert.ok(undoSteps.disabled && !redoSteps.disabled);
+assert.deepEqual(JSON.parse(historyData),{current:Array(6).fill(5),past:[],future:[[3,5,5,5,5,5]]});
+assert.equal(run('loadStepHistory().future.length'),1);
 redoSteps.onclick();
 assert.equal(run('pageSteps.export.fields.value'),3);
 altMove(tokenRow,'PageDown');
@@ -326,6 +330,27 @@ assert.deepEqual([...preferences],[['unrelated','keep']]);
 preferences.clear();
 assert.ok(get('resetSteps').disabled);
 assert.deepEqual([...run("Object.values(pageSteps).flatMap(group=>Object.values(group).map(p=>p.value))")],Array(6).fill(5));
+const cleanSnapshot=Array(6).fill(5);
+for(const malformed of ['{',null,'x'.repeat(5000),...[
+  {current:cleanSnapshot,past:[[1,2]],future:[]},
+  {current:cleanSnapshot,past:[],future:[[0,1,2,3,4,5]]},
+  {current:cleanSnapshot,past:[['1',2,3,4,5,6]],future:[]},
+  {current:Array(6).fill(3),past:[cleanSnapshot],future:[]}
+].map(value=>JSON.stringify(value))]){
+  historyData=malformed;
+  assert.equal(run('JSON.stringify(loadStepHistory())'),'{"past":[],"future":[]}');
+}
+for(let i=0;i<110;i++){
+  stepSelect.value=String(1+i%2);
+  stepSelect.onchange();
+}
+assert.equal(JSON.parse(historyData).past.length,100);
+assert.equal(run('loadStepHistory().past.length'),100);
+const storage=context.localStorage;
+context.localStorage={...storage,setItem(k,v){if(k===historyKey)throw Error();storage.setItem(k,v)}};
+stepSelect.value='5';
+stepSelect.onchange();
+assert.equal(get('stepStatus').textContent,run("tr('historyUnsaved')"));
 context.localStorage={getItem(){throw Error()},setItem(){throw Error()}};
 assert.equal(run("readPageStep('fields','export')"),5);
 stepSelect.value='2';
@@ -905,11 +930,13 @@ async function checkLocalProfiles() {
   const stepKeys=[legacyKey,sharedKey,...oldKeys,...mergeKeys,stepKey,reportStepKey,zipStepKey];
   context.localStorage={
     getItem(k){
+      if(k===historyKey)return historyData;
       if(stepKeys.includes(k)) return preferences.get(k)??null;
       assert.equal(k,key);
       return stored;
     },
     setItem(k,v){
+      if(k===historyKey){historyData=v;return}
       if(stepKeys.includes(k)) return preferences.set(k,v);
       assert.equal(k,key);
       if(fail) throw Error();

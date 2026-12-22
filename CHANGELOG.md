@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.29.0] — 2026-12-22
+
+- The browser remembers up to 100 undo and redo actions for the six Alt+PageUp and Alt+PageDown steps across sessions, including resets.
+
 ## [2.28.0] — 2026-12-22
 
 - Undo and redo changes to all six movement steps from the shared panel. Each reset counts as one action, even when it affects several steps.
@@ -285,7 +289,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.28.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.29.0...main
+[2.29.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.28.0...v2.29.0
 [2.28.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.27.0...v2.28.0
 [2.27.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.26.0...v2.27.0
 [2.26.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.25.0...v2.26.0

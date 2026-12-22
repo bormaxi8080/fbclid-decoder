@@ -98,7 +98,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.28.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.29.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -118,7 +118,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <nav><button class="primary" id="decode"></button><button id="example"></button><button id="clear"></button></nav>
 <details id="stepSettings">
 <summary data-ru="Шаг перемещения · Alt+PageUp / Alt+PageDown">Move step · Alt+PageUp / Alt+PageDown</summary>
-<small data-ru="Выберите число позиций для каждого списка. Браузер запоминает изменения автоматически.">Choose how many positions to move in each list. This browser saves changes automatically.</small>
+<small data-ru="Выберите число позиций для каждого списка. Браузер сохраняет шаги и до 100 действий для отмены и повтора.">Choose how many positions to move in each list. This browser saves the steps and up to 100 actions for undo and redo.</small>
 <div class="filter-grid">
 <fieldset id="exportSteps"><legend data-ru="Экспорт">Export</legend>
 <div id="exportStepLists"></div>
@@ -219,7 +219,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.28.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.29.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -623,6 +623,7 @@ const messages = {
   stepsUndone:['Step change undone.','Изменение шага отменено.'],
   stepsRedone:['Step change redone.','Изменение шага повторено.'],
   stepsReset:['All six steps are set to 5.','Все шесть шагов сброшены до 5.'],
+  historyUnsaved:['Step history could not be saved. Undo and redo still work on this page.','Не удалось сохранить историю шагов. Отмена и повтор доступны на этой странице.'],
   stepsUnsaved:['Some changes apply only until reload. Browser storage is unavailable.','Часть изменений действует только до перезагрузки. Хранилище браузера недоступно.'],
   stepTemporary:['Could not save the step. It applies only to this page until reload.','Не удалось сохранить шаг. Он действует только до перезагрузки страницы.'],
   exportStepMode:['Export','Экспорт'],
@@ -799,6 +800,32 @@ function clearStepStorage() {
     return false;
   }
 }
+const stepHistoryKey='fbclid-decoder:step-history:v1';
+const stepHistoryLimit=100;
+function loadStepHistory() {
+  try {
+    const raw=localStorage.getItem(stepHistoryKey);
+    if(!raw || raw.length>4096) return selectionHistory();
+    const {current,past,future}=JSON.parse(raw);
+    const valid=values=>Array.isArray(values) && values.length===stepSlots.length &&
+      values.every(n=>Number.isInteger(n) && n>=1 && n<=maxStep);
+    // Never apply history from another settings state or a partial write.
+    if(valid(current) && current.join()===currentSteps().join() &&
+       Array.isArray(past) && Array.isArray(future) && past.length+future.length<=stepHistoryLimit &&
+       past.every(valid) && future.every(valid)) return {past,future};
+  } catch {} // Missing storage or malformed JSON leaves current settings intact.
+  return selectionHistory();
+}
+function persistStepHistory() {
+  const {past,future}=stepStacks;
+  if(past.length>stepHistoryLimit) past.splice(0,past.length-stepHistoryLimit);
+  try {
+    localStorage.setItem(stepHistoryKey,JSON.stringify({current:currentSteps(),past,future}));
+    return true;
+  } catch {
+    return false;
+  }
+}
 const pageSteps=Object.fromEntries(stepModes.map(mode=>[mode,{
   fields:{value:readPageStep('fields',mode),saved:true,label:'fieldStep'},
   reportFields:{value:readPageStep('reportFields',mode),saved:true,label:'reportStep'},
@@ -806,7 +833,7 @@ const pageSteps=Object.fromEntries(stepModes.map(mode=>[mode,{
 }]));
 const modeResets={export:$('resetExportSteps'),merge:$('resetMergeSteps')};
 const singleResets=[];
-let stepMessage=[];
+let stepMessage=[], historySaved=true;
 function stepNames(mode,group) {
   return [mode+'StepMode',stepCaptions[group]];
 }
@@ -825,7 +852,8 @@ function syncStepPanel() {
     button.setAttribute('aria-label',button.title);
   }
   $('resetSteps').disabled=stepModes.every(mode=>modeResets[mode].disabled);
-  $('stepStatus').textContent=!saved?tr('stepsUnsaved'):stepMessage.map(tr).join(' · ');
+  $('stepStatus').textContent=!saved?tr('stepsUnsaved'):
+    !historySaved?tr('historyUnsaved'):stepMessage.map(tr).join(' · ');
 }
 function setStep(group,mode,value,saved) {
   const preference=pageSteps[mode][group];
@@ -837,23 +865,25 @@ function setStep(group,mode,value,saved) {
   for(const status of document.querySelectorAll('.stepNotice[data-step-group="'+scope+'"]'))
     status.textContent=preference.saved?'':tr('stepTemporary');
 }
-// Only six numbers enter this page-local history. A reset is one edit.
+// Each snapshot contains only the six numeric steps in a stable order.
 const stepSlots=stepModes.flatMap(mode=>Object.keys(stepKeys).map(group=>({mode,group})));
 const currentSteps=()=>stepSlots.map(({mode,group})=>pageSteps[mode][group].value);
-const stepHistory=bindSelectionHistory($('stepSettings'),selectionHistory(),$('undoSteps'),$('redoSteps'),
+const stepStacks=loadStepHistory();
+const stepHistory=bindSelectionHistory($('stepSettings'),stepStacks,$('undoSteps'),$('redoSteps'),
   currentSteps,(values,direction)=>{
     stepSlots.forEach(({mode,group},i)=>{
       const value=values[i];
       if(pageSteps[mode][group].value!==value)
         setStep(group,mode,value,savePageStep(group,mode,value));
     });
+    historySaved=persistStepHistory();
     stepMessage=[direction==='undo'?'stepsUndone':'stepsRedone'];
     syncStepPanel();
   });
 function editSteps(message,apply) {
   const before=currentSteps();
   apply();
-  stepHistory.record(before);
+  if(stepHistory.record(before) || !historySaved) historySaved=persistStepHistory();
   stepMessage=message;
   syncStepPanel();
   if(message.length && !$('undoSteps').disabled && document.activeElement===document.body)
