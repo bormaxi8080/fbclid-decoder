@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.18.0] — 2026-12-22
+
+- При экспорте и объединении профилей Alt+Home перемещает отмеченное поле или формат ZIP в начало списка, Alt+End — в конец. Перемещение отменяется одним действием.
+
 ## [2.17.0] — 2026-12-22
 
 - При экспорте и объединении профилей Alt+↑ и Alt+↓ перемещают отмеченное поле или формат ZIP на одну позицию. Фокус остаётся на элементе.
@@ -241,7 +245,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.17.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.18.0...main
+[2.18.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.17.0...v2.18.0
 [2.17.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.16.0...v2.17.0
 [2.16.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.15.0...v2.16.0
 [2.15.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.14.0...v2.15.0

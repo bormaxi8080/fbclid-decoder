@@ -211,6 +211,11 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     await page.keyboard.press('Alt+ArrowUp');
     assert.ok(await orderRow('choices','format').locator('[data-move=up]').isDisabled());
     assert.ok(await formatInput.evaluate(el=>el===document.activeElement));
+    await page.keyboard.press('Alt+End');
+    assert.ok(await orderRow('choices','format').locator('[data-move=down]').isDisabled());
+    assert.ok(await formatInput.evaluate(el=>el===document.activeElement));
+    await page.keyboard.press('Alt+Home');
+    assert.ok(await orderRow('choices','format').locator('[data-move=up]').isDisabled());
     await page.keyboard.press('Alt+ArrowDown');
     assert.ok(await orderRow('choices','platform').locator('[data-move=up]').isDisabled());
     if(scale===100) {
@@ -497,6 +502,10 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     await pdfRow.locator('[data-move="down"]').click();
   }
   await page.focus(pdfItem);
+  await page.keyboard.press('Alt+Home');
+  assert.ok(await pdfRow.locator('[data-move="up"]').isDisabled());
+  await page.keyboard.press('Alt+End');
+  assert.ok(await pdfRow.locator('[data-move="down"]').isDisabled());
   await page.keyboard.press('Alt+ArrowUp');
   assert.ok(await page.locator(pdfItem).evaluate(el=>el===document.activeElement));
   await page.selectOption('#language','ru');
