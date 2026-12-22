@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.30.0] — 2026-12-22
+
+- Кнопка «Очистить историю» удаляет после подтверждения историю отмены и повтора для всех шести шагов Alt+PageUp и Alt+PageDown. Текущие значения не меняются.
+
 ## [2.29.0] — 2026-12-22
 
 - Браузер сохраняет между сеансами до 100 действий для отмены и повтора изменений шести шагов Alt+PageUp и Alt+PageDown, включая сбросы.
@@ -289,7 +293,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.29.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.30.0...main
+[2.30.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.29.0...v2.30.0
 [2.29.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.28.0...v2.29.0
 [2.28.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.27.0...v2.28.0
 [2.27.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.26.0...v2.27.0

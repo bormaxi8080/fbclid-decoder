@@ -212,7 +212,7 @@ let historyData=null;
 context.localStorage={
   getItem:key=>key===historyKey?historyData:preferences.get(key)??null,
   setItem(key,value){if(key===historyKey)historyData=value;else preferences.set(key,value)},
-  removeItem:key=>preferences.delete(key)
+  removeItem(key){if(key===historyKey)historyData=null;else preferences.delete(key)}
 };
 for(const invalid of ['','0','18','1.5','03','1e1','NaN','bad']) {
   preferences.set(stepKey,invalid);
@@ -347,6 +347,28 @@ for(let i=0;i<110;i++){
 assert.equal(JSON.parse(historyData).past.length,100);
 assert.equal(run('loadStepHistory().past.length'),100);
 const storage=context.localStorage;
+const clearHistory=get('clearStepHistory');
+undoSteps.onclick();
+assert.ok(!undoSteps.disabled && !redoSteps.disabled && !clearHistory.disabled);
+const keepValues=run('JSON.stringify(currentSteps())'), keepData=historyData;
+const keepPreferences=[...preferences];
+const oldConfirm=context.confirm;
+context.confirm=()=>false;
+clearHistory.onclick();
+assert.equal(historyData,keepData);
+assert.ok(!undoSteps.disabled && !redoSteps.disabled);
+context.confirm=()=>true;
+context.localStorage={...storage,removeItem(){throw Error()}};
+clearHistory.onclick();
+assert.ok(undoSteps.disabled && redoSteps.disabled && !clearHistory.disabled);
+assert.equal(get('stepStatus').textContent,run("tr('historyClearFailed')"));
+context.localStorage=storage;
+clearHistory.onclick();
+assert.equal(historyData,null);
+assert.ok(clearHistory.disabled);
+assert.equal(run('JSON.stringify(currentSteps())'),keepValues);
+assert.deepEqual([...preferences],keepPreferences);
+context.confirm=oldConfirm;
 context.localStorage={...storage,setItem(k,v){if(k===historyKey)throw Error();storage.setItem(k,v)}};
 stepSelect.value='5';
 stepSelect.onchange();

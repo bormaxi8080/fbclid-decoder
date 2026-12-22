@@ -98,7 +98,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.29.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.30.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -132,6 +132,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <div class="selection">
 <button type="button" id="undoSteps" data-ru="Отменить" disabled>Undo</button>
 <button type="button" id="redoSteps" data-ru="Повторить" disabled>Redo</button>
+<button type="button" id="clearStepHistory" data-ru="Очистить историю" disabled>Clear history</button>
 <button type="button" id="resetSteps" data-ru="Сбросить все шаги до 5">Reset all steps to 5</button>
 <small id="stepStatus" role="status"></small>
 </div>
@@ -219,7 +220,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.29.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.30.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -623,6 +624,11 @@ const messages = {
   stepsUndone:['Step change undone.','Изменение шага отменено.'],
   stepsRedone:['Step change redone.','Изменение шага повторено.'],
   stepsReset:['All six steps are set to 5.','Все шесть шагов сброшены до 5.'],
+  confirmClearHistory:['Clear undo and redo history for all six steps? Current values will stay unchanged. This cannot be undone.',
+    'Очистить историю отмены и повтора для всех шести шагов? Текущие значения сохранятся. Отменить очистку нельзя.'],
+  historyCleared:['Step history cleared. Current values are unchanged.','История шагов очищена. Текущие значения сохранены.'],
+  historyClearFailed:['History cleared on this page only. Browser storage could not be cleared. Try again.',
+    'История очищена только на этой странице. Не удалось удалить её из хранилища браузера. Повторите попытку.'],
   historyUnsaved:['Step history could not be saved. Undo and redo still work on this page.','Не удалось сохранить историю шагов. Отмена и повтор доступны на этой странице.'],
   stepsUnsaved:['Some changes apply only until reload. Browser storage is unavailable.','Часть изменений действует только до перезагрузки. Хранилище браузера недоступно.'],
   stepTemporary:['Could not save the step. It applies only to this page until reload.','Не удалось сохранить шаг. Он действует только до перезагрузки страницы.'],
@@ -802,9 +808,11 @@ function clearStepStorage() {
 }
 const stepHistoryKey='fbclid-decoder:step-history:v1';
 const stepHistoryLimit=100;
+let storedHistoryPresent=false;
 function loadStepHistory() {
   try {
     const raw=localStorage.getItem(stepHistoryKey);
+    storedHistoryPresent=raw!==null;
     if(!raw || raw.length>4096) return selectionHistory();
     const {current,past,future}=JSON.parse(raw);
     const valid=values=>Array.isArray(values) && values.length===stepSlots.length &&
@@ -820,7 +828,10 @@ function persistStepHistory() {
   const {past,future}=stepStacks;
   if(past.length>stepHistoryLimit) past.splice(0,past.length-stepHistoryLimit);
   try {
-    localStorage.setItem(stepHistoryKey,JSON.stringify({current:currentSteps(),past,future}));
+    if(past.length || future.length)
+      localStorage.setItem(stepHistoryKey,JSON.stringify({current:currentSteps(),past,future}));
+    else localStorage.removeItem(stepHistoryKey);
+    storedHistoryPresent=!!(past.length || future.length);
     return true;
   } catch {
     return false;
@@ -852,8 +863,10 @@ function syncStepPanel() {
     button.setAttribute('aria-label',button.title);
   }
   $('resetSteps').disabled=stepModes.every(mode=>modeResets[mode].disabled);
-  $('stepStatus').textContent=!saved?tr('stepsUnsaved'):
-    !historySaved?tr('historyUnsaved'):stepMessage.map(tr).join(' · ');
+  const empty=!stepStacks.past.length && !stepStacks.future.length;
+  $('clearStepHistory').disabled=empty && historySaved && !storedHistoryPresent;
+  $('stepStatus').textContent=empty && !historySaved?tr('historyClearFailed'):
+    !saved?tr('stepsUnsaved'):!historySaved?tr('historyUnsaved'):stepMessage.map(tr).join(' · ');
 }
 function setStep(group,mode,value,saved) {
   const preference=pageSteps[mode][group];
@@ -880,6 +893,13 @@ const stepHistory=bindSelectionHistory($('stepSettings'),stepStacks,$('undoSteps
     stepMessage=[direction==='undo'?'stepsUndone':'stepsRedone'];
     syncStepPanel();
   });
+$('clearStepHistory').onclick=()=>{
+  if(!confirm(tr('confirmClearHistory'))) return;
+  stepHistory.clear();
+  historySaved=persistStepHistory();
+  stepMessage=['historyCleared'];
+  syncStepPanel();
+};
 function editSteps(message,apply) {
   const before=currentSteps();
   apply();
