@@ -235,6 +235,19 @@ Each token has its own timeline, including readable timestamps from partial data
 
 With `--redacted`, the timeline contains only event and flagged-event counts. Existing export formats and default CLI output are unchanged.
 
+### Offline knowledge base
+
+Open **Decoder knowledge base** below the results, or run:
+
+```bash
+python3 fbclid_decoder_en.py --knowledge-base
+python3 fbclid_decoder_en.py --knowledge-base --json
+```
+
+The first command displays the local reference in the selected language (`--lang en` or `--lang ru`). The second returns the complete bilingual registry without reading a URL or a profile. Both downloads embed [knowledge.json](knowledge.json) and work without it at runtime.
+
+The registry covers field types, evidence and interpretation levels, platform prefixes, trailer versions and sizes, formats, timestamp epoch, AEM lengths and application names. Each translation pair is ordered English then Russian. `definition` references the format source for a field. Its `source` and `evidence` keys look up the interpretation rationale in `confidence`. `reviewed` dates the comparison with the baseline decoder for the whole snapshot. Application labels are inherited and still await independent review. Sensitivity describes the decoded values. It does not change redaction or export defaults. See [maintenance and versioning](VERSIONING.md).
+
 ## Supported fields
 
 The following registry documents the actual shipped implementations. It is not a complete specification of all possible Meta tokens.

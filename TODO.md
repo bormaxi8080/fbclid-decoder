@@ -14,7 +14,7 @@ Order of work — 1 + 11 → 2 → 3 → 5 → 4 → 6 → 7 → 8 → 9 → 10.
 - [x] 2. P0 — Rate interpretations as confirmed, high, medium, low or unknown. Show sources and evidence separately from structural validity and completeness.
 - [x] 3. P0 — Check time plausibility, future dates and intervals against collection time. Build a UTC timeline with optional local time and explicit unknowns.
 - [ ] 4. P1 — Compare unknown byte ranges by offset, bytes and frequency. Export experimental JSON without guessing meanings.
-- [ ] 5. P1 — Version a shared offline RU/EN registry of fields, formats, platforms, apps and times with sources, evidence, sensitivity and review dates.
+- [x] 5. P1 — Version a shared offline RU/EN registry of fields, formats, platforms, apps and times with sources, evidence, sensitivity and review dates.
 - [ ] 6. P1 — Recheck 17 app IDs and expand coverage. Separate app metadata from token platform and avoid device attribution.
 - [ ] 7. P1 — Group duplicates, URLs, overlapping time ranges and shared brid, adid or app_id values without inferring identities.
 - [ ] 8. P1 — Prioritize anomalies in sizes, times, combinations, versions and AEM without claiming tampering.
@@ -155,3 +155,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.35.0 — Align parser warnings and URL port checks. Show diagnostic codes in the full web view and with --diagnostics for a single URL in the CLI. Detect repeated fields, Base64URL anomalies and trailer conflicts.
 - [x] 2.36.0 — Show interpretation confidence, evidence and sources in the full web view and with --confidence for a single URL in the CLI. Report parsing coverage separately. Redacted CLI output includes only coverage and counts by level for this assessment.
 - [x] 2.37.0 — Add per-token timelines with UTC, optional local time, intervals and collection-time comparisons in the web decoder and CLI (--timeline). Flag future dates and boundary values.
+- [x] 2.38.0 — Embed the shared bilingual knowledge base v1.0.0 in both standalone decoders. Browse it offline in the web view or with --knowledge-base and optional --json. Verify registry consistency before release.

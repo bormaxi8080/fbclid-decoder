@@ -11,11 +11,15 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:.75rem 0}
 .filter-grid label {display:grid;gap:.35rem;min-width:0;margin:0}
 .filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
-#columns,#reportFields,#zipFormats,#profiles,#timeSettings,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
+#columns,#reportFields,#zipFormats,#profiles,#knowledge,#timeSettings,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
 .field-grid {display:grid;column-gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));max-height:24rem;overflow:auto;margin:.5rem 0;padding:.2rem}
 .field-grid>small {grid-column:1/-1;color:var(--os-muted,inherit);margin-bottom:.35rem}
 :is(.field-grid,.mergeItems)>small label span {min-width:0;overflow-wrap:anywhere}
+#knowledge {overflow-wrap:anywhere}
+#knowledge details {margin:.7rem 0}
+#knowledge ul {padding-inline-start:1.25rem}
+#knowledge li {margin:.45rem 0}
 #timeSettings input {width:100%;min-width:0;font:inherit;padding:.6rem;background:transparent;color:inherit;border:1px solid var(--os-border,#8888);border-radius:6px}
 #timeSettings label {min-width:0}
 #stepSettings {overflow-wrap:anywhere}
@@ -109,7 +113,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.37.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.38.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -236,14 +240,11 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <label><span data-ru="Платформа">Platform</span>
 <select id="filterPlatform">
 <option value="" data-ru="Все платформы">All platforms</option>
-<option value="Facebook">Facebook</option><option value="Instagram">Instagram</option>
+
 </select></label>
 <label><span data-ru="Формат токена">Token format</span>
 <select id="filterFormat">
 <option value="" data-ru="Все форматы">All formats</option>
-<option value="modern" data-ru="Современный">Modern</option>
-<option value="legacy" data-ru="Старый">Legacy</option>
-<option value="unknown/partial" data-ru="Частичный разбор">Partial</option>
 </select></label>
 </div>
 <div class="selection">
@@ -251,7 +252,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.37.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.38.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -334,7 +335,8 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="В PDF можно выделять, копировать и искать текст.">You can select, copy and search text in the PDF.</small>
 <span id="pageStatus" role="status"></span>
 </div>
-<div id="out" aria-live="polite"></div></main>
+<div id="out" aria-live="polite"></div>
+<details id="knowledge"><summary id="knowledgeTitle"></summary><div id="knowledgeBody"></div></details></main>
 <footer><small><span data-ru="Источники:">Sources:</span> <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer"><span data-ru="Райан Бенсон, 8 октября 2026 года">Ryan Benson, October 8, 2026</span></a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. <span data-ru="Независимая реализация.">Independent implementation.</span></small>
 <details id="licenses">
 <summary>About / Licenses</summary>
@@ -561,14 +563,16 @@ Apache License
    limitations under the License.
 </pre>
 </details></footer><script>
-const EPOCH=1704140976;
-const TYPES={"tdsh": "timestamp", "aoex": "timestamp", "sscp": "timestamp", "tdcp": "timestamp", "ftsh": "timestamp", "bocl": "timestamp", "clck": "timestamp", "igdl": "timestamp", "omcp": "timestamp", "igrd": "timestamp", "tdsv": "timestamp", "omex": "timestamp", "aosb": "timestamp", "ioex": "timestamp", "tdex": "timestamp", "tsaf": "u32", "adid": "u64", "usrm": "u64", "pdof": "u8", "brid": "string", "afdk": "string", "fdid": "string", "extn": "map", "srtc": "map"};
-const APPS={"2220391788200892": "WWW (Comet)", "256281040558": "WWW", "350685531728": "Facebook for Android", "6628568379": "Facebook for iPhone", "124024574287414": "Instagram", "567067343352427": "Instagram for Android (Analytics Only)", "905593853150754": "Instagram Carbon", "936619743392459": "Instagram Web", "275254692598279": "Facebook Lite", "409962623085609": "Facebook Lite for Web (WebLite)", "173847642670370": "Facebook for iPad", "437626316973788": "Messenger for iOS", "514771569228061": "BizWeb", "119211728144504": "Power editor", "412378670482": "Msite", "436761779744620": "Business Manager", "2094176354154603": "Ads Events Manager"};
+// Generated by tools/knowledge.py from knowledge.json.
+const KNOWLEDGE={"schema":1,"version":"1.0.0","reviewed":"2026-12-22","sources":{"baseline":"https://github.com/bormaxi8080/fbclid-decoder/tree/v2.37.0","benson":"https://hindsig.ht/blog/decoding-facebook-fbclid/","unfurl":"https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py","guide":"https://github.com/bormaxi8080/fbclid-decoder/blob/v2.37.0/README.md"},"labels":{"title":["Decoder knowledge base","База знаний декодера"],"review":["Checked against the baseline","Сверено с исходной версией"],"notice":["App labels are inherited from v2.37.0. Independent review is pending. Sensitivity labels describe decoded values and do not change export settings.","Названия приложений перенесены из v2.37.0 и ожидают независимой проверки. Пометки чувствительности относятся к значениям и не меняют настройки экспорта."],"platforms":["Platforms and trailer versions (version → bytes)","Платформы и версии завершающего блока (версия → байты)"],"formats":["Token formats","Форматы токенов"],"timing":["Time and AEM","Время и AEM"],"fields":["Fields","Поля"],"apps":["Application IDs","ID приложений"],"sources":["Sources","Источники"],"sensitive":["Sensitive","Чувствительные данные"],"potential":["Potentially sensitive","Возможно чувствительные данные"],"technical":["Technical metadata","Технические метаданные"],"bytes":["bytes","байт"],"epoch":["Unix seconds = epoch + unsigned 32-bit seconds","Секунды Unix = эпоха + беззнаковое 32-битное смещение в секундах"],"aem":["Observed suffix sizes","Наблюдаемые размеры суффикса"],"timestamp":["Timestamp","Временная метка"],"string":["String","Строка"],"map":["Key/value pairs","Пары ключей и значений"]},"platforms":{"Iw":{"name":"Facebook","trailers":{"29":44,"30":46},"source":"unfurl","sensitivity":"technical"},"PA":{"name":"Instagram","trailers":{"166":44,"167":46},"source":"unfurl","sensitivity":"technical"}},"formats":{"modern":{"description":["Recognized trailer with decoded fields","Распознанный завершающий блок и прочитанные поля"],"source":"baseline","sensitivity":"sensitive","label":["Modern","Современный"]},"legacy":{"description":["Recognized trailer without decoded fields","Распознанный завершающий блок без прочитанных полей"],"source":"baseline","sensitivity":"sensitive","label":["Legacy","Старый"]},"unknown/partial":{"description":["Unrecognized structure, retain readable fields","Структура не распознана, прочитанные поля сохраняются"],"source":"baseline","sensitivity":"sensitive","label":["Partial","Частичный разбор"]}},"time":{"epoch":1704140976,"source":"benson","sensitivity":"sensitive"},"aem":{"delimiter":"_aem_","lengths":[16,66],"source":"baseline","sensitivity":"sensitive"},"fields":{"adid":{"type":"u64","level":"low","evidence":"ad","source":"guide","definition":"unfurl","sensitivity":"sensitive"},"afdk":{"type":"string","level":"unknown","evidence":"opaque","source":"format","definition":"unfurl","sensitivity":"sensitive"},"aoex":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"aosb":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"bocl":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"brid":{"type":"string","level":"low","evidence":"browser","source":"guide","definition":"unfurl","sensitivity":"sensitive"},"clck":{"type":"timestamp","level":"medium","evidence":"click","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"extn":{"type":"map","level":"confirmed","evidence":"map","source":"bytes","definition":"unfurl","sensitivity":"potential"},"fdid":{"type":"string","level":"unknown","evidence":"opaque","source":"format","definition":"unfurl","sensitivity":"sensitive"},"ftsh":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"igdl":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"igrd":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"ioex":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"omcp":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"omex":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"pdof":{"type":"u8","level":"unknown","evidence":"opaque","source":"format","definition":"unfurl","sensitivity":"potential"},"srtc":{"type":"map","level":"confirmed","evidence":"map","source":"bytes","definition":"unfurl","sensitivity":"potential"},"sscp":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"tdcp":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"tdex":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"tdsh":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"tdsv":{"type":"timestamp","level":"unknown","evidence":"event","source":"benson","definition":"unfurl","sensitivity":"sensitive"},"tsaf":{"type":"u32","level":"unknown","evidence":"opaque","source":"format","definition":"unfurl","sensitivity":"potential"},"usrm":{"type":"u64","level":"unknown","evidence":"opaque","source":"format","definition":"unfurl","sensitivity":"sensitive"}},"applications":{"source":"baseline","sensitivity":"potential","entries":{"2220391788200892":"WWW (Comet)","256281040558":"WWW","350685531728":"Facebook for Android","6628568379":"Facebook for iPhone","124024574287414":"Instagram","567067343352427":"Instagram for Android (Analytics Only)","905593853150754":"Instagram Carbon","936619743392459":"Instagram Web","275254692598279":"Facebook Lite","409962623085609":"Facebook Lite for Web (WebLite)","173847642670370":"Facebook for iPad","437626316973788":"Messenger for iOS","514771569228061":"BizWeb","119211728144504":"Power editor","412378670482":"Msite","436761779744620":"Business Manager","2094176354154603":"Ads Events Manager"}},"confidence":{"title":["Interpretation confidence","Достоверность интерпретации"],"coverage":["Parsing coverage","Разбор данных"],"legacy_block":["Opaque legacy block","Непрозрачный блок старого формата"],"complete":["Complete","Полный"],"partial":["Partial","Частичный"],"unavailable":["Unavailable","Недоступен"],"limit":["Levels describe individual claims. They do not verify authenticity, identity or device.","Уровни относятся к отдельным выводам. Они не подтверждают подлинность, личность или устройство."],"confirmed":["Confirmed","Подтверждено"],"high":["High","Высокая"],"medium":["Medium","Средняя"],"low":["Low","Низкая"],"unknown":["Unknown","Неизвестно"],"bytes":["Decoded bytes","Декодированные байты"],"registry":["Local app registry","Локальный справочник приложений"],"benson":["Ryan Benson, Decoding Facebook’s fbclid","Райан Бенсон, Decoding Facebook’s fbclid"],"format":["Local format rules (Unfurl)","Правила формата в декодере (Unfurl)"],"platform":["Platform","Платформа"],"matched":["Prefix and trailer version agree.","Префикс и версия завершающего блока согласуются."],"conflict":["Prefix and trailer version disagree.","Префикс и версия завершающего блока противоречат друг другу."],"prefix":["Only the prefix supports the platform inference.","Вывод о платформе основан только на префиксе."],"utc":["UTC is calculated from the stored number using the assumed epoch.","UTC рассчитано из записанного числа по принятой в декодере эпохе."],"click":["The clck field suggests a click time. The event is unverified.","Поле clck указывает на возможное время перехода. Само событие не подтверждено."],"event":["A timestamp is readable, but the event type is unknown.","Временная метка прочитана, тип события неизвестен."],"ad":["The field may refer to an ad. There is no independent match.","Возможна связь с рекламой. Независимого подтверждения нет."],"guide":["Project field guide","Справочник полей проекта"],"browser":["Possible browser association. Scope and lifetime are unknown.","Возможна связь с браузером. Область действия и срок жизни неизвестны."],"map":["Key/value pairs are directly readable.","Пары ключей и значений прочитаны из данных."],"app":["Exact app_id match in the bundled registry.","Значение app_id точно совпадает с записью в справочнике."],"no_app":["No matching app_id in the bundled registry.","В справочнике нет такого app_id."],"opaque":["The value is readable, but its purpose is unknown.","Значение прочитано, его назначение неизвестно."],"remainder":["Remaining bytes have no reliable interpretation.","Для оставшихся байтов нет надёжной интерпретации."],"legacy":["The legacy block is opaque.","Содержимое блока старого формата неизвестно."],"aem":["Suffix length alone cannot establish its meaning.","По одной длине суффикса нельзя определить его смысл."],"duplicate":["Multiple values. No single occurrence takes precedence.","Несколько значений. Ни одно не имеет приоритета."]}};
+const EPOCH=KNOWLEDGE.time.epoch,APPS=KNOWLEDGE.applications.entries,AEM=KNOWLEDGE.aem;
+const TYPES=Object.fromEntries(Object.entries(KNOWLEDGE.fields).map(([key,field])=>[key,field.type]));
+const PLATFORMS=KNOWLEDGE.platforms;
 const EXAMPLE="https://example.com/?fbclid=IwY2xjawABUYBleHRuA2FlbQIwMABzcnRjBmFwcF9pZBAwMDAwMDAwMDAwMDAwMDAwAAEeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_aem_AAAAAAAAAAAAAAAAAAAAAA";
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 function b64(s){if(!/^[A-Za-z0-9_-]+$/.test(s)||s.length%4===1)throw Error('Invalid unpadded Base64URL');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0))}
 function display(b){return b.every(x=>x>=32&&x<127)?String.fromCharCode(...b):'0x'+hex(b)}
-const TRAILERS={Iw:{29:44,30:46},PA:{166:44,167:46}};
+const TRAILERS=Object.fromEntries(Object.entries(PLATFORMS).map(([key,p])=>[key,p.trailers]));
 function noncanonical(encoded) {
   const mask=[0,0,15,3][encoded.length%4];
   return Boolean('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.indexOf(encoded.at(-1)) & mask);
@@ -580,7 +584,7 @@ function diagnosticCodes(item) {
     return [Object.hasOwn(TRAILERS,token.slice(0,2))?'invalid_base64url':'unknown_header'];
   }
   const codes=[];
-  if(noncanonical(token.slice(2).split('_aem_',1)[0])) codes.push('noncanonical_base64url');
+  if(noncanonical(token.slice(2).split(AEM.delimiter,1)[0])) codes.push('noncanonical_base64url');
   if(new Set(fields.map(f=>f.name.toLowerCase())).size!==fields.length) codes.push('duplicate_field');
   if(!trailer.length) codes.push('missing_trailer');
   else if(!trailer.hex.startsWith('01')) codes.push(item.warnings[0]==='Truncated field'?'truncated_field':'unknown_field');
@@ -594,7 +598,7 @@ function diagnosticCodes(item) {
     if(aem.length===undefined) codes.push('invalid_aem');
     else {
       if(noncanonical(aem.token)) codes.push('noncanonical_aem');
-      if(![16,66].includes(aem.length)) codes.push('unusual_aem_length');
+      if(!AEM.lengths.includes(aem.length)) codes.push('unusual_aem_length');
     }
   }
   return codes;
@@ -625,7 +629,7 @@ function timeline(item,analyzed,{zone,collected,formatter}) {
     if(value.raw===0 || value.raw===0xffffffff) flags.push('boundary');
     const p=Object.fromEntries(formatter.formatToParts(stamp*1000).map(part=>[part.type,part.value]));
     const local=p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second+(p.timeZoneName.slice(3)||'+00:00');
-    return {field:name,offset,kind:name.toLowerCase()==='clck'?'click':'event',utc:value.utc,local,
+    return {field:name,offset,kind:KNOWLEDGE.fields[name.toLowerCase()].evidence,utc:value.utc,local,
       interval_seconds:i?stamp-fields[i-1].value.unix:null,
       collection_delta_seconds:collected===null?null:stamp-collected,flags};
   });
@@ -650,18 +654,16 @@ function assessConfidence(item) {
     seen.add(key);
     if(type==='timestamp') {
       add(name,'confirmed','utc','bytes',offset);
-      const click=key==='clck';
-      add(name,click?'medium':'unknown',click?'click':'event','benson',offset);
-    } else if(type==='map') {
-      add(name,'confirmed','map','bytes',offset);
+    }
+    const rule=KNOWLEDGE.fields[key];
+    add(name,rule.level,rule.evidence,rule.source,offset);
+    if(type==='map') {
       value.forEach((entry,index)=>{
         if(entry.key!=='app_id') return;
         const known=entry.app_name!==null;
         add(name+'['+index+'].app_id',known?'high':'unknown',known?'app':'no_app','registry',offset);
       });
-    } else if(key==='adid'||key==='brid') {
-      add(name,'low',key==='adid'?'ad':'browser','guide',offset);
-    } else add(name,'unknown','opaque','format',offset);
+    }
   }
   if(item.format==='legacy') add('trailer','unknown','legacy','bytes',0);
   else if(!item.structure_valid && item.trailer.length) add('trailer','unknown','remainder','bytes',item.trailer.offset);
@@ -671,15 +673,15 @@ function assessConfidence(item) {
   return {completeness,claims};
 }
 function decodeToken(token){
- if(token.length>65536 && (token.length>131072 || [...token].length>65536))throw Error('Token too long');const header=token.slice(0,2);if(!['Iw','PA'].includes(header))throw Error('Unknown header; Base64 is case-sensitive');
- const idx=token.indexOf('_aem_',2),payload=token.slice(2,idx<0?undefined:idx),suffix=idx<0?null:token.slice(idx+5),data=b64(payload);let pos=0,fields=[],warnings=[],aem=null;
+ if(token.length>65536 && (token.length>131072 || [...token].length>65536))throw Error('Token too long');const header=token.slice(0,2);if(!Object.hasOwn(PLATFORMS,header))throw Error('Unknown header; Base64 is case-sensitive');
+ const idx=token.indexOf(AEM.delimiter,2),payload=token.slice(2,idx<0?undefined:idx),suffix=idx<0?null:token.slice(idx+AEM.delimiter.length),data=b64(payload);let pos=0,fields=[],warnings=[],aem=null;
  function take(n){if(pos+n>data.length)throw Error('Truncated field');const b=data.slice(pos,pos+n);pos+=n;return b}function lp(){return display(take(take(1)[0]))}
  while(pos<data.length&&data[pos]!==1){const start=pos;try{const raw=take(4),name=display(raw);const kind=TYPES[name.toLowerCase()]==='timestamp'?'timestamp':Object.hasOwn(TYPES,name)?TYPES[name]:null;if(!kind)throw Error('Unknown field: '+(/^[a-zA-Z0-9]{4}$/.test(name)?"'"+name+"'":'0x'+hex(raw)));let value;
- if(kind==='map'){value=[];while(true){const n=take(1)[0];if(!n)break;const key=display(take(n)),val=lp(),entry={key,value:val};if(key==='app_id')entry.app_name=Object.hasOwn(APPS,val)?APPS[val]:null;value.push(entry)}}else if(kind==='string'){value=lp()}else{let n=0n;for(const b of take({timestamp:4,u32:4,u64:8,u8:1}[kind]))n=(n<<8n)|BigInt(b);value=kind==='u64'?String(n):Number(n);if(kind==='timestamp')value={raw:value,unix:EPOCH+value,utc:new Date((EPOCH+value)*1000).toISOString().replace('.000Z','Z'),meaning:name.toLowerCase()==='clck'?'estimated click time':'event meaning unknown'}}
+ if(kind==='map'){value=[];while(true){const n=take(1)[0];if(!n)break;const key=display(take(n)),val=lp(),entry={key,value:val};if(key==='app_id')entry.app_name=Object.hasOwn(APPS,val)?APPS[val]:null;value.push(entry)}}else if(kind==='string'){value=lp()}else{let n=0n;for(const b of take({timestamp:4,u32:4,u64:8,u8:1}[kind]))n=(n<<8n)|BigInt(b);value=kind==='u64'?String(n):Number(n);if(kind==='timestamp')value={raw:value,unix:EPOCH+value,utc:new Date((EPOCH+value)*1000).toISOString().replace('.000Z','Z'),meaning:KNOWLEDGE.fields[name.toLowerCase()].evidence==='click'?'estimated click time':'event meaning unknown'}}
  fields.push({name,type:kind,offset:start,value,hex:hex(data.slice(start,pos))});}catch(e){pos=start;warnings.push(e.message);break}}
  const tail=data.slice(pos),versions=TRAILERS[header],valid=tail.length>=2&&tail[0]===1&&versions[tail[1]]===tail.length&&!warnings.length;if(!valid)warnings.push('Unknown or truncated trailer; partial results only');
- if(suffix!==null){try{const b=b64(suffix);aem={token:suffix,length:b.length,hex:hex(b)};if(![16,66].includes(b.length))warnings.push('Unusual AEM length')}catch(e){warnings.push('AEM: '+e.message);aem={token:suffix}}}
- return {token,platform:header==='Iw'?'Facebook':'Instagram',header,format:valid?(fields.length?'modern':'legacy'):'unknown/partial',epoch:EPOCH,fields,payload_hex:hex(data),trailer:{offset:pos,length:tail.length,hex:hex(tail),version:valid?tail[1]:null},aem,structure_valid:valid,authenticity_verified:false,warnings};
+ if(suffix!==null){try{const b=b64(suffix);aem={token:suffix,length:b.length,hex:hex(b)};if(!AEM.lengths.includes(b.length))warnings.push('Unusual AEM length')}catch(e){warnings.push('AEM: '+e.message);aem={token:suffix}}}
+ return {token,platform:PLATFORMS[header].name,header,format:valid?(fields.length?'modern':'legacy'):'unknown/partial',epoch:EPOCH,fields,payload_hex:hex(data),trailer:{offset:pos,length:tail.length,hex:hex(tail),version:valid?tail[1]:null},aem,structure_valid:valid,authenticity_verified:false,warnings};
 }
 function decodeUrl(url){url=url.trim();
  const authority=url.match(/^https?:\/\/([^/?#]+)/i);
@@ -1537,7 +1539,53 @@ $('redact').onchange=()=>{
 $('allColumns').onclick=()=>controls.select(allowedFields());
 $('noColumns').onclick=()=>controls.select([]);
 const originalText=new WeakMap();
+for(const {name} of Object.values(PLATFORMS)) el('option',name,$('filterPlatform')).value=name;
+for(const [key,format] of Object.entries(KNOWLEDGE.formats)) {
+  const option=el('option',format.label[0],$('filterFormat'));
+  option.value=key;
+  option.dataset.ru=format.label[1];
+}
+function renderKnowledge(ru) {
+  const kb=KNOWLEDGE,body=$('knowledgeBody'),index=ru?1:0;
+  const label=key=>kb.labels[key][index],confidence=key=>kb.confidence[key][index];
+  const meta=item=>label(item.sensitivity)+' · '+(item.definition||item.source);
+  const expanded=new Set(Array.from(body.children).filter(n=>n.open).map(n=>n.dataset.group));
+  body.replaceChildren();
+  $('knowledgeTitle').textContent=label('title')+' v'+kb.version;
+  el('p',label('review')+' · '+kb.reviewed,body);
+  el('p',label('notice'),body);
+  function group(key,suffix='') {
+    const panel=el('details',null,body);
+    panel.dataset.group=key;
+    panel.open=expanded.has(key);
+    el('summary',label(key)+suffix,panel);
+    return el('ul',null,panel);
+  }
+  const platforms=group('platforms');
+  for(const [prefix,item] of Object.entries(PLATFORMS)) {
+    const pairs=Object.entries(item.trailers).map(([v,n])=>v+' → '+n).join(', ');
+    el('li',[prefix,item.name,pairs,meta(item)].join(' · '),platforms);
+  }
+  const formats=group('formats');
+  for(const [name,item] of Object.entries(kb.formats))
+    el('li',[name,item.description[index],meta(item)].join(' · '),formats);
+  const timing=group('timing');
+  el('li',[label('epoch'),EPOCH,meta(kb.time)].join(' · '),timing);
+  el('li',[label('aem')+' '+AEM.delimiter,AEM.lengths.join(', ')+' '+label('bytes'),meta(AEM)].join(' · '),timing);
+  const fields=group('fields',' · '+Object.keys(kb.fields).length);
+  for(const [code,item] of Object.entries(kb.fields)) {
+    const row=el('li',null,fields);
+    el('strong',code+' · ',row);
+    el('span',[kb.labels[item.type]?.[index]||item.type,confidence(item.level),confidence(item.evidence),
+               confidence(item.source),meta(item)].join(' · '),row);
+  }
+  const apps=group('apps',' · '+Object.keys(APPS).length+' · '+meta(kb.applications));
+  for(const [id,name] of Object.entries(APPS)) el('li',id+' · '+name,apps);
+  const sources=group('sources');
+  for(const [key,url] of Object.entries(kb.sources)) el('li',key+' · '+url,sources);
+}
 function translate() {
+  renderKnowledge($('language').value==='ru');
   syncStepPanel();
   const lang=$('language').value || 'en';
   document.documentElement.lang=lang;
@@ -1583,42 +1631,7 @@ function reset() {
   $('pngPage').hidden=true;
   updatePreview();
 }
-const confidenceText = {
-  title: ["Interpretation confidence", "Достоверность интерпретации"],
-  coverage: ["Parsing coverage", "Разбор данных"],
-  legacy_block: ["Opaque legacy block", "Непрозрачный блок старого формата"],
-  complete: ["Complete", "Полный"],
-  partial: ["Partial", "Частичный"],
-  unavailable: ["Unavailable", "Недоступен"],
-  limit: ["Levels describe individual claims. They do not verify authenticity, identity or device.", "Уровни относятся к отдельным выводам. Они не подтверждают подлинность, личность или устройство."],
-  confirmed: ["Confirmed", "Подтверждено"],
-  high: ["High", "Высокая"],
-  medium: ["Medium", "Средняя"],
-  low: ["Low", "Низкая"],
-  unknown: ["Unknown", "Неизвестно"],
-  bytes: ["Decoded bytes", "Декодированные байты"],
-  registry: ["Local app registry", "Локальный справочник приложений"],
-  benson: ["Ryan Benson, Decoding Facebook’s fbclid", "Райан Бенсон, Decoding Facebook’s fbclid"],
-  format: ["Local format rules (Unfurl)", "Правила формата в декодере (Unfurl)"],
-  platform: ["Platform", "Платформа"],
-  matched: ["Prefix and trailer version agree.", "Префикс и версия завершающего блока согласуются."],
-  conflict: ["Prefix and trailer version disagree.", "Префикс и версия завершающего блока противоречат друг другу."],
-  prefix: ["Only the prefix supports the platform inference.", "Вывод о платформе основан только на префиксе."],
-  utc: ["UTC is calculated from the stored number using the assumed epoch.", "UTC рассчитано из записанного числа по принятой в декодере эпохе."],
-  click: ["The clck field suggests a click time. The event is unverified.", "Поле clck указывает на возможное время перехода. Само событие не подтверждено."],
-  event: ["A timestamp is readable, but the event type is unknown.", "Временная метка прочитана, тип события неизвестен."],
-  ad: ["The field may refer to an ad. There is no independent match.", "Возможна связь с рекламой. Независимого подтверждения нет."],
-  guide: ["Project field guide", "Справочник полей проекта"],
-  browser: ["Possible browser association. Scope and lifetime are unknown.", "Возможна связь с браузером. Область действия и срок жизни неизвестны."],
-  map: ["Key/value pairs are directly readable.", "Пары ключей и значений прочитаны из данных."],
-  app: ["Exact app_id match in the bundled registry.", "Значение app_id точно совпадает с записью в справочнике."],
-  no_app: ["No matching app_id in the bundled registry.", "В справочнике нет такого app_id."],
-  opaque: ["The value is readable, but its purpose is unknown.", "Значение прочитано, его назначение неизвестно."],
-  remainder: ["Remaining bytes have no reliable interpretation.", "Для оставшихся байтов нет надёжной интерпретации."],
-  legacy: ["The legacy block is opaque.", "Содержимое блока старого формата неизвестно."],
-  aem: ["Suffix length alone cannot establish its meaning.", "По одной длине суффикса нельзя определить его смысл."],
-  duplicate: ["Multiple values. No single occurrence takes precedence.", "Несколько значений. Ни одно не имеет приоритета."],
-};
+const confidenceText=KNOWLEDGE.confidence;
 function showConfidence(item,parent) {
   const {completeness,claims}=assessConfidence(item);
   const local=key=>confidenceText[key][$('language').value==='ru'?1:0];
@@ -1710,7 +1723,7 @@ function inspectToken(r,out) {
   for(const f of r.fields) {
     const label=f.name+' · '+tr(f.type.startsWith('u')?'number':f.type);
     const value=f.type==='timestamp'
-      ? tr(f.name.toLowerCase()==='clck'?'click':'event')+' · '+EPOCH+' + '+f.value.raw+' = '+f.value.unix+' → '+f.value.utc
+      ? tr(KNOWLEDGE.fields[f.name.toLowerCase()].evidence)+' · '+EPOCH+' + '+f.value.raw+' = '+f.value.unix+' → '+f.value.utc
       : JSON.stringify(f.value);
     row(f.offset,f.hex.length/2,label,value);
   }
@@ -2045,8 +2058,8 @@ $('file').onchange=async()=>{
 let profileTicket=0, profileStatus='', profileFilters=false, deferredFields=[];
 const profileFiltersAllowed={
   filterResult:['','error','warning','recognized','clean'],
-  filterPlatform:['','Facebook','Instagram'],
-  filterFormat:['','modern','legacy','unknown/partial']
+  filterPlatform:['',...Object.values(PLATFORMS).map(p=>p.name)],
+  filterFormat:['',...Object.keys(KNOWLEDGE.formats)]
 };
 function showProfileStatus(key) {
   profileStatus=key;

@@ -66,6 +66,9 @@ if(process.argv[3]==='--profile-roundtrip') {
   console.log(run('JSON.stringify(exportProfile())'));
   process.exit(0);
 }
+assert.match(get('knowledgeTitle').textContent,/Decoder knowledge base v/);
+assert.match(JSON.stringify(get('knowledgeBody')),/Facebook for iPhone/);
+get('knowledgeBody').children[2].open=true;
 get('example').onclick();
 assert.match(JSON.stringify(get('out')),/0–7/);
 assert.match(JSON.stringify(get('out')),/Event timeline/);
@@ -76,6 +79,9 @@ assert.match(JSON.stringify(get('out')),/2024-01-02T21:29:36\+01:00/);
 assert.match(JSON.stringify(get('out')),/Later than collection/);
 get('language').value='ru';
 get('language').onchange();
+assert.match(get('knowledgeTitle').textContent,/База знаний декодера/);
+assert.match(JSON.stringify(get('knowledgeBody')),/Чувствительные данные/);
+assert.ok(get('knowledgeBody').children[2].open);
 assert.match(JSON.stringify(get('out')),/Предполагаемое время клика/);
 assert.match(JSON.stringify(get('out')),/Позже сбора/);
 get('collectedAt').value='2024-02-31T12:00:00Z';

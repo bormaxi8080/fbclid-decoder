@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.38.0] — 2026-12-22
+
+- Embed the shared bilingual knowledge base v1.0.0 in both standalone decoders. Browse it offline in the web view or with --knowledge-base and optional --json. Verify registry consistency before release.
+
 ## [2.37.0] — 2026-12-22
 
 - Add per-token timelines with UTC, optional local time, intervals and collection-time comparisons in the web decoder and CLI (--timeline). Flag future dates and boundary values.
@@ -325,7 +329,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.37.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.38.0...main
+[2.38.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.37.0...v2.38.0
 [2.37.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.36.0...v2.37.0
 [2.36.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.35.0...v2.36.0
 [2.35.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.1...v2.35.0

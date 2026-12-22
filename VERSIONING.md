@@ -17,3 +17,9 @@ Update CHANGELOG.ru.md, TODO.ru.md and the corresponding sections of both
 manuals together. Keep release headings, dates and bullet order aligned.
 The site pairs the two histories by version. Preserve the canonical license,
 NOTICE, command names and machine-readable fields.
+
+## Offline knowledge base
+
+Edit [knowledge.json](knowledge.json) only. Its `schema` is the data contract and `version` is independent of the decoder version. Increment the patch for corrections, minor for compatible additions and major for breaking changes. Also increment `schema` for an incompatible data layout. Record the review date, provenance and scope. Keep English before Russian in translation pairs. Update both changelogs when shipping a new registry.
+
+Run `python3 -B tools/knowledge.py --write`, then `python3 -B tools/check.py` and the full test suite. Commit the source and both regenerated downloads together. The check rejects duplicate keys, invalid entries and out-of-sync copies. The tool never downloads external definitions.

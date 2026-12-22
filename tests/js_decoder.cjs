@@ -10,6 +10,7 @@ const context = vm.createContext({ URL, atob });
 vm.runInContext(script.slice(0, boundary), context);
 const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
 const results = cases.map(({ kind, value }) => {
+  if (kind === 'knowledge') return vm.runInContext('KNOWLEDGE', context);
   context.input = value;
   if (kind === 'confidence') return vm.runInContext('assessConfidence(decodeUrl(input).results[0])', context);
   if (kind === 'codes') return vm.runInContext('diagnosticCodes(decodeUrl(input).results[0])', context);

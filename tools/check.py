@@ -19,6 +19,8 @@ def check(text):
 
 
 if __name__ == '__main__':
+    from knowledge import sync
+    sync()
     version = Path('VERSION').read_text().strip()
     tag = 'v' + version
     if f"VERSION = '{version}'" not in Path('fbclid_decoder_en.py').read_text():
