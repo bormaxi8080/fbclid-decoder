@@ -88,7 +88,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.13.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.14.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -189,7 +189,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.13.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.14.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -205,6 +205,8 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <div class="selection">
 <button id="allColumns" data-ru="Выбрать доступные">Select available</button>
 <button id="noColumns" data-ru="Снять все">Deselect all</button>
+<button type="button" id="undoOrder-fields" data-ru="Отменить" disabled>Undo</button>
+<button type="button" id="redoOrder-fields" data-ru="Повторить" disabled>Redo</button>
 <button type="button" id="resetOrder-fields" data-ru="Сбросить порядок" disabled>Reset order</button>
 <span id="count" role="status"></span>
 </div>
@@ -216,6 +218,8 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <div class="selection">
 <button id="allReport" data-ru="Выбрать все">Select all</button>
 <button id="noReport" data-ru="Снять все">Deselect all</button>
+<button type="button" id="undoOrder-reportFields" data-ru="Отменить" disabled>Undo</button>
+<button type="button" id="redoOrder-reportFields" data-ru="Повторить" disabled>Redo</button>
 <button type="button" id="resetOrder-reportFields" data-ru="Сбросить порядок" disabled>Reset order</button>
 </div>
 </details>
@@ -256,6 +260,8 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <div class="selection">
 <button id="allZip" data-ru="Выбрать все">Select all</button>
 <button id="noZip" data-ru="Снять все">Deselect all</button>
+<button type="button" id="undoOrder-zipFormats" data-ru="Отменить" disabled>Undo</button>
+<button type="button" id="redoOrder-zipFormats" data-ru="Повторить" disabled>Redo</button>
 <button type="button" id="resetOrder-zipFormats" data-ru="Сбросить порядок" disabled>Reset order</button>
 </div>
 </details>
@@ -572,6 +578,8 @@ const messages = {
   mergeSaved:['Keep saved','Оставить сохранённое'],
   mergeIncoming:['Use incoming','Взять из файла'],
   mergeCount:['Changed settings','Изменено параметров'],
+  undoOrder:['Undo','Отменить'],
+  redoOrder:['Redo','Повторить'],
   resetOrder:['Reset order','Сбросить порядок'],
   dragItem:['Drag to reorder','Перетащить для смены порядка'],
   dragHint:['Drag ⠿ or use ↑ and ↓ to reorder selected items.',
@@ -712,6 +720,39 @@ function orderActions(row,input,viewport,selectedRows,move) {
 function defaultOrder(fields,selected) {
   return Object.keys(fields).filter(key=>selected.includes(key));
 }
+// Only field/format keys belong in history. Profiles and report data stay outside it.
+function orderHistory() {
+  return {past:[],future:[]};
+}
+function bindOrderHistory(history,undo,redo,current,apply) {
+  const {past,future}=history;
+  function sync() {
+    undo.disabled=!past.length;
+    redo.disabled=!future.length;
+  }
+  function restore(from,to) {
+    if(!from.length) return;
+    to.push(current().slice());
+    apply(from.pop());
+    sync();
+  }
+  undo.onclick=()=>restore(past,future);
+  redo.onclick=()=>restore(future,past);
+  sync();
+  return {
+    clear() {
+      past.length=future.length=0;
+      sync();
+    },
+    change(next) {
+      if(current().join()===next.join()) return;
+      past.push(current().slice());
+      future.length=0;
+      apply(next);
+      sync();
+    }
+  };
+}
 function fieldControls(container,fields,onchange,list) {
   const controls=new Map();
   const hint=el('small',null,container);
@@ -725,9 +766,12 @@ function fieldControls(container,fields,onchange,list) {
     profileOrder={...profileOrder,[list]:order.map(k=>keys.includes(k)?next[position++]:k)};
     onchange(true);
   }
-  reset.onclick=()=>setOrder(defaultOrder(fields,keys));
+  const history=bindOrderHistory(orderHistory(),$('undoOrder-'+list),$('redoOrder-'+list),()=>keys,setOrder);
+  controls.clearHistory=history.clear;
+  reset.onclick=()=>history.change(defaultOrder(fields,keys));
   controls.syncOrder=selected=>{
     const changed=keys.join()!==selected.join();
+    if(keys.length!==selected.length || keys.some(key=>!selected.includes(key))) history.clear();
     keys=selected.slice();
     reset.disabled=keys.join()===defaultOrder(fields,keys).join();
     hint.hidden=keys.length<2;
@@ -760,7 +804,7 @@ function fieldControls(container,fields,onchange,list) {
     const actions=orderActions(row,input,container,rows,target=>{
       const index=keys.indexOf(key);
       if(index<0 || target<0 || target>=keys.length || index===target) return;
-      setOrder(moved(keys,index,target));
+      history.change(moved(keys,index,target));
     });
     controls.set(key,{input,title,row,actions});
   }
@@ -819,6 +863,9 @@ function setInput(text) {
   syncScreen();
 }
 let profileOrder=null;
+function clearOrderHistory() {
+  for(const list of [controls,reportControls,zipControls]) list.clearHistory();
+}
 function orderedKeys(keys,preferred) {
   return preferred ? [...new Set([...preferred,...keys])].filter(key=>keys.includes(key)) : keys;
 }
@@ -1210,6 +1257,7 @@ $('clear').onclick=()=>{
   profileTicket++;
   resetLocalSelection();
   profileFilters=false;
+  clearOrderHistory();
   profileOrder=null;
   deferredFields=[];
   showProfileStatus('');
@@ -1292,6 +1340,7 @@ function applyProfile(p) {
   $('layout').value=p.layout;
   $('format').value=p.format;
   deferredFields=safe?p.fields.filter(key=>!Object.hasOwn(summaryFields,key)):[];
+  clearOrderHistory();
   profileOrder=p;
   markColumns(p.fields);
   reportKeys=p.reportFields.slice();
@@ -1547,36 +1596,41 @@ function startDrag(event,handle,viewport,rows,from,commit) {
     if(active && target>=0 && target!==from && handle.isConnected) commit(target);
   };
 }
-function mergeItems(line,key,label,saved,incoming,selected,onchange) {
+function mergeItems(line,key,label,saved,incoming,state,onchange) {
   const group=el('fieldset',null,line);
   group.className='mergeItems';
   const legend=el('legend',null,group);
   const hint=el('small',tr('dragHint'),null);
   const items=[...new Set([...saved,...incoming])];
   const fields=key==='zipFormats'?zipLabels:key==='reportFields'?summaryFields:fullFields;
-  const reset=el('button',tr('resetOrder'),null);
-  reset.type='button';
-  reset.dataset.resetOrder=key;
-  reset.onclick=()=>{
-    order=defaultOrder(fields,order);
+  const toolbar=el('div',null,null);
+  toolbar.className='selection';
+  function action(name) {
+    const button=el('button',tr(name),toolbar);
+    button.type='button';
+    button.dataset[name]=key;
+    return button;
+  }
+  const rows=new Map();
+  let order=state.items.slice();
+  const history=bindOrderHistory(state.history,action('undoOrder'),action('redoOrder'),()=>order,next=>{
+    order=next;
     render();
     onchange(order);
-  };
-  const rows=new Map();
-  let order=[...selected];
+  });
+  const reset=action('resetOrder');
+  reset.onclick=()=>history.change(defaultOrder(fields,order));
   function moveItem(item,target) {
     const index=order.indexOf(item);
     if(index<0 || target<0 || target>=order.length || index===target) return;
-    order=moved(order,index,target);
-    render();
-    onchange(order);
+    history.change(moved(order,index,target));
   }
   function render() {
     legend.textContent=label+' · '+order.length+' / '+items.length;
     group.replaceChildren();
     group.append(legend);
     reset.disabled=order.join()===defaultOrder(fields,order).join();
-    group.append(reset);
+    group.append(toolbar);
     if(order.length>1) group.append(hint);
     for(const item of new Set([...order,...items])) {
       const {row,text,actions}=rows.get(item);
@@ -1592,6 +1646,7 @@ function mergeItems(line,key,label,saved,incoming,selected,onchange) {
     input.value=item;
     input.checked=order.includes(item);
     input.onchange=()=>{
+      history.clear();
       order=input.checked?[...order,item]:order.filter(value=>value!==item);
       render();
       onchange(order);
@@ -1651,7 +1706,7 @@ function conflictControls(row) {
       source.setAttribute('aria-label',title+' · '+label);
       el('option',tr('mergeSaved'),source).value='saved';
       el('option',tr('mergeIncoming'),source).value='incoming';
-      if(!settings.has(key)) settings.set(key,{mode:'saved',items:saved[key]});
+      if(!settings.has(key)) settings.set(key,{mode:'saved',items:saved[key],history:orderHistory()});
       const state=settings.get(key);
       let group;
       const choose=values=>{
@@ -1662,7 +1717,7 @@ function conflictControls(row) {
       };
       if(mergeLists.includes(key)) {
         el('option',tr('mergePick'),source).value='custom';
-        group=mergeItems(line,key,label,saved[key],incoming[key],state.items,choose);
+        group=mergeItems(line,key,label,saved[key],incoming[key],state,choose);
         group.hidden=state.mode!=='custom';
       }
       source.value=state.mode;

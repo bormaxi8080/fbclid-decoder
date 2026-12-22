@@ -48,6 +48,8 @@ summary {color:var(--os-accent);font-weight:bold}
 article {max-width:72ch;margin:auto;line-height:1.65}
 article h2 {font-size:clamp(1.5rem,4vw,2rem);margin:2rem 0 1rem}
 article h3 {border-top:1px solid var(--os-border);padding-top:1rem;font-size:1rem}
+#olderReleases>summary {cursor:pointer;padding:.75rem 1rem;border:1px solid var(--os-border);border-radius:10px;background:var(--os-panel)}
+#olderReleases[open]>summary span:first-child,#olderReleases:not([open])>summary span:last-child {display:none}
 article pre {background:var(--os-panel)}
 [id] {scroll-margin-top:1rem}
 @media(max-width:46rem) {

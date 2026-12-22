@@ -112,3 +112,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.11.0 — Share drag and arrow controls between ordinary exports and profile merges. Check preview updates, redaction, keyboard controls, page selection, ZIP order and profile persistence.
 - [x] 2.12.0 — Reorder CLI exports independently of profile imports. Check both languages, saved and temporary orders, ZIP contents, redaction and invalid requests.
 - [x] 2.13.0 — Reset list order in exports and profile merges. Test subsets, redaction, previews, ZIP members, profiles and both languages.
+- [x] 2.14.0 — Add independent undo and redo to export and merge lists. Check language changes, history boundaries and the expandable release history.

@@ -43,12 +43,22 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
     if list(english) != list(russian) or next(iter(english))[0] != version:
         raise SystemExit('Release numbers and dates must match in both languages')
     history = []
-    for key, bullets in english.items():
+    visible_releases = 10
+    for index, (key, bullets) in enumerate(english.items()):
+        if index == visible_releases:
+            history.append(
+                '<details id="olderReleases"><summary>'
+                '<span data-ru="Показать предыдущие версии">Show earlier releases</span>'
+                '<span data-ru="Скрыть предыдущие версии">Hide earlier releases</span>'
+                '</summary>'
+            )
         number, date = key
         url = 'https://github.com/bormaxi8080/fbclid-decoder/tree/v' + number
         history.append(f'<h3><a href="{url}">v{number}</a> · {date}</h3>')
         for en, ru in zip(bullets, russian[key], strict=True):
             history.append(f'<p data-ru="{escape(ru)}">{escape(en)}</p>')
+    if len(english) > visible_releases:
+        history.append('</details>')
     page = page.replace('<!-- history -->', '\n'.join(history))
     (root/'index.html').write_text(page)
     if target.is_symlink():

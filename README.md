@@ -284,6 +284,8 @@ To reorder checked entries in **Choose fields**, **PNG, PDF and ZIP fields** or 
 
 **Reset order** restores the built-in sequence for the checked items in that list. It also works in **Choose items** during profile merges. No checkboxes change. ZIP formats follow JSON, CSV, Markdown, PDF, PNG, skipping unchecked formats. The button is disabled when the order is already standard.
 
+Use **Undo** and **Redo** next to **Reset order** to step through moves and resets in that list. This works during ordinary exports and under **Choose items** when merging profiles. A new move clears redo. Checking or unchecking items clears only that list’s history. Switching languages preserves it. History stays in memory and is excluded from saved profiles. Clearing the form or applying a profile starts a new export history.
+
 Open **Export profiles**, enter a name and choose **Save settings**. The browser stores the name and current settings locally. Select a profile and choose **Apply** to use it. To rename it, edit the name and choose **Rename**. Saving under an existing name asks before replacing its settings. **Delete** asks for confirmation and leaves the current settings unchanged. **Clear** keeps saved profiles. No profile is applied automatically when the page opens.
 
 Use neutral names up to 80 characters. Screenshot mode shows numbers instead of saved names. Browser storage is shared by pages of the same origin, including other projects on the same GitHub Pages host. Clearing site data can remove profiles. Storage may be unavailable for offline files or private windows.

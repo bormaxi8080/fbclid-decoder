@@ -37,6 +37,15 @@ async function test(browser,url,width,scale) {
   assert.ok(await page.evaluate(()=>document.activeElement.matches(':focus-visible')));
   await page.evaluate(scale=>document.documentElement.style.fontSize=scale+'%',scale);
   const initial=page.url();
+  const versions=Array.from(fs.readFileSync('CHANGELOG.md','utf8').matchAll(/^## \[([0-9.]+)\]/gm),m=>'v'+m[1]);
+  const visibleVersions=()=>page.locator('#history ~ h3 a, #olderReleases[open] h3 a').allTextContents();
+  assert.deepEqual(await visibleVersions(),versions.slice(0,10));
+  assert.ok(await page.isHidden('#olderReleases h3:first-of-type'));
+  await page.click('#olderReleases summary');
+  assert.deepEqual(await visibleVersions(),versions);
+  assert.match(await page.innerText('#olderReleases summary'),/Hide earlier releases/);
+  await page.click('#olderReleases summary');
+  assert.deepEqual(await visibleVersions(),versions.slice(0,10));
   async function previewBytes() {
     const url=await page.locator('#previewCanvas').evaluate(canvas=>new Promise(resolve=>{
       canvas.toBlob(blob=>{
@@ -165,6 +174,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     assert.equal(await page.innerText('h1'),'Разбор FBCLID');
     assert.match(await page.innerText('#guide'),/Пакетный разбор и экспорт/);
     assert.match(await page.innerText('#history + h3 + p'),/[А-Яа-я]/);
+    assert.match(await page.innerText('#olderReleases summary'),/Показать предыдущие версии/);
     await page.waitForSelector('#out section');
     await checkScreen();
     assert.match(await page.innerText('#out'),/Число полей: 3/);
@@ -201,6 +211,10 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await source.evaluate(el=>el.scrollIntoView({block:'center'}));
       await source.dragTo(orderRow('choices','platform').locator('.dragHandle'));
       assert.ok(await orderRow('choices','format').locator('[data-move=up]').isDisabled());
+      assert.equal(await page.innerText('#undoOrder-fields'),'Отменить');
+      await page.click('#undoOrder-fields');
+      assert.ok(await orderRow('choices','platform').locator('[data-move=up]').isDisabled());
+      await page.click('#redoOrder-fields');
       assert.equal(await page.innerText('#resetOrder-fields'),'Сбросить порядок');
       await page.click('#resetOrder-fields');
       assert.ok(await page.isDisabled('#resetOrder-fields'));
@@ -256,6 +270,10 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       assert.deepEqual(await zip([['fbclid-redacted.png',single]]),singleZip);
       await page.click('#reportFields summary');
       await orderRow('reportChoices','format').locator('[data-move=up]').click();
+      assert.notDeepEqual(await previewBytes(),single);
+      await page.click('#undoOrder-reportFields');
+      assert.deepEqual(await previewBytes(),single);
+      await page.click('#redoOrder-reportFields');
       assert.notDeepEqual(await previewBytes(),single);
       assert.equal(await page.innerText('#resetOrder-reportFields'),'Reset order');
       await page.click('#resetOrder-reportFields');
@@ -326,6 +344,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await orderRow('zipChoices','csv').locator('[data-move=up]').click();
       assert.match(await page.textContent('#zipTypes'),/^CSV, JSON/);
       await page.click('#resetOrder-zipFormats');
+      await page.click('#undoOrder-zipFormats');
+      assert.match(await page.textContent('#zipTypes'),/^CSV, JSON/);
+      await page.click('#redoOrder-zipFormats');
       await zip([['fbclid-redacted.pdf',reportPdf],[first,firstPng],[last,lastPng]],true);
       assert.equal(await page.inputValue('#pngPage'),'2');
       await page.click('#profiles summary');
@@ -452,6 +473,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.selectOption('#language','ru');
   assert.equal(await page.inputValue('#transferChoices [data-setting="format"]'),'incoming');
   assert.ok(await page.isChecked(pdfItem));
+  await page.click('#transferChoices [data-undo-order="zipFormats"]');
+  assert.ok(await pdfRow.locator('[data-move="down"]').isDisabled());
+  await page.click('#transferChoices [data-redo-order="zipFormats"]');
   assert.ok(await pdfRow.locator('[data-move="up"]').isDisabled());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   page.once('dialog',dialog=>dialog.accept());
