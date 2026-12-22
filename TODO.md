@@ -24,6 +24,55 @@ Order of work — 1 + 11 → 2 → 3 → 5 → 4 → 6 → 7 → 8 → 9 → 10.
 
 Run `python3 -B -m tests.test_corpus` with Node.js. Metrics describe only the synthetic cases. Keep authorized real samples outside the repository.
 
+## Stages 12–23. Accuracy, format research and DFIR
+
+All stages below are planned. Version numbers are tentative. Stages 12 and 13 can run in parallel. Stages 14, 16 and 19 require authorized real samples and independent reference data.
+
+**Priorities** — P0 affects reliability, P1 extends analysis, P2 adds research and practical capabilities, P3 covers integrations and automation.
+
+### I. Accuracy validation
+
+- [ ] 12. P0 — **Resolve parsing ambiguities** (2.45.0). Check every possible `_aem_` boundary and the possibility of no suffix. Compare fields, trailer length and version. Report multiple valid interpretations explicitly. Generate tests for truncated and damaged tokens and repeated URL parameters.
+  - Acceptance — an embedded `_aem_` sequence in Base64URL data no longer causes false truncation. Python and JavaScript agree and existing tests pass.
+- [ ] 13. P0 — **Build a local corpus of real samples** (2.46.0). Deduplicate samples and record source, acquisition context, platform, period and format. Separate research and held-out sets. Keep originals outside the public repository.
+  - Acceptance — compare two versions on the same held-out set by recognition, complete and partial parsing, unknown field and regression rates. Measure false positives, platform accuracy and timestamp error where independent labels exist.
+- [ ] 14. P0 — **Validate timestamps experimentally** (2.47.0). Check the epoch and all 15 fields, including `clck`, against independently recorded events. Distinguish link generation, copying, forwarding, opening and reuse. Compare intervals, platforms and periods.
+  - Acceptance — report deviations, sample sizes and limitations for verified events. Leave the meaning of unconfirmed timestamps unknown.
+
+### II. Format research
+
+- [ ] 15. P0 — **Investigate parsing beyond unknown fields** (2.48.0). In a separate experimental mode, test possible lengths and boundaries, look for subsequent known fields and align shifted repeating structures. Compare alternatives on independent samples and keep hypotheses separate from the primary result.
+  - Acceptance — measure recovery rates for subsequent fields and false match rates on samples with synthetic insertions.
+- [ ] 16. P1 — **Test field interpretations** (2.49.0). Start with the stability and scope of `brid`, possible links between `adid` and ads, and keys in `srtc`. Then examine `extn`, `pdof`, `tsaf`, followed by `afdk`, `fdid`, `usrm`.
+  - Acceptance — experiments are reproducible. Knowledge base updates document conditions, sample counts, exceptions, evidence and confidence.
+- [ ] 17. P1 — **Identify new token generations** (2.50.0). Group unfamiliar headers and trailer versions by lengths, field order and recurrence. Track the emergence and evolution of structures across periods in the local corpus. Export candidate descriptions.
+  - Acceptance — an unseen structure forms its own group and retains candidate status until validated.
+
+### III. Correlation, statistics and URL provenance
+
+- [ ] 18. P1 — **Correlate links and events across sources** (2.51.0). Identify link redistribution, UTM changes and shared destinations with different FBCLIDs. Support configurable time windows, account for value prevalence and distinguish exact matches from indirect associations in an interactive graph.
+  - Acceptance — every edge shows its source records, evidence and match frequency. The graph makes no attribution to a person.
+- [ ] 19. P1 — **Calibrate confidence and anomaly assessments** (2.52.0). Measure field, combination and warning frequencies and distributions of values, token sizes and intervals. Compare periods and validate confidence levels on held-out samples.
+  - Acceptance — every numerical estimate includes sample size, method and scope. Withhold estimates when data is insufficient. Rarity alone does not establish tampering.
+- [ ] 20. P2 — **Extend URL provenance analysis** (2.53.0). Parse parameters of `l.facebook.com` and `l.instagram.com`, JSON, JSONL, escaped JavaScript strings without execution, Markdown, XML and message exports. Resolve relative links when a base URL is known. Document the evidence available for `igsh`, `igshid`, `mibextid`, `gclid`, `msclkid` and `ttclid`.
+  - Acceptance — a transformation tree traces each token back to its exact position in the original document.
+
+### IV. Forensic artifacts and integrations
+
+- [ ] 21. P2 — **Import forensic artifacts read-only** (2.54.0). Support supplied copies of Chrome, Chromium and Edge History, Firefox `places.sqlite`, Safari `History.db`, HAR, Apache and Nginx logs, JSON/HTML message exports, EML, JSONL and CSV.
+  - Acceptance — extraction from fixtures is reproducible and records source, hash, table or section, record, original and UTC times, URL, decoded result and difference from token time.
+- [ ] 22. P2 — **Enable independent DFIR verification and replay** (2.55.0). Plan `--replay-dfir` and `--compare-dfir`, field-level comparisons across versions, versioned schemas, knowledge base snapshots, custody and processing logs, detached signatures using standard tools and in-browser package verification.
+  - Acceptance — another examiner can replay a full package and trace each discrepancy to a field or a change in settings, rules or version.
+- [ ] 23. P3 — **Integrate with analysis tools** (2.56.0). Add large-file streaming, JSONL, SQLite, Parquet, GraphML and GEXF. Provide exports for Gephi, Maltego and Timesketch and document the Python API and automated workflows.
+  - Acceptance — a reference dataset passes through an automated workflow and imports into the target tools. Streaming works without loading the whole input file into memory.
+
+### Requirements for stages 12–23
+
+- Maintain Russian and English, CLI and JSON schema compatibility, and Python/JavaScript parity where technically feasible.
+- Process data locally without mandatory network access. Retain full data by default and support explicit redaction.
+- Separate observations, calculations and hypotheses. Update the knowledge base when new interpretations are confirmed.
+- For each implemented stage, add regression tests and update VERSION, CHANGELOG, TODO and documentation. Publish a separate commit and tag, push to GitHub and verify publication.
+
 ## 1.1.0 — Privacy and release checks
 
 ### Reports
