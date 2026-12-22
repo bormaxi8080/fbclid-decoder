@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.24.0] — 2026-12-22
+
+- Export and profile merging now have separate Alt+PageUp and Alt+PageDown steps for table fields, report fields and ZIP formats. Both modes inherit your existing steps.
+
 ## [2.23.0] — 2026-12-22
 
 - Set and save separate Alt+PageUp and Alt+PageDown steps for table fields, report fields and ZIP formats. Table and report fields inherit the previous field step. The ZIP step stays unchanged.
@@ -265,7 +269,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.23.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.24.0...main
+[2.24.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.23.0...v2.24.0
 [2.23.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.22.0...v2.23.0
 [2.22.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.21.0...v2.22.0
 [2.21.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.20.0...v2.21.0

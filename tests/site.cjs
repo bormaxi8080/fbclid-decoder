@@ -431,12 +431,13 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   }
   assert.equal(page.url(),initial);
   assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
-  const stepKey='fbclid-decoder:page-step:v2:tableFields';
-  const reportStepKey='fbclid-decoder:page-step:v2:reportFields';
-  const zipStepKey='fbclid-decoder:page-step:v2:zipFormats';
+  const stepKey='fbclid-decoder:page-step:v3:export:fields';
+  const reportStepKey='fbclid-decoder:page-step:v3:export:reportFields';
+  const zipStepKey='fbclid-decoder:page-step:v3:export:zipFormats';
+  const mergeZipKey='fbclid-decoder:page-step:v3:merge:zipFormats';
   const storedKeys=()=>page.evaluate(()=>Object.keys(localStorage).concat(Object.keys(sessionStorage)));
   const customStep=width===1280 && scale===100;
-  assert.deepEqual((await storedKeys()).sort(),customStep?[reportStepKey,stepKey]:[]);
+  assert.deepEqual((await storedKeys()).sort(),customStep?[stepKey,reportStepKey]:[]);
   await page.locator('#profiles').evaluate(el=>el.open=true);
   await page.selectOption('#format','csv');
   await page.click('#example');
@@ -527,10 +528,11 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     await pdfRow.locator('[data-move="down"]').click();
   }
   const mergeStep='#transferChoices .mergeItems:not([hidden]) .pageStep';
+  assert.equal(await page.inputValue(mergeStep),'5');
   await page.selectOption(mergeStep,'1');
   assert.equal(await page.inputValue('#choices .pageStep'),customStep?'3':'5');
   assert.equal(await page.inputValue('#reportChoices .pageStep'),customStep?'2':'5');
-  assert.equal(await page.inputValue('#zipChoices .pageStep'),'1');
+  assert.equal(await page.inputValue('#zipChoices .pageStep'),'5');
   await page.focus(pdfItem);
   await page.keyboard.press('Alt+PageUp');
   assert.ok(await pdfRow.locator('[data-move="up"]').isDisabled());
@@ -561,26 +563,29 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.equal(await page.textContent('#zipTypes'),'PDF, PNG');
   page.once('dialog',dialog=>dialog.accept());
   await page.click('#deleteLocal');
-  assert.deepEqual((await storedKeys()).sort(),customStep?[reportStepKey,stepKey,zipStepKey]:[zipStepKey]);
+  assert.deepEqual((await storedKeys()).sort(),customStep?[stepKey,reportStepKey,mergeZipKey]:[mergeZipKey]);
   await page.reload();
   assert.equal(await page.inputValue('#choices .pageStep'),customStep?'3':'5');
   assert.equal(await page.inputValue('#reportChoices .pageStep'),customStep?'2':'5');
-  assert.equal(await page.inputValue('#zipChoices .pageStep'),'1');
+  assert.equal(await page.inputValue('#zipChoices .pageStep'),'5');
   await page.click('#example');
   await page.locator('#zipFormats').evaluate(el=>el.open=true);
   await page.click('#allZip');
+  await page.selectOption('#zipChoices .pageStep','4');
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),zipStepKey),'4');
   await page.selectOption('#zipChoices .pageStep','5');
-  assert.deepEqual((await storedKeys()).sort(),customStep?[reportStepKey,stepKey]:[]);
+  assert.deepEqual((await storedKeys()).sort(),customStep?[stepKey,reportStepKey,mergeZipKey]:[mergeZipKey]);
   if(customStep) {
     await page.selectOption('#layout','custom');
     await page.click('#allColumns');
     await page.selectOption('#choices .pageStep','5');
-    assert.deepEqual(await storedKeys(),[reportStepKey]);
+    assert.deepEqual((await storedKeys()).sort(),[reportStepKey,mergeZipKey]);
     await page.check('#redact');
     await page.locator('#reportFields').evaluate(el=>el.open=true);
     await page.selectOption('#reportChoices .pageStep','5');
   }
-  assert.deepEqual(await storedKeys(),[]);
+  assert.deepEqual(await storedKeys(),[mergeZipKey]);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),mergeZipKey),'1');
   assert.deepEqual(errors,[]);
   await ctx.close();
 }

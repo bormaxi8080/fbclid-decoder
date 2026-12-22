@@ -90,7 +90,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.23.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.24.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -191,7 +191,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.23.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.24.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -585,6 +585,8 @@ const messages = {
   resetOrder:['Reset order','Сбросить порядок'],
   dragItem:['Drag to reorder','Перетащить для смены порядка'],
   stepTemporary:['Could not save the step. It applies only to this page until reload.','Не удалось сохранить шаг. Он действует только до перезагрузки страницы.'],
+  exportStepMode:['Export','Экспорт'],
+  mergeStepMode:['Profile merge','Объединение профилей'],
   fieldStep:['Alt+PageUp / Alt+PageDown step for table fields','Шаг Alt+PageUp / Alt+PageDown для полей таблиц'],
   reportStep:['Alt+PageUp / Alt+PageDown step for report fields','Шаг Alt+PageUp / Alt+PageDown для полей отчётов'],
   zipStep:['Alt+PageUp / Alt+PageDown step for ZIP formats','Шаг Alt+PageUp / Alt+PageDown для форматов ZIP'],
@@ -690,7 +692,7 @@ function moved(keys,index,target) {
   next.splice(target,0,keys[index]);
   return next;
 }
-// Export and merge controls share preferences, independently of saved profiles.
+// Older versions shared each list step across export and profile merges.
 const stepStorageKey='fbclid-decoder:page-step:v2:';
 const legacyStepKey='fbclid-decoder:page-step:v1';
 const sharedFieldsKey=stepStorageKey+'fields';
@@ -704,72 +706,80 @@ function validStep(value) {
   const n=Number(value);
   return Number.isInteger(n) && n>=1 && n<=maxStep && String(n)===value;
 }
-function storedStep(group) {
+const stepModes=['export','merge'];
+const preferenceKey=(mode,group)=>'fbclid-decoder:page-step:v3:'+mode+':'+group;
+function inheritedStep(group) {
   const value=localStorage.getItem(stepKeys[group]) ??
     (group==='zipFormats'?null:localStorage.getItem(sharedFieldsKey)) ??
     localStorage.getItem(legacyStepKey);
   return validStep(value)?Number(value):defaultStep;
 }
-function readPageStep(group) {
+function readPageStep(group,mode) {
   try {
-    return storedStep(group);
+    const value=localStorage.getItem(preferenceKey(mode,group));
+    if(value===null) return inheritedStep(group);
+    return validStep(value)?Number(value):defaultStep;
   } catch {
     return defaultStep; // Storage may be blocked, including for standalone files.
   }
 }
-function savePageStep(group,step) {
+function savePageStep(group,mode,step) {
   try {
-    // Copy inherited values before removing a shared key, including on reset.
-    const legacy=localStorage.getItem(legacyStepKey)!==null;
-    const shared=localStorage.getItem(sharedFieldsKey)!==null;
-    if(legacy || shared) {
-      for(const [other,key] of Object.entries(stepKeys)) {
-        if(other===group || localStorage.getItem(key)!==null) continue;
-        const inherited=storedStep(other);
-        if(inherited!==defaultStep) localStorage.setItem(key,String(inherited));
+    const target=preferenceKey(mode,group);
+    // Preserve all inherited values before retiring old keys, even on reset.
+    const oldKeys=[legacyStepKey,sharedFieldsKey,...Object.values(stepKeys)]
+      .filter(key=>localStorage.getItem(key)!==null);
+    if(oldKeys.length) {
+      for(const list of Object.keys(stepKeys)) {
+        const inherited=inheritedStep(list);
+        if(inherited===defaultStep) continue;
+        for(const context of stepModes) {
+          const key=preferenceKey(context,list);
+          if(key!==target && localStorage.getItem(key)===null) localStorage.setItem(key,String(inherited));
+        }
       }
     }
-    if(step!==defaultStep) localStorage.setItem(stepKeys[group],String(step));
-    if(legacy) localStorage.removeItem(legacyStepKey);
-    if(shared) localStorage.removeItem(sharedFieldsKey);
-    if(step===defaultStep) localStorage.removeItem(stepKeys[group]);
+    if(step!==defaultStep) localStorage.setItem(target,String(step));
+    for(const key of oldKeys) localStorage.removeItem(key);
+    if(step===defaultStep) localStorage.removeItem(target);
     return true;
   } catch {
     return false;
   }
 }
-const pageSteps={
-  fields:{value:readPageStep('fields'),saved:true,label:'fieldStep'},
-  reportFields:{value:readPageStep('reportFields'),saved:true,label:'reportStep'},
-  zipFormats:{value:readPageStep('zipFormats'),saved:true,label:'zipStep'}
-};
-function orderHint(parent,group) {
-  const preference=pageSteps[group];
+const pageSteps=Object.fromEntries(stepModes.map(mode=>[mode,{
+  fields:{value:readPageStep('fields',mode),saved:true,label:'fieldStep'},
+  reportFields:{value:readPageStep('reportFields',mode),saved:true,label:'reportStep'},
+  zipFormats:{value:readPageStep('zipFormats',mode),saved:true,label:'zipStep'}
+}]));
+function orderHint(parent,group,mode) {
+  const preference=pageSteps[mode][group];
+  const scope=mode+'-'+group;
   const hint=el('small',null,parent);
   const help=el('span',null,hint);
   const label=el('label',null,hint);
   const caption=el('span',null,label);
   const select=el('select',null,label);
   select.className='pageStep';
-  select.dataset.stepGroup=group;
+  select.dataset.stepGroup=scope;
   select.autocomplete='off';
   const note=el('span',null,hint);
   note.className='stepNotice';
-  note.dataset.stepGroup=group;
+  note.dataset.stepGroup=scope;
   note.setAttribute('role','status');
   for(let n=1;n<=maxStep;n++) el('option',String(n),select).value=String(n);
   select.onchange=()=>{
     if(!validStep(select.value)) return sync();
     preference.value=Number(select.value);
-    preference.saved=savePageStep(group,preference.value);
-    for(const other of document.querySelectorAll('select.pageStep[data-step-group="'+group+'"]'))
+    preference.saved=savePageStep(group,mode,preference.value);
+    for(const other of document.querySelectorAll('select.pageStep[data-step-group="'+scope+'"]'))
       other.value=select.value;
-    for(const status of document.querySelectorAll('.stepNotice[data-step-group="'+group+'"]'))
+    for(const status of document.querySelectorAll('.stepNotice[data-step-group="'+scope+'"]'))
       status.textContent=preference.saved?'':tr('stepTemporary');
   };
   function sync() {
     help.textContent=tr('dragHint');
-    caption.textContent=tr(preference.label);
+    caption.textContent=tr(mode==='export'?'exportStepMode':'mergeStepMode')+' · '+tr(preference.label);
     note.textContent=preference.saved?'':tr('stepTemporary');
     select.value=String(preference.value);
   }
@@ -892,7 +902,7 @@ function bindSelectionHistory(scope,history,undo,redo,current,apply) {
 }
 function fieldControls(container,fields,onchange,list) {
   const controls=new Map();
-  const {hint,sync:syncHint,jumps}=orderHint(container,list);
+  const {hint,sync:syncHint,jumps}=orderHint(container,list,'export');
   let keys=[];
   const rows=()=>keys.map(key=>controls.get(key).row);
   const reset=$('resetOrder-'+list);
@@ -1750,7 +1760,7 @@ function mergeItems(line,key,label,saved,incoming,state,onchange) {
   const group=el('fieldset',null,line);
   group.className='mergeItems';
   const legend=el('legend',null,group);
-  const {hint,sync:syncHint,jumps}=orderHint(null,key);
+  const {hint,sync:syncHint,jumps}=orderHint(null,key,'merge');
   const items=[...new Set([...saved,...incoming])];
   const fields=key==='zipFormats'?zipLabels:key==='reportFields'?summaryFields:fullFields;
   const toolbar=el('div',null,null);
