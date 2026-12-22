@@ -11,13 +11,17 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:.75rem 0}
 .filter-grid label {display:grid;gap:.35rem;min-width:0;margin:0}
 .filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
-#columns,#reportFields,#zipFormats,#profiles,#unknownResearch,#knowledge,#timeSettings,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
+#columns,#reportFields,#zipFormats,#profiles,#correlations,#unknownResearch,#knowledge,#timeSettings,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
 .field-grid {display:grid;column-gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));max-height:24rem;overflow:auto;margin:.5rem 0;padding:.2rem}
 .field-grid>small {grid-column:1/-1;color:var(--os-muted,inherit);margin-bottom:.35rem}
 :is(.field-grid,.mergeItems)>small label span {min-width:0;overflow-wrap:anywhere}
-#knowledge,#unknownResearch {overflow-wrap:anywhere}
+#knowledge,#correlations,#unknownResearch {overflow-wrap:anywhere}
 #unknownResearch code {display:block;white-space:normal;max-height:12rem;overflow:auto;padding:.5rem 0}
+#correlationResults .correlationCounts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.4rem 1rem}
+#correlations details {margin:.65rem 0}
+#correlations ul {padding-inline-start:1.35rem;max-height:22rem;overflow:auto}
+#correlations li {margin:.5rem 0}
 #unknownResearch details {margin:.7rem 0}
 #knowledge details {margin:.7rem 0}
 #knowledge ul {padding-inline-start:1.25rem}
@@ -115,7 +119,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.40.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.41.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -254,7 +258,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.40.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.41.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -337,6 +341,12 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="В PDF можно выделять, копировать и искать текст.">You can select, copy and search text in the PDF.</small>
 <span id="pageStatus" role="status"></span>
 </div>
+<details id="correlations" hidden>
+<summary id="correlationTitle"></summary>
+<div id="correlationResults"></div>
+<p id="correlationPrivacy" class="warn"></p>
+<button type="button" id="correlationSave"></button>
+</details>
 <details id="unknownResearch" hidden>
 <summary id="unknownTitle"></summary>
 <p id="unknownNote"></p>
@@ -664,6 +674,92 @@ function repeatedBlocks(hex) {
     start=next;
   }
   return runs;
+}
+function withoutFbclid(url) {
+  const hash=url.indexOf('#'),fragment=hash<0?'':url.slice(hash);
+  const before=hash<0?url:url.slice(0,hash),query=before.indexOf('?');
+  const kept=before.slice(query+1).split('&').filter(part=>{
+    try { return decodeURIComponent(part.split('=',1)[0])!=='fbclid' }
+    catch { return true }
+  });
+  return before.slice(0,query)+(kept.length?'?'+kept.join('&'):'')+fragment;
+}
+const pairLimit=1000;
+function timeIntersections(windows,redacted) {
+  const utc=stamp=>new Date(stamp*1000).toISOString().replace('.000Z','Z');
+  const ends=[...windows].sort((a,b)=>a.end-b.end),active=new Map(),pairs=[];
+  let count=0,expired=0;
+  for(const {start,end,pos} of windows.sort((a,b)=>a.start-b.start)) {
+    while(ends[expired].end<start) active.delete(ends[expired++].pos);
+    count+=active.size;
+    if(!redacted && pairs.length<pairLimit) {
+      for(const [left,finish] of active) {
+        pairs.push({left,right:pos,start_utc:utc(start),end_utc:utc(Math.min(end,finish))});
+        if(pairs.length===pairLimit) break;
+      }
+    }
+    active.set(pos,end);
+  }
+  return {count,pairs};
+}
+function correlate(report,redacted,version) {
+  const buckets=new Map(['url','destination','token','brid','adid','app_id'].map(key=>[key,new Map()]));
+  const summary={rows:0,tokens:0,partial:0},windows=[],groups=[];
+  function add(kind,value,pos) {
+    const bucket=buckets.get(kind);
+    if(!bucket.has(value)) bucket.set(value,[]);
+    const locations=bucket.get(value);
+    if(locations.at(-1)!==pos) locations.push(pos);
+  }
+  for(const record of report.records||[report]) {
+    const row=String(record.row??1);
+    if(record.results.every(item=>item.error)) continue;
+    summary.rows++;
+    if(record.url && !record.results.some(item=>item.error)) {
+      add('url',record.url,row);
+      add('destination',withoutFbclid(record.url),row);
+    }
+    record.results.forEach((item,index)=>{
+      if(item.error) return;
+      const pos=row+'/'+(item.token_index??index+1),times=[];
+      summary.tokens++;
+      if(!item.structure_valid) summary.partial++;
+      add('token',item.token,pos);
+      for(const field of item.fields) {
+        const value=field.value;
+        if(field.type==='timestamp') times.push(value.unix);
+        else if(field.name==='brid' && value) add('brid',field.hex.slice(10),pos);
+        else if(field.name==='adid' && value!=='0') add('adid',value,pos);
+        else if(field.type==='map') {
+          for(const entry of value) {
+            if(entry.key==='app_id' && /^[0-9]+$/.test(entry.value) && /[1-9]/.test(entry.value))
+              add('app_id',entry.value,pos);
+          }
+        }
+      }
+      if(times.length) windows.push({start:Math.min(...times),end:Math.max(...times),pos});
+    });
+  }
+  for(const [kind,bucket] of buckets) {
+    summary[kind]=0;
+    for(const [value,locations] of bucket) {
+      if(locations.length<2) continue;
+      summary[kind]++;
+      if(redacted) continue;
+      const group={kind,value,count:locations.length,locations};
+      if(kind==='brid') {
+        group.value_hex=value;
+        group.value=display(Uint8Array.from(value.match(/../g),byte=>parseInt(byte,16)));
+      }
+      groups.push(group);
+    }
+  }
+  summary.timed=windows.length;
+  const {count,pairs}=timeIntersections(windows,redacted);
+  summary.overlaps=count;
+  const result={schema:'fbclid-correlations-v1',version,redacted,summary};
+  if(!redacted) Object.assign(result,{groups,overlaps:pairs,truncated:count>pairLimit});
+  return result;
 }
 function compareRemainders(report,redacted,version) {
   const groups=new Map();
@@ -1579,6 +1675,7 @@ function selectedFields() {
 function syncColumns(refreshPages=false) {
   unknownPrivacy();
   const safe=redacting();
+  $('correlationPrivacy').textContent=correlationLabel(safe?'safe':'raw');
   $('confidential').hidden=safe;
   $('reportFields').hidden=!safe;
   $('standardLabel').textContent=tr(safe?'standardLabel':'fullLabel');
@@ -1704,6 +1801,7 @@ function reset() {
   $('out').replaceChildren();
   current=null;
   renderUnknown();
+  renderCorrelations();
   detailSheets=null;
   decoded=null;
   $('filters').hidden=!profileFilters;
@@ -1918,6 +2016,72 @@ function matchesResult(item,result,platform,format) {
     default: return true;
   }
 }
+const correlationText={
+  title: ["Link correlations", "Связи между ссылками"],
+  rows: ["Rows with decoded tokens", "Строк с разобранными токенами"],
+  tokens: ["Decoded tokens", "Разобрано токенов"],
+  partial: ["Including partial parses", "Из них разобрано частично"],
+  url: ["Exact URL duplicates", "Точные дубликаты URL"],
+  destination: ["Same URL without fbclid", "Совпадения URL без fbclid"],
+  token: ["Exact token duplicates", "Точные дубликаты токенов"],
+  brid: ["Shared brid", "Совпадения brid"],
+  adid: ["Shared adid", "Совпадения adid"],
+  app_id: ["Shared app_id", "Совпадения app_id"],
+  timed: ["Tokens with timestamps", "Токенов с метками времени"],
+  overlaps: ["Overlapping pairs", "Пересекающихся пар"],
+  note: ["Counts represent groups of matching values and pairs of overlapping UTC ranges. A range spans the earliest and latest timestamps, including endpoints. A shared app_id can be common to many users. Matches do not identify a person, account or device.", "Счётчики показывают группы совпадающих значений и пары пересекающихся интервалов UTC. Интервал охватывает время от первой до последней метки включительно. Один app_id может встречаться у многих пользователей. Совпадения не устанавливают личность, аккаунт или устройство."],
+  positions: ["URL groups list rows. Other groups use row/token numbers, starting at 1.", "Для URL указаны строки, для остальных групп — номера строки/токена с единицы."],
+  none: ["No matches in the selected data.", "В выбранных данных совпадений нет."],
+  limit: ["Only the first 1,000 pairs are listed. The count includes all pairs.", "Приведены первые 1 000 пар. Счётчик учитывает все пары."],
+  safe: ["Redacted JSON contains aggregate counts only.", "В обезличенном JSON остаются только общие счётчики."],
+  raw: ["Full correlation reports can contain sensitive URLs, tokens, identifiers and times.", "Полный отчёт о связях может содержать конфиденциальные ссылки, токены, идентификаторы и даты."],
+  save: ["Download correlations as JSON", "Скачать связи в JSON"],
+};
+const correlationLabel=key=>correlationText[key][$('language').value==='ru'?1:0];
+function renderCorrelations() {
+  const panel=$('correlations'),body=$('correlationResults'),label=correlationLabel;
+  body.replaceChildren();
+  panel.hidden=!current;
+  if(!current) return;
+  $('correlationTitle').textContent=label('title');
+  $('correlationSave').textContent=label('save');
+  if(!panel.open) return;
+  const data=correlate(current,screenMode(),$('exports').dataset.version);
+  const counts=Object.entries(data.summary);
+  el('p',label('note'),body);
+  const grid=el('div',null,body);
+  grid.className='correlationCounts';
+  for(const [key,n] of counts) el(n?'strong':'span',label(key)+': '+n,grid);
+  if(data.redacted) return;
+  if(!data.groups.length && !data.overlaps.length) {el('p',label('none'),body);return}
+  el('p',label('positions'),body);
+  function section(key) {
+    const block=el('details',null,body);
+    el('summary',label(key)+' · '+data.summary[key],block);
+    return el('ul',null,block);
+  }
+  let previous,list;
+  for(const group of data.groups) {
+    if(previous!==group.kind) list=section(group.kind);
+    previous=group.kind;
+    const value=group.value+(group.value_hex?' (HEX '+group.value_hex+')':'');
+    el('li',value+' × '+group.count+' · '+group.locations.join(', '),list);
+  }
+  if(data.overlaps.length) {
+    list=section('overlaps');
+    for(const pair of data.overlaps)
+      el('li',pair.left+' ↔ '+pair.right+' · '+pair.start_utc+' – '+pair.end_utc,list);
+    if(data.truncated) el('p',label('limit'),body).className='warn';
+  }
+}
+$('correlations').ontoggle=renderCorrelations;
+$('correlationSave').onclick=()=>{
+  if(!current) return;
+  const safe=redacting();
+  if(!safe && !confirm(tr('confirm'))) return;
+  const data=correlate(current,safe,$('exports').dataset.version);
+  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'fbclid-correlations.json');
+};
 const unknownText={
   title: ["Unknown fields · experimental", "Неизвестные поля · экспериментальный анализ"],
   note: ["Each sample starts at the first unknown four-byte tag. The remaining bytes may include other fields or a trailer. Matches do not establish meaning.", "Образец начинается с первой неизвестной четырёхбайтной метки. Остаток может включать другие поля или завершающий блок. Совпадения не устанавливают смысл данных."],
@@ -2016,6 +2180,7 @@ function applyFilters(page=0) {
   } else if(current.records) showRecords(current.records,$('out'));
   else inspectReport(current,$('out'));
   renderUnknown();
+  renderCorrelations();
   syncColumns();
   updatePngPages(page,count);
 }

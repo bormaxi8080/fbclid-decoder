@@ -16,7 +16,7 @@ Order of work — 1 + 11 → 2 → 3 → 5 → 4 → 6 → 7 → 8 → 9 → 10.
 - [x] 4. P1 — Compare unknown byte ranges by offset, bytes and frequency. Export experimental JSON without guessing meanings.
 - [x] 5. P1 — Version a shared offline RU/EN registry of fields, formats, platforms, apps and times with sources, evidence, sensitivity and review dates.
 - [x] 6. P1 — Recheck 17 app IDs and expand coverage. Separate app metadata from token platform and avoid device attribution.
-- [ ] 7. P1 — Group duplicates, URLs, overlapping time ranges and shared brid, adid or app_id values without inferring identities.
+- [x] 7. P1 — Group duplicates, URLs, overlapping time ranges and shared brid, adid or app_id values without inferring identities.
 - [ ] 8. P1 — Prioritize anomalies in sizes, times, combinations, versions and AEM without claiming tampering.
 - [ ] 9. P2 — Extract URL context offline from text, nested redirects, HTML, encoded values and UTM. Preserve original and normalized inputs.
 - [ ] 10. P2 — Add reproducible DFIR packages with hashes, provenance, metadata and transformation logs.
@@ -158,3 +158,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.38.0 — Embed the shared bilingual knowledge base v1.0.0 in both standalone decoders. Browse it offline in the web view or with --knowledge-base and optional --json. Verify registry consistency before release.
 - [x] 2.39.0 — Compare unknown byte remainders in filtered web and CLI results (--inspect-unknown). Show offsets, frequencies, exact duplicates, shared ranges and consecutive patterns. Export separate experimental JSON with optional redaction.
 - [x] 2.40.0 — Verify all 17 original application IDs against Meta Graph API and add five entries in registry v1.1.0. Check the dated snapshot offline and show token platform separately from registered application names.
+- [x] 2.41.0 — Find duplicate links and tokens, shared brid, adid and app_id values and overlapping UTC ranges in the web view and CLI (--correlate). Add filtered JSON downloads and redacted aggregate counts.

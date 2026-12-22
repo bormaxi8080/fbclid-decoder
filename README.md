@@ -235,6 +235,25 @@ Each token has its own timeline, including readable timestamps from partial data
 
 With `--redacted`, the timeline contains only event and flagged-event counts. Existing export formats and default CLI output are unchanged.
 
+### Link correlations
+
+Decode several links and open **Link correlations**. The panel and its separate JSON download use the current filters. Screen privacy hides details. Export redaction limits the file to summary counts and schema metadata. Full reports may contain original URLs, tokens, IDs and UTC times.
+
+```bash
+python3 fbclid_decoder_en.py --input urls.txt --correlate
+python3 fbclid_decoder_en.py --input urls.csv --correlate --json -o correlations.json
+python3 fbclid_decoder_en.py --input urls.txt --platform instagram --correlate --redacted --json
+```
+
+Use one URL with multiple tokens or a TXT/CSV batch. This separate text or JSON mode (`fbclid-correlations-v1`) leaves ordinary exports unchanged. A partial parse or input error still yields exit code 2. Errors are excluded, while readable fields from partial parses are included.
+
+- Counts for URLs, tokens and IDs are numbers of distinct repeated values. Locations are one-based rows for URLs and `row/token` for other matches. Blank TXT lines are skipped. The same value within one token counts once.
+- Compare trimmed URLs exactly, then again after removing only `fbclid` query parameters. Other parameters, order, spelling and fragments are preserved. Exact duplicates also count in the second comparison. URL groups omit rows containing errors or filtered-out tokens.
+- Compare decoded query token strings exactly. Compare nonempty `brid` by bytes, nonzero `adid` and nonzero decimal `app_id` as strings. A common app can appear across many unrelated links.
+- Each token with timestamps contributes a closed UTC interval from its earliest to latest timestamp. A single time is a point. Touching endpoints and duplicates count. The total includes all intersecting pairs. The first 1,000 are listed in start order with ties in input order. `truncated` indicates omitted pairs.
+
+These ranges do not imply continuous activity. Matches cannot establish a shared identity, account or device.
+
 ### Unknown fields and byte comparison
 
 After decoding, expand **Unknown fields** to inspect the filtered results. Use the separate experimental JSON download for this analysis. The screen privacy switch hides bytes and positions. Export redaction limits the download to aggregate counts and schema metadata. Full reports contain potentially sensitive raw bytes even though source URLs are omitted.

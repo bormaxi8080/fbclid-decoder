@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.41.0] — 2026-12-22
+
+- Добавлен поиск дубликатов ссылок и токенов, совпадений brid, adid и app_id и пересечений интервалов UTC в веб-интерфейсе и CLI (--correlate). Доступны отдельный JSON с учётом фильтров и обезличенная сводка.
+
 ## [2.40.0] — 2026-12-22
 
 - Все 17 исходных ID приложений сверены с Graph API Meta. В базу v1.1.0 добавлено пять записей. Снимок проверяется локально. Платформа токена показана отдельно от зарегистрированных названий приложений.
@@ -337,7 +341,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.40.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.41.0...main
+[2.41.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.40.0...v2.41.0
 [2.40.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.38.0...v2.39.0
 [2.38.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.37.0...v2.38.0

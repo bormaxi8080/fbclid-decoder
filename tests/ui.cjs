@@ -517,6 +517,53 @@ if(process.argv.includes('--parity')) {
   process.stdout.write(JSON.stringify(reports));
 }
 
+// Filtered link correlations, full download consent and screen privacy.
+{
+  const prev=context.confirm,save=run('download');
+  get('clear').onclick();
+  get('language').value='en';
+  get('redact').checked=false;
+  const line=sample+'&other=private-correlation';
+  get('url').value=line+'\n'+line;
+  get('decode').onclick();
+  const panel=get('correlations');
+  panel.open=true;
+  panel.ontoggle();
+  const body=()=>JSON.stringify(get('correlationResults'));
+  assert.match(body(),/Exact URL duplicates: 1/);
+  assert.match(body(),/Overlapping pairs: 1/);
+  assert.match(body(),/private-correlation/);
+  get('language').value='ru';
+  get('language').onchange();
+  assert.match(body(),/Точные дубликаты токенов: 1/);
+  get('filterPlatform').value='Instagram';
+  get('filterPlatform').onchange();
+  assert.ok(panel.hidden);
+  assert.doesNotMatch(body(),/private-correlation/);
+  get('resetFilters').onclick();
+  context.Blob=class {constructor(parts){this.data=JSON.parse(parts[0])}};
+  run('download=blob=>globalThis.linksReport=blob.data');
+  context.confirm=()=>false;
+  get('correlationSave').onclick();
+  assert.equal(context.linksReport,undefined);
+  context.confirm=()=>true;
+  get('correlationSave').onclick();
+  assert.equal(context.linksReport.overlaps[0].right,'2/1');
+  get('redact').checked=true;
+  get('redact').onchange();
+  get('correlationSave').onclick();
+  assert.ok(context.linksReport.redacted && !context.linksReport.groups && !context.linksReport.overlaps);
+  screen(true);
+  assert.doesNotMatch(body(),/private-correlation|2024-|1\/1|fbclid=/);
+  assert.match(body(),/Пересекающихся пар: 1/);
+  get('clear').onclick();
+  screen(false);
+  assert.ok(panel.hidden);
+  panel.open=false;
+  context.confirm=prev;
+  context.download=save;
+  delete context.Blob;
+}
 // Independent experimental download follows filters and the two privacy controls.
 {
   const prev=context.confirm,save=run('download');
