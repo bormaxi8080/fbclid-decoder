@@ -463,6 +463,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
   await ctx.setOffline(false);
   await page.reload();
+  assert.ok(await page.isDisabled('#undoSteps') && await page.isDisabled('#redoSteps'));
   assert.equal(await page.inputValue('#choices .pageStep'),customStep?'3':'5');
   assert.equal(await page.inputValue('#reportChoices .pageStep'),customStep?'2':'5');
   assert.equal(await page.inputValue('#zipChoices .pageStep'),'5');
@@ -565,6 +566,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.click('#deleteLocal');
   assert.deepEqual((await storedKeys()).sort(),customStep?[stepKey,reportStepKey,mergeZipKey]:[mergeZipKey]);
   await page.reload();
+  assert.ok(await page.isDisabled('#undoSteps') && await page.isDisabled('#redoSteps'));
   assert.equal(await page.inputValue('#choices .pageStep'),customStep?'3':'5');
   assert.equal(await page.inputValue('#reportChoices .pageStep'),customStep?'2':'5');
   assert.equal(await page.inputValue('#zipChoices .pageStep'),'5');
@@ -608,6 +610,11 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.ok(await resetOne.nth(1).isDisabled());
   assert.match(await page.innerText('#stepStatus'),/Поля отчётов/);
   assert.equal((await storedKeys()).length,5);
+  await page.click('#undoSteps');
+  assert.deepEqual(await stepValues(),[6,7,8,9,10,11]);
+  assert.equal(await page.inputValue('#reportChoices .pageStep'),'7');
+  await page.click('#redoSteps');
+  assert.deepEqual(await stepValues(),[6,5,8,9,10,11]);
   await page.click('#resetExportSteps');
   assert.deepEqual(await stepValues(),[5,5,5,9,10,11]);
   assert.equal(await page.inputValue('#zipChoices .pageStep'),'5');
@@ -615,6 +622,11 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.ok(await page.isEnabled('#resetMergeSteps'));
   assert.match(await page.innerText('#stepStatus'),/экспорта/);
   assert.equal((await storedKeys()).length,3);
+  await panelSteps.first().focus();
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await stepValues(),[6,5,8,9,10,11]);
+  await page.keyboard.press('Control+Shift+z');
+  assert.deepEqual(await stepValues(),[5,5,5,9,10,11]);
   await panelSteps.first().selectOption('4');
   await page.selectOption('#language','en');
   await resetOne.last().click();
@@ -634,6 +646,13 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.ok(await page.locator('select.pageStep').evaluateAll(nodes=>nodes.every(n=>n.value==='5')));
   await page.selectOption('#language','en');
   assert.match(await page.innerText('#stepStatus'),/All six/);
+  await page.click('#undoSteps');
+  assert.deepEqual(await stepValues(),[4,5,5,5,5,5]);
+  assert.deepEqual(await storedKeys(),[stepKey]);
+  await panelSteps.last().selectOption('2');
+  assert.ok(await page.isDisabled('#redoSteps'));
+  await page.click('#resetSteps');
+  assert.deepEqual(await storedKeys(),[]);
   assert.deepEqual(errors,[]);
   await ctx.close();
 }

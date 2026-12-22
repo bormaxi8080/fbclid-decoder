@@ -126,3 +126,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.25.0 — Add a shared step settings panel. Test synchronization, reset, storage errors and both languages.
 - [x] 2.26.0 — Add separate export and merge resets. Test independent storage, inherited values, blocked storage and both languages.
 - [x] 2.27.0 — Add individual reset buttons for all six steps. Test independent storage, accessible names, synchronization and both languages.
+- [x] 2.28.0 — Track movement step edits and resets separately from list order. Test persistence, language changes, shortcuts and redo after undo.

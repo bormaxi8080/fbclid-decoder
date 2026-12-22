@@ -98,7 +98,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.27.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.28.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -130,6 +130,8 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 </fieldset>
 </div>
 <div class="selection">
+<button type="button" id="undoSteps" data-ru="Отменить" disabled>Undo</button>
+<button type="button" id="redoSteps" data-ru="Повторить" disabled>Redo</button>
 <button type="button" id="resetSteps" data-ru="Сбросить все шаги до 5">Reset all steps to 5</button>
 <small id="stepStatus" role="status"></small>
 </div>
@@ -217,7 +219,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.27.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.28.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -618,6 +620,8 @@ const messages = {
   stepZip:['ZIP formats','Форматы ZIP'],
   exportStepsReset:['All three export steps are set to 5.','Три шага экспорта сброшены до 5.'],
   mergeStepsReset:['All three profile merge steps are set to 5.','Три шага объединения профилей сброшены до 5.'],
+  stepsUndone:['Step change undone.','Изменение шага отменено.'],
+  stepsRedone:['Step change redone.','Изменение шага повторено.'],
   stepsReset:['All six steps are set to 5.','Все шесть шагов сброшены до 5.'],
   stepsUnsaved:['Some changes apply only until reload. Browser storage is unavailable.','Часть изменений действует только до перезагрузки. Хранилище браузера недоступно.'],
   stepTemporary:['Could not save the step. It applies only to this page until reload.','Не удалось сохранить шаг. Он действует только до перезагрузки страницы.'],
@@ -802,7 +806,7 @@ const pageSteps=Object.fromEntries(stepModes.map(mode=>[mode,{
 }]));
 const modeResets={export:$('resetExportSteps'),merge:$('resetMergeSteps')};
 const singleResets=[];
-let resetMessage=[];
+let stepMessage=[];
 function stepNames(mode,group) {
   return [mode+'StepMode',stepCaptions[group]];
 }
@@ -821,7 +825,7 @@ function syncStepPanel() {
     button.setAttribute('aria-label',button.title);
   }
   $('resetSteps').disabled=stepModes.every(mode=>modeResets[mode].disabled);
-  $('stepStatus').textContent=!saved?tr('stepsUnsaved'):resetMessage.map(tr).join(' · ');
+  $('stepStatus').textContent=!saved?tr('stepsUnsaved'):stepMessage.map(tr).join(' · ');
 }
 function setStep(group,mode,value,saved) {
   const preference=pageSteps[mode][group];
@@ -832,6 +836,28 @@ function setStep(group,mode,value,saved) {
     other.value=String(value);
   for(const status of document.querySelectorAll('.stepNotice[data-step-group="'+scope+'"]'))
     status.textContent=preference.saved?'':tr('stepTemporary');
+}
+// Only six numbers enter this page-local history. A reset is one edit.
+const stepSlots=stepModes.flatMap(mode=>Object.keys(stepKeys).map(group=>({mode,group})));
+const currentSteps=()=>stepSlots.map(({mode,group})=>pageSteps[mode][group].value);
+const stepHistory=bindSelectionHistory($('stepSettings'),selectionHistory(),$('undoSteps'),$('redoSteps'),
+  currentSteps,(values,direction)=>{
+    stepSlots.forEach(({mode,group},i)=>{
+      const value=values[i];
+      if(pageSteps[mode][group].value!==value)
+        setStep(group,mode,value,savePageStep(group,mode,value));
+    });
+    stepMessage=[direction==='undo'?'stepsUndone':'stepsRedone'];
+    syncStepPanel();
+  });
+function editSteps(message,apply) {
+  const before=currentSteps();
+  apply();
+  stepHistory.record(before);
+  stepMessage=message;
+  syncStepPanel();
+  if(message.length && !$('undoSteps').disabled && document.activeElement===document.body)
+    $('undoSteps').focus?.({preventScroll:true});
 }
 function stepSelect(parent,group,mode) {
   const preference=pageSteps[mode][group];
@@ -847,9 +873,7 @@ function stepSelect(parent,group,mode) {
       return;
     }
     const value=Number(select.value);
-    setStep(group,mode,value,savePageStep(group,mode,value));
-    resetMessage=[];
-    syncStepPanel();
+    editSteps([],()=>setStep(group,mode,value,savePageStep(group,mode,value)));
   };
   return select;
 }
@@ -869,27 +893,22 @@ for(const mode of stepModes) {
     button.className='resetStep';
     singleResets.push({button,mode,group});
     button.onclick=()=>{
-      setStep(group,mode,defaultStep,savePageStep(group,mode,defaultStep));
-      resetMessage=[...stepNames(mode,group),'stepResetDone'];
-      syncStepPanel();
+      editSteps([...stepNames(mode,group),'stepResetDone'],()=>
+        setStep(group,mode,defaultStep,savePageStep(group,mode,defaultStep)));
       if(button.disabled) select.focus?.({preventScroll:true});
     };
   }
-  modeResets[mode].onclick=()=>{
+  modeResets[mode].onclick=()=>editSteps([mode+'StepsReset'],()=>{
     // The single-step save path also preserves inherited settings in the other mode.
     for(const group of Object.keys(stepKeys))
       setStep(group,mode,defaultStep,savePageStep(group,mode,defaultStep));
-    resetMessage=[mode+'StepsReset'];
-    syncStepPanel();
-  };
+  });
 }
-$('resetSteps').onclick=()=>{
+$('resetSteps').onclick=()=>editSteps(['stepsReset'],()=>{
   const saved=clearStepStorage();
   for(const mode of stepModes)
     for(const group of Object.keys(stepKeys)) setStep(group,mode,defaultStep,saved);
-  resetMessage=['stepsReset'];
-  syncStepPanel();
-};
+});
 function orderHint(parent,group,mode) {
   const preference=pageSteps[mode][group];
   const hint=el('small',null,parent);
@@ -970,7 +989,7 @@ function orderActions(row,input,viewport,orderJumps,selectedRows,move) {
 function defaultOrder(fields,selected) {
   return Object.keys(fields).filter(key=>selected.includes(key));
 }
-// Only field/format keys belong in history. Profiles and report data stay outside it.
+// History contains field/format keys or numeric steps, never profiles or report data.
 function selectionHistory() {
   return {past:[],future:[]};
 }
@@ -985,7 +1004,8 @@ function bindSelectionHistory(scope,history,undo,redo,current,apply) {
     if(event.defaultPrevented || event.isComposing || cancelDrag || event.altKey ||
        event.ctrlKey===event.metaKey || (event.code!=='KeyZ' && !/^[zя]$/i.test(event.key))) return;
     const target=event.target;
-    if(target.isContentEditable || target.matches?.('textarea,select,input:not([type=checkbox])')) return;
+    if(target.isContentEditable || target.matches?.('textarea,input:not([type=checkbox])') ||
+       (target.matches?.('select') && scope!==$('stepSettings'))) return;
     const button=event.shiftKey?redo:undo;
     if(button.disabled) return;
     event.preventDefault();
@@ -995,10 +1015,10 @@ function bindSelectionHistory(scope,history,undo,redo,current,apply) {
     undo.disabled=!past.length;
     redo.disabled=!future.length;
   }
-  function update(next) {
+  function update(next,direction) {
     // A merge redraw removes focused controls. A history button may also become disabled.
     const focused=document.activeElement;
-    apply(next);
+    apply(next,direction);
     sync();
     if(scope.contains?.(focused) && !focused.disabled && !focused.hidden) focused.focus({preventScroll:true});
     else scope.focus?.({preventScroll:true});
@@ -1006,21 +1026,26 @@ function bindSelectionHistory(scope,history,undo,redo,current,apply) {
   function restore(from,to) {
     if(!from.length) return;
     to.push(current().slice());
-    update(from.pop());
+    update(from.pop(),from===past?'undo':'redo');
+  }
+  function record(before,after=current()) {
+    if(before.join()===after.join()) return false;
+    past.push(before.slice());
+    future.length=0;
+    sync();
+    return true;
   }
   undo.onclick=()=>restore(past,future);
   redo.onclick=()=>restore(future,past);
   sync();
   return {
+    record,
     clear() {
       past.length=future.length=0;
       sync();
     },
     change(next) {
-      if(current().join()===next.join()) return;
-      past.push(current().slice());
-      future.length=0;
-      update(next);
+      if(record(current(),next)) update(next);
     }
   };
 }
