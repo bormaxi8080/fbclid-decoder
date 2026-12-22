@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.35.0] — 2026-12-22
+
+- Согласованы предупреждения и проверка портов URL. Добавлены коды диагностики в полном веб-режиме и по флагу --diagnostics для одной ссылки в CLI. Выявляются повторы полей, отклонения Base64URL и противоречия завершающего блока.
+
 ## [2.34.1] — 2026-12-22
 
 - Добавлен синтетический набор для проверки результатов Python и веб-декодера по эталонным примерам.
@@ -313,7 +317,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.1...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.35.0...main
+[2.35.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.1...v2.35.0
 [2.34.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.0...v2.34.1
 [2.34.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.33.0...v2.34.0
 [2.33.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.32.0...v2.33.0

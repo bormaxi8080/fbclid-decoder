@@ -15,6 +15,21 @@ from fbclid_decoder_en import EXAMPLE, decode_url
 
 
 class CliTests(unittest.TestCase):
+    def test_diagnostic_output(self):
+        url = 'https://example.org/?fbclid=IwAQI'
+        for lang, phrase in [('ru', 'Неизвестная версия'), ('en', 'Unrecognized trailer version')]:
+            args = ['--lang', lang, url]
+            self.assertIn(phrase, self.run_cli(*args, '--diagnostics').stdout)
+            for mode in [[], ['--redacted']]:
+                baseline = self.run_cli(*args, '--json', *mode)
+                extra = self.run_cli(*args, '--json', '--diagnostics', *mode)
+                self.assertEqual(baseline.returncode, extra.returncode)
+                report = json.loads(extra.stdout)
+                self.assertEqual(report['results'][0].pop('diagnostic_codes'), ['unknown_version'])
+                self.assertEqual(report, json.loads(baseline.stdout))
+                if mode:
+                    self.assertNotIn('IwAQI', extra.stdout + extra.stderr)
+
     def run_cli(self, *arguments, stdin=''):
         return subprocess.run(
             [sys.executable, str(ROOT / 'fbclid_decoder_en.py'), *arguments],

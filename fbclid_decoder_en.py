@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 
-VERSION = '2.34.1'
+VERSION = '2.35.0'
 EPOCH = 1704140976
 TIMES = set('clck tdcp tdex tdsv tdsh omcp omex ftsh igrd aoex aosb sscp bocl igdl ioex'.split())
 TYPES = {**dict.fromkeys(TIMES, 'timestamp'), 'tsaf':'u32', 'adid':'u64', 'usrm':'u64', 'pdof':'u8', **dict.fromkeys(('brid','afdk','fdid'),'string'), **dict.fromkeys(('extn','srtc'),'map')}
@@ -41,6 +41,70 @@ def b64(s):
 
 def display(b):
     return b.decode('ascii') if all(32<=x<127 for x in b) else '0x'+b.hex()
+
+TRAILERS = {'Iw': {29: 44, 30: 46}, 'PA': {166: 44, 167: 46}}
+DIAGNOSTICS = {
+    'too_long': ('Token exceeds the length limit', 'Токен превышает допустимую длину'),
+    'unknown_header': ('Unrecognized token prefix', 'Неизвестный префикс токена'),
+    'invalid_base64url': ('Invalid Base64URL payload', 'Некорректная нагрузка Base64URL'),
+    'noncanonical_base64url': ('Nonzero unused Base64URL bits', 'Неиспользуемые биты Base64URL не равны нулю'),
+    'duplicate_field': ('Repeated field, all values retained', 'Поле повторяется, сохранены все значения'),
+    'unknown_field': ('Unrecognized field, remaining bytes retained', 'Неизвестное поле, остаток данных сохранён'),
+    'truncated_field': ('Incomplete field', 'Неполное поле'),
+    'missing_trailer': ('Missing trailer', 'Отсутствует завершающий блок'),
+    'truncated_trailer': ('Incomplete trailer', 'Неполный завершающий блок'),
+    'extra_bytes': ('Extra bytes after trailer', 'Лишние байты после завершающего блока'),
+    'platform_mismatch': ('Trailer version belongs to the other platform', 'Версия завершающего блока относится к другой платформе'),
+    'unknown_version': ('Unrecognized trailer version', 'Неизвестная версия завершающего блока'),
+    'invalid_aem': ('Invalid AEM encoding', 'Некорректное кодирование AEM'),
+    'noncanonical_aem': ('Nonzero unused AEM bits', 'Неиспользуемые биты AEM не равны нулю'),
+    'unusual_aem_length': ('Unexpected AEM length', 'Необычная длина AEM'),
+}
+
+
+def noncanonical(encoded):
+    # Only called after alphabet and length validation.
+    mask = {2: 15, 3: 3}.get(len(encoded) % 4, 0)
+    return bool('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.index(encoded[-1]) & mask)
+
+
+def diagnostic_codes(item):
+    token = item['token']
+    if 'error' in item:
+        if len(token) > 65536:
+            return ['too_long']
+        return ['invalid_base64url' if token[:2] in TRAILERS else 'unknown_header']
+    codes = []
+    if noncanonical(token[2:].partition('_aem_')[0]):
+        codes.append('noncanonical_base64url')
+    names = [f['name'].lower() for f in item['fields']]
+    if len(set(names)) != len(names):
+        codes.append('duplicate_field')
+    tail = bytes.fromhex(item['trailer']['hex'])
+    if not tail:
+        codes.append('missing_trailer')
+    elif tail[0] != 1:
+        codes.append('truncated_field' if item['warnings'][0] == 'Truncated field' else 'unknown_field')
+    elif len(tail) == 1:
+        codes.append('truncated_trailer')
+    else:
+        size = TRAILERS[item['header']].get(tail[1])
+        if size is None:
+            known = any(tail[1] in versions for versions in TRAILERS.values())
+            codes.append('platform_mismatch' if known else 'unknown_version')
+        elif len(tail) != size:
+            codes.append('truncated_trailer' if len(tail) < size else 'extra_bytes')
+    aem = item['aem']
+    if aem is not None:
+        if 'length' not in aem:
+            codes.append('invalid_aem')
+        else:
+            if noncanonical(aem['token']):
+                codes.append('noncanonical_aem')
+            if aem['length'] not in (16, 66):
+                codes.append('unusual_aem_length')
+    return codes
+
 
 def decode_token(token):
     if len(token)>65536: raise ValueError('Token too long')
@@ -56,8 +120,12 @@ def decode_token(token):
     while pos<len(data) and data[pos]!=1:
         start=pos
         try:
-            name=take(4).decode('ascii'); kind=TYPES.get(name.lower()) if name.lower() in TIMES else TYPES.get(name)
-            if kind is None: raise ValueError('Unknown field: '+repr(name))
+            raw = take(4)
+            name = display(raw)
+            kind=TYPES.get(name.lower()) if name.lower() in TIMES else TYPES.get(name)
+            if kind is None:
+                label = repr(name) if len(name) == 4 and name.isalnum() else '0x' + raw.hex()
+                raise ValueError('Unknown field: ' + label)
             if kind=='map':
                 value=[]
                 while True:
@@ -75,7 +143,7 @@ def decode_token(token):
             fields.append({'name':name,'type':kind,'offset':start,'value':value,'hex':data[start:pos].hex()})
         except (ValueError, UnicodeError) as exc:
             pos=start; warnings.append(str(exc)); break
-    tail=data[pos:]; versions={ 'Iw':{29:44,30:46}, 'PA':{166:44,167:46}}[header]
+    tail=data[pos:]; versions=TRAILERS[header]
     valid=len(tail)>=2 and tail[0]==1 and versions.get(tail[1])==len(tail) and not warnings
     if not valid: warnings.append('Unknown or truncated trailer; partial results only')
     if sep:
@@ -86,7 +154,13 @@ def decode_token(token):
     return {'token':token,'platform':'Facebook' if header=='Iw' else 'Instagram','header':header,'format':('modern' if fields else 'legacy') if valid else 'unknown/partial','epoch':EPOCH,'fields':fields,'payload_hex':data.hex(),'trailer':{'offset':pos,'length':len(tail),'hex':tail.hex(),'version':tail[1] if valid else None},'aem':aem,'structure_valid':valid,'authenticity_verified':False,'warnings':warnings}
 
 def decode_url(url):
-    p=urlsplit(url.strip())
+    try:
+        p = urlsplit(url.strip())
+        _ = p.port  # urlsplit validates the range on access.
+    except ValueError:
+        raise ValueError('Expected a full HTTP(S) URL') from None
+    if re.search(r'[\s\\]', p.netloc):
+        raise ValueError('Expected a full HTTP(S) URL')
     if p.scheme not in ('http','https') or not p.hostname: raise ValueError('Expected a full HTTP(S) URL')
     tokens=parse_qs(p.query,keep_blank_values=True).get('fbclid',[])
     if not tokens: raise ValueError('No fbclid query parameter')
@@ -543,7 +617,13 @@ def human_report(result, ru):
     for record in result['results']:
         lines.append('\n--- FBCLID ---')
         for key, value in record.items():
-            if key == 'fields':
+            if key == 'diagnostic_codes':
+                lines.append(('Диагностика' if ru else 'Diagnostics') + ':')
+                for code in value:
+                    lines.append(f'  {code} — {DIAGNOSTICS[code][ru]}')
+                if not value:
+                    lines.append('  Нет замечаний' if ru else '  No issues detected')
+            elif key == 'fields':
                 for field in value:
                     kind = labels.get(field['type'], field['type'])
                     text = display_value('', field['value'])
@@ -1569,6 +1649,9 @@ def cli_parser(ru):
                          if ru else 'Interface language (default: en). Data formats stay unchanged')
     options.add_argument('--example', action='store_true',
                          help='Использовать учебный пример' if ru else 'Use a synthetic example URL')
+    options.add_argument('--diagnostics', action='store_true',
+                         help='Показать коды диагностики для одной ссылки (текст или --json)' if ru else
+                              'Show diagnostic codes for one URL (text or --json)')
     options.add_argument('--json', action='store_true',
                          help='Вывести машиночитаемый JSON' if ru else 'Machine-readable JSON')
     options.add_argument('--output', '-o', metavar='ФАЙЛ' if ru else 'FILE',
@@ -1816,6 +1899,9 @@ def main():
 
 def run_export(args, columns, filters, visual, multiple, ru):
     detailed = args.input or args.format or args.fields or args.order.get('fields') is not None
+    if args.diagnostics and detailed:
+        raise ReportError('Для диагностики укажите одну ссылку без параметров табличного экспорта.' if ru else
+                          'Diagnostics require one URL without tabular export options.')
     if not args.redacted and (detailed or args.output or args.json):
         print('Предупреждение: отчёт может содержать конфиденциальные ссылки и токены.'
               if ru else 'Warning: reports may contain confidential URLs and tokens.', file=sys.stderr)
@@ -1830,7 +1916,7 @@ def run_export(args, columns, filters, visual, multiple, ru):
         text = serialize(rows, args.format[0] if args.format else 'json', columns)
     else:
         prompt = 'Полная ссылка: ' if ru else 'Full URL: '
-        if (args.lang or any(filters.values())) and (args.json or args.redacted) and not (args.example or args.url):
+        if (args.diagnostics or args.lang or any(filters.values())) and (args.json or args.redacted) and not (args.example or args.url):
             # Keep stdout clean in explicit language modes, preserving legacy prompts otherwise.
             if sys.stdin.isatty():
                 print(prompt, end='', file=sys.stderr, flush=True)
@@ -1840,8 +1926,15 @@ def run_export(args, columns, filters, visual, multiple, ru):
         selected, ok = select_results(result, filters)
         if len(selected) != len(result['results']):
             result = {'url': '', 'results': [item for _, item in selected]}
+        if args.diagnostics and not args.redacted:
+            for row in result['results']:
+                row['diagnostic_codes'] = diagnostic_codes(row)
         if args.redacted:
-            text=json.dumps(redact(result), indent=2)
+            summary = redact(result)
+            if args.diagnostics:
+                for row, original in zip(summary['results'], result['results']):
+                    row['diagnostic_codes'] = diagnostic_codes(original)
+            text=json.dumps(summary, indent=2)
         elif args.json: text=json.dumps(result,ensure_ascii=False,indent=2)
         else:
             text = human_report(result, ru)

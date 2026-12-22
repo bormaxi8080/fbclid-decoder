@@ -11,6 +11,7 @@ vm.runInContext(script.slice(0, boundary), context);
 const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
 const results = cases.map(({ kind, value }) => {
   context.input = value;
+  if (kind === 'codes') return vm.runInContext('diagnosticCodes(decodeUrl(input).results[0])', context);
   try {
     return vm.runInContext(kind === 'redact' ? 'redact(decodeUrl(input))' : kind === 'url' ? 'decodeUrl(input)' : 'decodeToken(input)', context);
   } catch (error) {

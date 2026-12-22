@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.35.0] — 2026-12-22
+
+- Align parser warnings and URL port checks. Show diagnostic codes in the full web view and with --diagnostics for a single URL in the CLI. Detect repeated fields, Base64URL anomalies and trailer conflicts.
+
 ## [2.34.1] — 2026-12-22
 
 - Add a synthetic regression corpus and compare Python and browser results against expected outcomes.
@@ -313,7 +317,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.1...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.35.0...main
+[2.35.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.1...v2.35.0
 [2.34.1]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.34.0...v2.34.1
 [2.34.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.33.0...v2.34.0
 [2.33.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.32.0...v2.33.0

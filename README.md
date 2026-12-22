@@ -124,6 +124,12 @@ Header mapping used by both parsers:
 
 The header is excluded from Base64 decoding. Unknown headers are rejected by this implementation. The platform label is an inference about token generation, not necessarily the source of the particular URL copy under examination.
 
+### Decoder diagnostics
+
+The full web view shows diagnostic codes with localized explanations. For one URL use `python3 fbclid_decoder_en.py --example --diagnostics`. Add `--json` for a `diagnostic_codes` array per token or `--redacted` for a summary without raw values. The flag is independent of export profiles and is unavailable in tabular or batch mode.
+
+Repeated fields retain all values. Nonzero unused Base64URL bits are flagged without rejecting previously readable data. Unknown or incomplete fields stop parsing at their first byte. The remaining bytes may include multiple fields and a trailer. These checks cannot verify authenticity.
+
 ### Base64URL
 
 The payload uses the URL-safe alphabet defined in RFC 4648, with omitted padding. The parser restores padding before decoding. The current implementation accepts unpadded tokens only, checks the alphabet and rejects impossible encoded lengths. Base64 is an encoding mechanism, not encryption.

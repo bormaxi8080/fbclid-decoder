@@ -91,8 +91,6 @@ class DecoderTests(unittest.TestCase):
             self.assertTrue(python_result['warnings'])
             offset = python_result['trailer']['offset'] * 2
             self.assertEqual(python_result['trailer']['hex'], python_result['payload_hex'][offset:])
-            # Unknown-field diagnostics differ in quoting between the languages.
-            self.assertEqual(len(python_result.pop('warnings')), len(html_result.pop('warnings')))
             self.assertEqual(python_result, html_result)
 
     def test_invalid_base64_and_headers(self):
@@ -164,8 +162,6 @@ class DecoderTests(unittest.TestCase):
             self.assertIsNone(result['trailer']['version'])
         actual = js([{'kind': 'token', 'value': v} for v in values])
         for python_result, html_result in zip(expected, actual):
-            # Field-name quoting is intentionally language-specific.
-            self.assertEqual(len(python_result.pop('warnings')), len(html_result.pop('warnings')))
             self.assertEqual(python_result, html_result)
 
     def test_empty_and_maximum_length_strings_and_binary_maps(self):

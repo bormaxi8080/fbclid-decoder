@@ -107,7 +107,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.34.1 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.35.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -238,7 +238,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.34.1"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.35.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -555,18 +555,56 @@ const EXAMPLE="https://example.com/?fbclid=IwY2xjawABUYBleHRuA2FlbQIwMABzcnRjBmF
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 function b64(s){if(!/^[A-Za-z0-9_-]+$/.test(s)||s.length%4===1)throw Error('Invalid unpadded Base64URL');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0))}
 function display(b){return b.every(x=>x>=32&&x<127)?String.fromCharCode(...b):'0x'+hex(b)}
+const TRAILERS={Iw:{29:44,30:46},PA:{166:44,167:46}};
+function noncanonical(encoded) {
+  const mask=[0,0,15,3][encoded.length%4];
+  return Boolean('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.indexOf(encoded.at(-1)) & mask);
+}
+function diagnosticCodes(item) {
+  const {token,fields,trailer,aem}=item;
+  if(item.error) {
+    if(token.length>131072 || [...token].length>65536) return ['too_long'];
+    return [Object.hasOwn(TRAILERS,token.slice(0,2))?'invalid_base64url':'unknown_header'];
+  }
+  const codes=[];
+  if(noncanonical(token.slice(2).split('_aem_',1)[0])) codes.push('noncanonical_base64url');
+  if(new Set(fields.map(f=>f.name.toLowerCase())).size!==fields.length) codes.push('duplicate_field');
+  if(!trailer.length) codes.push('missing_trailer');
+  else if(!trailer.hex.startsWith('01')) codes.push(item.warnings[0]==='Truncated field'?'truncated_field':'unknown_field');
+  else if(trailer.length===1) codes.push('truncated_trailer');
+  else {
+    const version=parseInt(trailer.hex.slice(2,4),16),size=TRAILERS[item.header][version];
+    if(!size) codes.push(Object.values(TRAILERS).some(v=>v[version])?'platform_mismatch':'unknown_version');
+    else if(trailer.length!==size) codes.push(trailer.length<size?'truncated_trailer':'extra_bytes');
+  }
+  if(aem) {
+    if(aem.length===undefined) codes.push('invalid_aem');
+    else {
+      if(noncanonical(aem.token)) codes.push('noncanonical_aem');
+      if(![16,66].includes(aem.length)) codes.push('unusual_aem_length');
+    }
+  }
+  return codes;
+}
 function decodeToken(token){
- if(token.length>65536)throw Error('Token too long');const header=token.slice(0,2);if(!['Iw','PA'].includes(header))throw Error('Unknown header; Base64 is case-sensitive');
+ if(token.length>65536 && (token.length>131072 || [...token].length>65536))throw Error('Token too long');const header=token.slice(0,2);if(!['Iw','PA'].includes(header))throw Error('Unknown header; Base64 is case-sensitive');
  const idx=token.indexOf('_aem_',2),payload=token.slice(2,idx<0?undefined:idx),suffix=idx<0?null:token.slice(idx+5),data=b64(payload);let pos=0,fields=[],warnings=[],aem=null;
  function take(n){if(pos+n>data.length)throw Error('Truncated field');const b=data.slice(pos,pos+n);pos+=n;return b}function lp(){return display(take(take(1)[0]))}
- while(pos<data.length&&data[pos]!==1){const start=pos;try{const name=String.fromCharCode(...take(4));const kind=TYPES[name.toLowerCase()]==='timestamp'?'timestamp':Object.hasOwn(TYPES,name)?TYPES[name]:null;if(!kind)throw Error('Unknown field: '+JSON.stringify(name));let value;
+ while(pos<data.length&&data[pos]!==1){const start=pos;try{const raw=take(4),name=display(raw);const kind=TYPES[name.toLowerCase()]==='timestamp'?'timestamp':Object.hasOwn(TYPES,name)?TYPES[name]:null;if(!kind)throw Error('Unknown field: '+(/^[a-zA-Z0-9]{4}$/.test(name)?"'"+name+"'":'0x'+hex(raw)));let value;
  if(kind==='map'){value=[];while(true){const n=take(1)[0];if(!n)break;const key=display(take(n)),val=lp(),entry={key,value:val};if(key==='app_id')entry.app_name=Object.hasOwn(APPS,val)?APPS[val]:null;value.push(entry)}}else if(kind==='string'){value=lp()}else{let n=0n;for(const b of take({timestamp:4,u32:4,u64:8,u8:1}[kind]))n=(n<<8n)|BigInt(b);value=kind==='u64'?String(n):Number(n);if(kind==='timestamp')value={raw:value,unix:EPOCH+value,utc:new Date((EPOCH+value)*1000).toISOString().replace('.000Z','Z'),meaning:name.toLowerCase()==='clck'?'estimated click time':'event meaning unknown'}}
  fields.push({name,type:kind,offset:start,value,hex:hex(data.slice(start,pos))});}catch(e){pos=start;warnings.push(e.message);break}}
- const tail=data.slice(pos),versions=header==='Iw'?{29:44,30:46}:{166:44,167:46},valid=tail.length>=2&&tail[0]===1&&versions[tail[1]]===tail.length&&!warnings.length;if(!valid)warnings.push('Unknown or truncated trailer; partial results only');
+ const tail=data.slice(pos),versions=TRAILERS[header],valid=tail.length>=2&&tail[0]===1&&versions[tail[1]]===tail.length&&!warnings.length;if(!valid)warnings.push('Unknown or truncated trailer; partial results only');
  if(suffix!==null){try{const b=b64(suffix);aem={token:suffix,length:b.length,hex:hex(b)};if(![16,66].includes(b.length))warnings.push('Unusual AEM length')}catch(e){warnings.push('AEM: '+e.message);aem={token:suffix}}}
  return {token,platform:header==='Iw'?'Facebook':'Instagram',header,format:valid?(fields.length?'modern':'legacy'):'unknown/partial',epoch:EPOCH,fields,payload_hex:hex(data),trailer:{offset:pos,length:tail.length,hex:hex(tail),version:valid?tail[1]:null},aem,structure_valid:valid,authenticity_verified:false,warnings};
 }
-function decodeUrl(url){url=url.trim();const u=new URL(url);if(!['http:','https:'].includes(u.protocol)||!u.hostname)throw Error('Expected a full HTTP(S) URL');const tokens=u.searchParams.getAll('fbclid');if(!tokens.length)throw Error('No fbclid query parameter');return {url,results:tokens.map(t=>{try{return decodeToken(t)}catch(e){return {token:t,error:e.message}}})}}
+function decodeUrl(url){url=url.trim();
+ const authority=url.match(/^https?:\/\/([^/?#]+)/i);
+ let u;
+ try {
+   if(!authority || /[\s\\]/.test(authority[1])) throw Error();
+   u=new URL(url);
+ } catch {throw Error('Expected a full HTTP(S) URL')}
+ if(!['http:','https:'].includes(u.protocol)||!u.hostname)throw Error('Expected a full HTTP(S) URL');const tokens=u.searchParams.getAll('fbclid');if(!tokens.length)throw Error('No fbclid query parameter');return {url,results:tokens.map(t=>{try{return decodeToken(t)}catch(e){return {token:t,error:e.message}}})}}
 function redact(report) {
   return {redacted:true, results:report.results.map(r=>r.error ? {error:'Invalid input'} : {
     platform:r.platform, format:r.format, structure_valid:r.structure_valid,
@@ -730,6 +768,21 @@ const messages = {
   badUrl:['Enter a full HTTP(S) URL with fbclid.','Введите полную HTTP(S)-ссылку с параметром fbclid.'],
   recognized:['Recognized structure · authenticity unknown','Структура распознана · подлинность не установлена'],
   partial:['Partial result. Unknown or truncated data.','Частичный результат. Неизвестные или неполные данные.'],
+  too_long:["Token exceeds the length limit", "Токен превышает допустимую длину"],
+  unknown_header:["Unrecognized token prefix", "Неизвестный префикс токена"],
+  invalid_base64url:["Invalid Base64URL payload", "Некорректная нагрузка Base64URL"],
+  noncanonical_base64url:["Nonzero unused Base64URL bits", "Неиспользуемые биты Base64URL не равны нулю"],
+  duplicate_field:["Repeated field, all values retained", "Поле повторяется, сохранены все значения"],
+  unknown_field:["Unrecognized field, remaining bytes retained", "Неизвестное поле, остаток данных сохранён"],
+  truncated_field:["Incomplete field", "Неполное поле"],
+  missing_trailer:["Missing trailer", "Отсутствует завершающий блок"],
+  truncated_trailer:["Incomplete trailer", "Неполный завершающий блок"],
+  extra_bytes:["Extra bytes after trailer", "Лишние байты после завершающего блока"],
+  platform_mismatch:["Trailer version belongs to the other platform", "Версия завершающего блока относится к другой платформе"],
+  unknown_version:["Unrecognized trailer version", "Неизвестная версия завершающего блока"],
+  invalid_aem:["Invalid AEM encoding", "Некорректное кодирование AEM"],
+  noncanonical_aem:["Nonzero unused AEM bits", "Неиспользуемые биты AEM не равны нулю"],
+  unusual_aem_length:["Unexpected AEM length", "Необычная длина AEM"],
   suffix:['Check the AEM suffix.','Проверьте суффикс AEM.'],
   bytes:['Payload bytes (inclusive)','Байты данных (включительно)'],
   field:['Field and interpretation','Поле и интерпретация'], value:['Value','Значение'],
@@ -1445,6 +1498,9 @@ function reset() {
 }
 function inspectToken(r,out) {
   const section=el('section',null,out);
+  if(r.token!==undefined) {
+    for(const code of diagnosticCodes(r)) el('p',tr(code)+' ('+code+')',section).className='warn';
+  }
   if(r.error) { el('p',tr(r.error==='Invalid URL'?'badUrl':'invalid'),section).className='warn'; return; }
   el('h2',r.platform+' · '+tr(r.format),section);
   el('p',tr(r.structure_valid?'recognized':'partial'),section);
