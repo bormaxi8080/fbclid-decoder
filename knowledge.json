@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "reviewed": "2026-12-22",
   "sources": {
     "baseline": "https://github.com/bormaxi8080/fbclid-decoder/tree/v2.37.0",
@@ -105,6 +105,10 @@
     "appUnknown": [
       "No matching ID in this snapshot",
       "В этой версии базы ID не найден"
+    ],
+    "anomalyRules": [
+      "Anomaly rules",
+      "Правила выявления аномалий"
     ]
   },
   "platforms": {
@@ -563,5 +567,299 @@
       "Multiple values. No single occurrence takes precedence.",
       "Несколько значений. Ни одно не имеет приоритета."
     ]
+  },
+  "anomalies": {
+    "labels": {
+      "title": [
+        "Anomalies by review priority",
+        "Аномалии по приоритету проверки"
+      ],
+      "high": [
+        "High",
+        "Высокий"
+      ],
+      "medium": [
+        "Medium",
+        "Средний"
+      ],
+      "low": [
+        "Low",
+        "Низкий"
+      ],
+      "high_hint": [
+        "Check the input and structural integrity first.",
+        "Сначала проверьте входные данные и целостность структуры."
+      ],
+      "medium_hint": [
+        "Compare with the source, collection clock and format reference.",
+        "Сопоставьте с источником, временем сбора и описанием формата."
+      ],
+      "low_hint": [
+        "Review context. This variation may be valid.",
+        "Проверьте контекст. Такой вариант может быть допустим."
+      ],
+      "none": [
+        "No anomalies detected by these rules.",
+        "По этим правилам аномалий не обнаружено."
+      ],
+      "note": [
+        "Priority indicates review order. A warning alone does not prove tampering. Counts include each rule once per token.",
+        "Приоритет задаёт порядок проверки. Предупреждение само по себе не доказывает подделку. Каждое правило учитывается один раз на токен."
+      ],
+      "row": [
+        "Row",
+        "Строка"
+      ],
+      "token": [
+        "Token",
+        "Токен"
+      ],
+      "offset": [
+        "Byte",
+        "Байт"
+      ],
+      "save": [
+        "Download anomaly report (JSON)",
+        "Скачать отчёт об аномалиях (JSON)"
+      ],
+      "safe": [
+        "Redacted report contains counts only.",
+        "В обезличенном отчёте остаются только счётчики."
+      ],
+      "raw": [
+        "Full report includes input positions and reference times.",
+        "Полный отчёт содержит позиции во входных данных и контрольные даты."
+      ],
+      "badTime": [
+        "Correct the time settings to run anomaly checks.",
+        "Исправьте настройки времени для проверки аномалий."
+      ]
+    },
+    "rules": {
+      "invalid_url": {
+        "priority": "high",
+        "group": "context",
+        "message": [
+          "No usable HTTP(S) URL with fbclid",
+          "Не найдена корректная ссылка HTTP(S) с fbclid"
+        ]
+      },
+      "too_long": {
+        "priority": "high",
+        "group": "diagnostic",
+        "message": [
+          "Token exceeds the length limit",
+          "Токен превышает допустимую длину"
+        ]
+      },
+      "unknown_header": {
+        "priority": "high",
+        "group": "diagnostic",
+        "message": [
+          "Unrecognized token prefix",
+          "Неизвестный префикс токена"
+        ]
+      },
+      "invalid_base64url": {
+        "priority": "high",
+        "group": "diagnostic",
+        "message": [
+          "Invalid Base64URL payload",
+          "Некорректная нагрузка Base64URL"
+        ]
+      },
+      "truncated_field": {
+        "priority": "high",
+        "group": "diagnostic",
+        "message": [
+          "Incomplete field",
+          "Неполное поле"
+        ]
+      },
+      "missing_trailer": {
+        "priority": "high",
+        "group": "diagnostic",
+        "message": [
+          "Missing trailer",
+          "Отсутствует завершающий блок"
+        ]
+      },
+      "truncated_trailer": {
+        "priority": "high",
+        "group": "diagnostic",
+        "message": [
+          "Incomplete trailer",
+          "Неполный завершающий блок"
+        ]
+      },
+      "platform_mismatch": {
+        "priority": "high",
+        "group": "diagnostic",
+        "message": [
+          "Trailer version belongs to the other platform",
+          "Версия завершающего блока относится к другой платформе"
+        ]
+      },
+      "unknown_field": {
+        "priority": "medium",
+        "group": "diagnostic",
+        "message": [
+          "Unrecognized field, remaining bytes retained",
+          "Неизвестное поле, остаток данных сохранён"
+        ]
+      },
+      "unknown_version": {
+        "priority": "medium",
+        "group": "diagnostic",
+        "message": [
+          "Unrecognized trailer version",
+          "Неизвестная версия завершающего блока"
+        ]
+      },
+      "extra_bytes": {
+        "priority": "medium",
+        "group": "diagnostic",
+        "message": [
+          "Extra bytes after trailer",
+          "Лишние байты после завершающего блока"
+        ]
+      },
+      "invalid_aem": {
+        "priority": "medium",
+        "group": "diagnostic",
+        "message": [
+          "Invalid AEM encoding",
+          "Некорректное кодирование AEM"
+        ]
+      },
+      "unusual_aem_length": {
+        "priority": "medium",
+        "group": "diagnostic",
+        "message": [
+          "Unexpected AEM length",
+          "Необычная длина AEM"
+        ]
+      },
+      "conflicting_timestamp": {
+        "priority": "medium",
+        "group": "context",
+        "message": [
+          "Different times in repeated occurrences of the same field",
+          "Повторяющееся поле содержит разные метки времени"
+        ]
+      },
+      "conflicting_id": {
+        "priority": "medium",
+        "group": "context",
+        "message": [
+          "Different values of the same identifier",
+          "Разные значения одного и того же идентификатора"
+        ]
+      },
+      "multiple_app_ids": {
+        "priority": "medium",
+        "group": "context",
+        "message": [
+          "Several distinct app_id values in one token",
+          "В одном токене несколько разных app_id"
+        ]
+      },
+      "future": {
+        "priority": "medium",
+        "group": "time",
+        "message": [
+          "Later than analysis",
+          "Позже анализа"
+        ]
+      },
+      "after_collection": {
+        "priority": "medium",
+        "group": "time",
+        "message": [
+          "Later than collection",
+          "Позже сбора"
+        ]
+      },
+      "collection_future": {
+        "priority": "medium",
+        "group": "time",
+        "message": [
+          "Collection time is later than analysis",
+          "Время сбора позже анализа"
+        ]
+      },
+      "noncanonical_base64url": {
+        "priority": "low",
+        "group": "diagnostic",
+        "message": [
+          "Nonzero unused Base64URL bits",
+          "Неиспользуемые биты Base64URL не равны нулю"
+        ]
+      },
+      "noncanonical_aem": {
+        "priority": "low",
+        "group": "diagnostic",
+        "message": [
+          "Nonzero unused AEM bits",
+          "Неиспользуемые биты AEM не равны нулю"
+        ]
+      },
+      "duplicate_field": {
+        "priority": "low",
+        "group": "diagnostic",
+        "message": [
+          "Repeated field, all values retained",
+          "Поле повторяется, сохранены все значения"
+        ]
+      },
+      "repeated_map_key": {
+        "priority": "low",
+        "group": "context",
+        "message": [
+          "Key repeated within one map",
+          "Ключ повторяется в одном словаре"
+        ]
+      },
+      "empty_value": {
+        "priority": "low",
+        "group": "context",
+        "message": [
+          "Empty string or map",
+          "Пустая строка или словарь"
+        ]
+      },
+      "nondecimal_app_id": {
+        "priority": "low",
+        "group": "context",
+        "message": [
+          "App ID is not a decimal string",
+          "Значение app_id не является десятичной строкой"
+        ]
+      },
+      "aem_marker_only": {
+        "priority": "low",
+        "group": "context",
+        "message": [
+          "extn contains an aem key without an AEM suffix",
+          "В extn есть ключ aem, но суффикс AEM отсутствует"
+        ]
+      },
+      "repeated_aem_separator": {
+        "priority": "low",
+        "group": "context",
+        "message": [
+          "Another _aem_ sequence occurs inside the suffix",
+          "Внутри суффикса повторяется последовательность _aem_"
+        ]
+      },
+      "boundary": {
+        "priority": "low",
+        "group": "time",
+        "message": [
+          "Boundary value (zero or maximum), check the source",
+          "Граничное значение (ноль или максимум), проверьте источник"
+        ]
+      }
+    }
   }
 }

@@ -24,8 +24,13 @@ def validate(kb):
 
     require(kb['schema'] == 1 and re.fullmatch(r'\d+\.\d+\.\d+', kb['version']), 'version')
     date.fromisoformat(kb['reviewed'])
-    for section in ('labels', 'confidence'):
-        for key, pair in kb[section].items():
+    rules = kb['anomalies']['rules']
+    for code, rule in rules.items():
+        require(re.fullmatch('[a-z0-9_]+', code) and rule['priority'] in ('high', 'medium', 'low'), code)
+        require(rule['group'] in ('diagnostic', 'time', 'context'), code)
+    for section in (kb['labels'], kb['confidence'], kb['anomalies']['labels'],
+                    {code: rule['message'] for code, rule in rules.items()}):
+        for key, pair in section.items():
             require(isinstance(pair, list) and len(pair) == 2 and
                     all(isinstance(v, str) and v.strip() for v in pair), key)
     for name, url in kb['sources'].items():

@@ -517,6 +517,62 @@ if(process.argv.includes('--parity')) {
   process.stdout.write(JSON.stringify(reports));
 }
 
+// Automatic priorities are separate from legacy warning filters and exports.
+{
+  const prev=context.confirm,save=run('download');
+  get('clear').onclick();
+  get('language').value='en';
+  get('redact').checked=false;
+  get('url').value='invalid';
+  get('decode').onclick();
+  assert.match(get('anomalyTitle').textContent,/High: 1/);
+  assert.ok(get('save').disabled);
+  get('url').value=sample+'&fbclid=bad';
+  get('decode').onclick();
+  const panel=get('anomalies');
+  panel.open=true;
+  panel.ontoggle();
+  const body=()=>JSON.stringify(get('anomalyResults'));
+  assert.match(get('anomalyTitle').textContent,/High: 1/);
+  assert.match(body(),/Token 2 · Unrecognized token prefix/);
+  get('collectedAt').value='2024-01-01T12:00:00Z';
+  get('collectedAt').onchange();
+  assert.match(body(),/after_collection/);
+  assert.ok(body().indexOf('unknown_header')<body().indexOf('after_collection'));
+  get('language').value='ru';
+  get('language').onchange();
+  assert.match(get('anomalyTitle').textContent,/Высокий: 1/);
+  assert.match(body(),/Позже сбора/);
+  get('filterResult').value='error';
+  get('filterResult').onchange();
+  assert.doesNotMatch(body(),/after_collection/);
+  context.Blob=class {constructor(parts){this.data=JSON.parse(parts[0])}};
+  run('download=blob=>globalThis.anomalyDownload=blob.data');
+  context.confirm=()=>false;
+  get('anomalySave').onclick();
+  assert.equal(context.anomalyDownload,undefined);
+  context.confirm=()=>true;
+  get('anomalySave').onclick();
+  assert.equal(context.anomalyDownload.findings[0].token_index,2);
+  get('redact').checked=true;
+  get('redact').onchange();
+  get('anomalySave').onclick();
+  assert.equal(context.anomalyDownload.counts.high,1);
+  assert.ok(context.anomalyDownload.redacted && !context.anomalyDownload.findings);
+  get('collectedAt').value='invalid';
+  get('collectedAt').onchange();
+  assert.ok(get('anomalySave').disabled);
+  assert.equal(get('anomalyResults').childElementCount,0);
+  screen(true);
+  assert.doesNotMatch(body(),/unknown_header|2024-|Токен 2/);
+  get('clear').onclick();
+  screen(false);
+  assert.ok(panel.hidden);
+  panel.open=false;
+  context.confirm=prev;
+  context.download=save;
+  delete context.Blob;
+}
 // Filtered link correlations, full download consent and screen privacy.
 {
   const prev=context.confirm,save=run('download');

@@ -17,7 +17,7 @@ Order of work — 1 + 11 → 2 → 3 → 5 → 4 → 6 → 7 → 8 → 9 → 10.
 - [x] 5. P1 — Version a shared offline RU/EN registry of fields, formats, platforms, apps and times with sources, evidence, sensitivity and review dates.
 - [x] 6. P1 — Recheck 17 app IDs and expand coverage. Separate app metadata from token platform and avoid device attribution.
 - [x] 7. P1 — Group duplicates, URLs, overlapping time ranges and shared brid, adid or app_id values without inferring identities.
-- [ ] 8. P1 — Prioritize anomalies in sizes, times, combinations, versions and AEM without claiming tampering.
+- [x] 8. P1 — Prioritize anomalies in sizes, times, combinations, versions and AEM without claiming tampering.
 - [ ] 9. P2 — Extract URL context offline from text, nested redirects, HTML, encoded values and UTM. Preserve original and normalized inputs.
 - [ ] 10. P2 — Add reproducible DFIR packages with hashes, provenance, metadata and transformation logs.
 - [x] 11. P0 — Maintain synthetic cases with expected results and measure coverage, partial parses, errors, false recognition and Python/JS parity.
@@ -159,3 +159,4 @@ Site: https://bormaxi8080.github.io/fbclid-decoder/
 - [x] 2.39.0 — Compare unknown byte remainders in filtered web and CLI results (--inspect-unknown). Show offsets, frequencies, exact duplicates, shared ranges and consecutive patterns. Export separate experimental JSON with optional redaction.
 - [x] 2.40.0 — Verify all 17 original application IDs against Meta Graph API and add five entries in registry v1.1.0. Check the dated snapshot offline and show token platform separately from registered application names.
 - [x] 2.41.0 — Find duplicate links and tokens, shared brid, adid and app_id values and overlapping UTC ranges in the web view and CLI (--correlate). Add filtered JSON downloads and redacted aggregate counts.
+- [x] 2.42.0 — Prioritize anomalies with 28 shared rules in knowledge base v1.2.0. Show automatic web counts and filtered text or JSON reports via --anomalies. Redacted reports retain aggregate counts.

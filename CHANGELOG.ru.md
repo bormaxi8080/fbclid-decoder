@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.42.0] — 2026-12-22
+
+- В базу знаний v1.2.0 добавлены 28 правил выявления аномалий с тремя приоритетами. Веб-декодер автоматически показывает счётчики, CLI поддерживает --anomalies для текста и JSON с фильтрами. При обезличивании сохраняются общие счётчики.
+
 ## [2.41.0] — 2026-12-22
 
 - Добавлен поиск дубликатов ссылок и токенов, совпадений brid, adid и app_id и пересечений интервалов UTC в веб-интерфейсе и CLI (--correlate). Доступны отдельный JSON с учётом фильтров и обезличенная сводка.
@@ -341,7 +345,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.41.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.42.0...main
+[2.42.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.41.0...v2.42.0
 [2.41.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.40.0...v2.41.0
 [2.40.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.38.0...v2.39.0

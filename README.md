@@ -130,6 +130,26 @@ The full web view shows diagnostic codes with localized explanations. For one UR
 
 Repeated fields retain all values. Nonzero unused Base64URL bits are flagged without rejecting previously readable data. Unknown or incomplete fields stop parsing at their first byte. The remaining bytes may include multiple fields and a trailer. These checks cannot verify authenticity.
 
+### Anomalies by review priority
+
+The web decoder automatically shows priority counts above the results. Expand the panel for the selected rows and download the separate JSON report. See **Anomaly rules** in the offline knowledge base for the full bilingual list. Review priorities are project heuristics. They do not measure confidence or establish tampering.
+
+| Priority | What to review |
+| --- | --- |
+| High | Invalid URL, token too long, unknown prefix, invalid payload encoding, incomplete field, missing or incomplete trailer, conflicting platform and version. |
+| Medium | Unknown field or version, extra bytes, invalid or unusual AEM, inconsistent repeated timestamps or IDs, multiple decimal app IDs, times after collection or analysis, future collection time. |
+| Low | Noncanonical encoding, repeated fields or map keys, empty strings or maps, nondecimal app ID, boundary times, an aem key without a suffix or another delimiter in the suffix. These may be valid variations. |
+
+```bash
+python3 fbclid_decoder_en.py --example --anomalies
+python3 fbclid_decoder_en.py --input urls.csv --anomalies --collected-at 2026-01-01T12:00:00Z --json -o anomalies.json
+python3 fbclid_decoder_en.py --input urls.txt --anomalies --redacted --json
+```
+
+Use one URL or a TXT/CSV batch. Optional collection time follows the timeline syntax. All comparisons use UTC. The existing result, platform and format filters run first. Legacy warning counts, filters, exit status and normal exports do not change. The dedicated `--anomalies` mode accepts text or JSON without other analysis modes or column selection.
+
+`fbclid-anomalies-v1` counts each rule once per result. `checked` includes input errors. `flagged` counts results with at least one finding. A future collection time appears once for the report. Full findings include priority, code, one-based row and token number and the first relevant field offset in bytes from zero when available. Missing positions are `null`. Redaction and protected screen mode keep totals only, without codes, positions or timestamps. Protected screen mode also clears the collection time.
+
 ### Interpretation confidence
 
 Expand **Interpretation confidence** in the full web view. For one URL in the CLI, run
