@@ -37,9 +37,10 @@ if (page.includes('./assets/decoder.js')) {
   const js=fs.readFileSync(require('node:path').join(require('node:path').dirname(filename),'assets/decoder.js'),'utf8');
   assert.equal(js,inline(fs.readFileSync('fbclid_decoder_en.html','utf8')));
   assert.match(page,/connect-src 'none'/);
-  // Only the local profile manager may access persistent storage.
+  // Persistent storage is limited to named profiles and the numeric step preference.
+  const preference=js.slice(js.indexOf('const stepStorageKey='),js.indexOf('let pageStep='));
   const manager=js.slice(js.indexOf('const profileStorageKey='),js.indexOf("$('saveProfile').onclick="));
-  assert.doesNotMatch(js.replace(manager,''),/localStorage/);
+  assert.doesNotMatch(js.replace(manager,'').replace(preference,''),/localStorage/);
   assert.doesNotMatch(js,/sessionStorage|indexedDB|fetch\(|XMLHttpRequest|sendBeacon|document\.cookie|location\./);
   run(js);
 } else run(inline(page));
@@ -196,10 +197,24 @@ assert.equal(tokenIndex(),6);
 shortcut(get('columns'),{shiftKey:true});
 assert.equal(tokenIndex(),11);
 altMove(tokenRow,'PageUp');
+const stepKey='fbclid-decoder:page-step:v1';
+const preferences=new Map();
+context.localStorage={
+  getItem:key=>preferences.get(key)??null,
+  setItem:(key,value)=>preferences.set(key,value),
+  removeItem:key=>preferences.delete(key)
+};
+for(const invalid of ['','0','18','1.5','03','1e1','NaN','bad']) {
+  preferences.set(stepKey,invalid);
+  assert.equal(run('readPageStep()'),5);
+  assert.equal(preferences.get(stepKey),invalid);
+}
 stepSelect.value='3';
 stepSelect.onchange();
 altMove(tokenRow,'PageDown');
 assert.equal(tokenIndex(),9);
+assert.deepEqual([...preferences],[[stepKey,'3']]);
+assert.equal(run('readPageStep()'),3);
 stepSelect.value='17';
 stepSelect.onchange();
 shortcut(get('columns'));
@@ -210,6 +225,16 @@ altMove(tokenRow,'PageUp');
 assert.equal(tokenIndex(),0);
 shortcut(get('columns'));
 shortcut(get('columns'));
+stepSelect.value='5';
+stepSelect.onchange();
+assert.equal(preferences.size,0);
+context.localStorage={getItem(){throw Error()},setItem(){throw Error()}};
+assert.equal(run('readPageStep()'),5);
+stepSelect.value='2';
+stepSelect.onchange();
+assert.equal(run('pageStep'),2);
+assert.equal(run('stepSaved'),false);
+delete context.localStorage;
 stepSelect.value='5';
 stepSelect.onchange();
 assert.deepEqual([...run('selectedFields()')],[...summary,...sensitive]);
@@ -759,11 +784,11 @@ async function checkLocalProfiles() {
   const save=value=>{name.value=value;get('saveLocal').onclick()};
   const key=run('profileStorageKey');
   assert.ok(get('saveLocal').disabled && !get('loadProfile').disabled);
-  let stored=null, fail=false;
+  let stored=null, fail=false, savedStep=null;
   context.localStorage={
-    getItem(k){assert.equal(k,key);return stored},
-    setItem(k,v){assert.equal(k,key);if(fail)throw Error();stored=v},
-    removeItem(k){assert.equal(k,key);if(fail)throw Error();stored=null}
+    getItem(k){if(k===stepKey)return savedStep;assert.equal(k,key);return stored},
+    setItem(k,v){if(k===stepKey){savedStep=v;return}assert.equal(k,key);if(fail)throw Error();stored=v},
+    removeItem(k){if(k===stepKey){savedStep=null;return}assert.equal(k,key);if(fail)throw Error();stored=null}
   };
   run('refreshLocalProfiles()');
   assert.equal(stored,null);
@@ -1094,14 +1119,19 @@ async function checkLocalProfiles() {
   assert.ok(itemRow('zipFormats','csv').up.disabled);
   assert.ok(itemRow('zipFormats','png').down.disabled);
   const mergeStep=descendants(mergeScope('zipFormats')).find(node=>node.className==='pageStep');
+  const beforeStep=stored;
   mergeStep.value='1';
   mergeStep.onchange();
+  assert.equal(savedStep,'1');
+  assert.equal(stored,beforeStep);
   altMove(itemRow('zipFormats','png'),'PageUp');
   assert.ok(!itemRow('zipFormats','png').up.disabled && !itemRow('zipFormats','png').down.disabled);
   altMove(itemRow('zipFormats','png'),'PageDown');
   assert.ok(mergeReset.disabled);
   mergeStep.value='5';
   mergeStep.onchange();
+  assert.equal(savedStep,null);
+  assert.equal(stored,beforeStep);
   altMove(itemRow('fields','platform'),'PageUp',{},false);
   altMove(itemRow('zipFormats','png'),'PageUp');
   assert.ok(itemRow('zipFormats','png').up.disabled);

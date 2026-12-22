@@ -90,7 +90,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.20.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.21.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -191,7 +191,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.20.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.21.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -584,6 +584,7 @@ const messages = {
   redoOrder:['Redo','Повторить'],
   resetOrder:['Reset order','Сбросить порядок'],
   dragItem:['Drag to reorder','Перетащить для смены порядка'],
+  stepTemporary:['Could not save the step. It applies only to this page until reload.','Не удалось сохранить шаг. Он действует только до перезагрузки страницы.'],
   stepLabel:['Alt+PageUp / Alt+PageDown step for all lists','Шаг Alt+PageUp / Alt+PageDown для всех списков'],
   dragHint:['Drag ⠿ or use ↑ and ↓. Move a checked item one step with Alt+↑ or Alt+↓, to the top with Alt+Home or to the bottom with Alt+End. Undo with Ctrl/Cmd+Z and redo with Ctrl/Cmd+Shift+Z.',
     'Перетаскивайте за ⠿ или используйте ↑ и ↓. Alt+↑ и Alt+↓ перемещают отмеченный элемент на один шаг, Alt+Home — в начало, Alt+End — в конец. Ctrl/Cmd+Z отменяет изменение, Ctrl/Cmd+Shift+Z повторяет его.'],
@@ -687,8 +688,30 @@ function moved(keys,index,target) {
   next.splice(target,0,keys[index]);
   return next;
 }
-// Shared by the current page only. Export profiles contain no keyboard preferences.
-let pageStep=5;
+// This preference is independent of export profiles and analysis data.
+const stepStorageKey='fbclid-decoder:page-step:v1';
+const defaultStep=5, maxStep=Object.keys(fullFields).length-1;
+function validStep(value) {
+  const n=Number(value);
+  return Number.isInteger(n) && n>=1 && n<=maxStep && String(n)===value;
+}
+function readPageStep() {
+  try {
+    const value=localStorage.getItem(stepStorageKey);
+    if(validStep(value)) return Number(value);
+  } catch {} // Storage may be blocked, including for standalone files.
+  return defaultStep;
+}
+function savePageStep(step) {
+  try {
+    if(step===defaultStep) localStorage.removeItem(stepStorageKey);
+    else localStorage.setItem(stepStorageKey,String(step));
+    return true;
+  } catch {
+    return false;
+  }
+}
+let pageStep=readPageStep(), stepSaved=true;
 function orderHint(parent) {
   const hint=el('small',null,parent);
   const help=el('span',null,hint);
@@ -697,15 +720,22 @@ function orderHint(parent) {
   const select=el('select',null,label);
   select.className='pageStep';
   select.autocomplete='off';
-  const maxStep=Object.keys(fullFields).length-1;
+  const note=el('span',null,hint);
+  note.className='stepNotice';
+  note.setAttribute('role','status');
   for(let n=1;n<=maxStep;n++) el('option',String(n),select).value=String(n);
   select.onchange=()=>{
+    if(!validStep(select.value)) return sync();
     pageStep=Number(select.value);
+    stepSaved=savePageStep(pageStep);
     for(const other of document.querySelectorAll('select.pageStep')) other.value=select.value;
+    for(const status of document.querySelectorAll('.stepNotice'))
+      status.textContent=stepSaved?'':tr('stepTemporary');
   };
   function sync() {
     help.textContent=tr('dragHint');
     caption.textContent=tr('stepLabel');
+    note.textContent=stepSaved?'':tr('stepTemporary');
     select.value=String(pageStep);
   }
   return {hint,sync};

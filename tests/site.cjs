@@ -424,8 +424,10 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   }
   assert.equal(page.url(),initial);
   assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
-  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
-  // Storage stays empty until an explicit save, including after file imports.
+  const stepKey='fbclid-decoder:page-step:v1';
+  const storedKeys=()=>page.evaluate(()=>Object.keys(localStorage).concat(Object.keys(sessionStorage)));
+  const customStep=width===1280 && scale===100;
+  assert.deepEqual(await storedKeys(),customStep?[stepKey]:[]);
   await page.locator('#profiles').evaluate(el=>el.open=true);
   await page.selectOption('#format','csv');
   await page.click('#example');
@@ -451,6 +453,7 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.deepEqual(requests.filter(u=>!u.startsWith('blob:')),[]);
   await ctx.setOffline(false);
   await page.reload();
+  assert.equal(await page.inputValue('#zipChoices .pageStep'),customStep?'3':'5');
   await page.click('#clear');
   await page.locator('#profiles').evaluate(el=>el.open=true);
   await page.selectOption('#profileList',{label:'Summary'});
@@ -545,7 +548,14 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.equal(await page.textContent('#zipTypes'),'PDF, PNG');
   page.once('dialog',dialog=>dialog.accept());
   await page.click('#deleteLocal');
-  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  assert.deepEqual(await storedKeys(),[stepKey]);
+  await page.reload();
+  assert.equal(await page.inputValue('#choices .pageStep'),'1');
+  await page.click('#example');
+  await page.locator('#zipFormats').evaluate(el=>el.open=true);
+  await page.click('#allZip');
+  await page.selectOption('#zipChoices .pageStep','5');
+  assert.deepEqual(await storedKeys(),[]);
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
