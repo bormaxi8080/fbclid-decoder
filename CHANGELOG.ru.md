@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.32.0] — 2026-12-22
+
+- Подсказки в блоке шагов показывают, что изменят следующая отмена и повтор. Для каждого затронутого списка видны режим, текущее и итоговое значения, в том числе при групповом сбросе.
+
 ## [2.31.0] — 2026-12-22
 
 - Кнопки «Отменить» и «Повторить» в блоке Alt+PageUp и Alt+PageDown показывают количество доступных действий, в том числе после перезагрузки страницы.
@@ -297,7 +301,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.31.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.32.0...main
+[2.32.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.31.0...v2.32.0
 [2.31.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.30.0...v2.31.0
 [2.30.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.29.0...v2.30.0
 [2.29.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.28.0...v2.29.0

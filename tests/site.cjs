@@ -669,6 +669,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.locator('#stepSettings').evaluate(el=>el.open=true);
   assert.ok(await page.isEnabled('#undoSteps') && await page.isEnabled('#redoSteps'));
   await checkStepCounts(count-1,1);
+  assert.match(await page.innerText('#redoStepHint'),/Next redo\s+Export · Table fields\s+4 → 5/);
+  assert.equal(await page.getAttribute('#redoSteps','aria-describedby'),'redoStepHint');
+  assert.match(await page.getAttribute('#redoSteps','title'),/4 → 5/);
   await page.click('#redoSteps');
   await checkStepCounts(count,0);
   assert.deepEqual(await stepValues(),[5,5,5,5,5,5]);
@@ -687,6 +690,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.ok(await page.isEnabled('#undoSteps') && await page.isEnabled('#redoSteps'));
   await page.selectOption('#language','ru');
   await checkStepCounts(count,1,true);
+  assert.match(await page.innerText('#undoStepHint'),/Объединение профилей · Форматы ZIP\s+2 → 5/);
+  assert.match(await page.innerText('#redoStepHint'),/Экспорт · Поля таблиц\s+4 → 8/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.equal(await page.innerText('#clearStepHistory'),'Очистить историю');
   page.once('dialog',dialog=>dialog.accept());
   await page.click('#clearStepHistory');
@@ -695,6 +701,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   assert.deepEqual((await storedKeys()).sort(),beforeKeys);
   assert.equal(await storedHistory(),null);
   await checkStepCounts(0,0,true);
+  assert.ok(await page.isHidden('#undoStepHint') && await page.isHidden('#redoStepHint'));
+  assert.equal(await page.getAttribute('#undoSteps','title'),'Ctrl/Cmd+Z');
   await page.reload();
   await page.locator('#stepSettings').evaluate(el=>el.open=true);
   assert.deepEqual(await stepValues(),beforeClear);

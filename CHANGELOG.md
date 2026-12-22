@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.32.0] — 2026-12-22
+
+- Preview the next Undo and Redo in the movement step panel. Each hint lists the affected mode, list and current → resulting step, including multi-list resets.
+
 ## [2.31.0] — 2026-12-22
 
 - The Undo and Redo buttons in the Alt+PageUp and Alt+PageDown panel show how many actions are available, including after reloading the page.
@@ -297,7 +301,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.31.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.32.0...main
+[2.32.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.31.0...v2.32.0
 [2.31.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.30.0...v2.31.0
 [2.30.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.29.0...v2.30.0
 [2.29.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.28.0...v2.29.0
