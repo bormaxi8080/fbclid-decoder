@@ -198,7 +198,9 @@ shortcut(get('columns'),{shiftKey:true});
 assert.equal(tokenIndex(),11);
 altMove(tokenRow,'PageUp');
 const legacyKey='fbclid-decoder:page-step:v1';
-const stepKey='fbclid-decoder:page-step:v2:fields';
+const stepKey='fbclid-decoder:page-step:v2:tableFields';
+const sharedKey='fbclid-decoder:page-step:v2:fields';
+const reportStepKey='fbclid-decoder:page-step:v2:reportFields';
 const zipStepKey='fbclid-decoder:page-step:v2:zipFormats';
 const preferences=new Map();
 context.localStorage={
@@ -212,6 +214,16 @@ for(const invalid of ['','0','18','1.5','03','1e1','NaN','bad']) {
   assert.equal(preferences.get(stepKey),invalid);
 }
 preferences.clear();
+preferences.set(sharedKey,'4');
+preferences.set(zipStepKey,'2');
+assert.equal(run("readPageStep('fields')"),4);
+assert.equal(run("readPageStep('reportFields')"),4);
+assert.ok(run("savePageStep('reportFields',5)"));
+assert.equal(run("readPageStep('reportFields')"),5);
+assert.equal(preferences.get(stepKey),'4');
+assert.equal(preferences.get(zipStepKey),'2');
+assert.ok(!preferences.has(sharedKey));
+preferences.clear();
 preferences.set(legacyKey,'7');
 assert.equal(run("readPageStep('fields')"),7);
 assert.equal(run("readPageStep('zipFormats')"),7);
@@ -221,6 +233,8 @@ altMove(tokenRow,'PageDown');
 assert.equal(tokenIndex(),9);
 assert.equal(preferences.has(legacyKey),false);
 assert.equal(preferences.get(zipStepKey),'7');
+assert.equal(preferences.get(reportStepKey),'7');
+assert.ok(run("savePageStep('reportFields',5)"));
 assert.equal(preferences.get(stepKey),'3');
 assert.equal(run("readPageStep('zipFormats')"),7);
 assert.ok(run("savePageStep('zipFormats',5)"));
@@ -796,11 +810,26 @@ async function checkLocalProfiles() {
   const save=value=>{name.value=value;get('saveLocal').onclick()};
   const key=run('profileStorageKey');
   assert.ok(get('saveLocal').disabled && !get('loadProfile').disabled);
-  let stored=null, fail=false, savedStep=null;
+  let stored=null, fail=false;
+  const stepKeys=[legacyKey,sharedKey,stepKey,reportStepKey,zipStepKey];
   context.localStorage={
-    getItem(k){if(k===legacyKey)return null;if(k===zipStepKey)return savedStep;assert.equal(k,key);return stored},
-    setItem(k,v){if(k===zipStepKey){savedStep=v;return}assert.equal(k,key);if(fail)throw Error();stored=v},
-    removeItem(k){if(k===zipStepKey){savedStep=null;return}assert.equal(k,key);if(fail)throw Error();stored=null}
+    getItem(k){
+      if(stepKeys.includes(k)) return preferences.get(k)??null;
+      assert.equal(k,key);
+      return stored;
+    },
+    setItem(k,v){
+      if(stepKeys.includes(k)) return preferences.set(k,v);
+      assert.equal(k,key);
+      if(fail) throw Error();
+      stored=v;
+    },
+    removeItem(k){
+      if(stepKeys.includes(k)) return preferences.delete(k);
+      assert.equal(k,key);
+      if(fail) throw Error();
+      stored=null;
+    }
   };
   run('refreshLocalProfiles()');
   assert.equal(stored,null);
@@ -1132,9 +1161,17 @@ async function checkLocalProfiles() {
   assert.ok(itemRow('zipFormats','png').down.disabled);
   const mergeStep=descendants(mergeScope('zipFormats')).find(node=>node.className==='pageStep');
   const beforeStep=stored;
+  const reportStep=descendants(mergeScope('reportFields')).find(node=>node.className==='pageStep');
+  reportStep.value='2';
+  reportStep.onchange();
+  assert.equal(preferences.get(reportStepKey),'2');
   mergeStep.value='1';
   mergeStep.onchange();
-  assert.equal(savedStep,'1');
+  assert.equal(preferences.get(zipStepKey),'1');
+  assert.equal(run('pageSteps.reportFields.value'),2);
+  reportStep.value='5';
+  reportStep.onchange();
+  assert.equal(preferences.get(zipStepKey),'1');
   assert.equal(run('pageSteps.fields.value'),5);
   assert.equal(run('pageSteps.zipFormats.value'),1);
   assert.equal(stored,beforeStep);
@@ -1144,7 +1181,7 @@ async function checkLocalProfiles() {
   assert.ok(mergeReset.disabled);
   mergeStep.value='5';
   mergeStep.onchange();
-  assert.equal(savedStep,null);
+  assert.equal(preferences.size,0);
   assert.equal(stored,beforeStep);
   altMove(itemRow('fields','platform'),'PageUp',{},false);
   altMove(itemRow('zipFormats','png'),'PageUp');

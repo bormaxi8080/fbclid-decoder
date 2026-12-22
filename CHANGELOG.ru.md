@@ -4,6 +4,10 @@
 
 ## [Будущие изменения]
 
+## [2.23.0] — 2026-12-22
+
+- Шаг Alt+PageUp и Alt+PageDown настраивается и сохраняется отдельно для полей таблиц, полей отчётов и форматов ZIP. Оба списка полей наследуют прежний шаг. Настройка ZIP не меняется.
+
 ## [2.22.0] — 2026-12-22
 
 - Для полей и форматов ZIP можно задать разные шаги Alt+PageUp и Alt+PageDown. Браузер запоминает оба значения для экспорта и объединения профилей. Прежний общий шаг становится начальным значением обеих настроек.
@@ -261,7 +265,8 @@
 
 - Существующие HTML и Python версии 1.0 зафиксированы как первый выпуск. Формат декодирования не менялся.
 
-[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.22.0...main
+[Будущие изменения]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.23.0...main
+[2.23.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.22.0...v2.23.0
 [2.22.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.21.0...v2.22.0
 [2.21.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.20.0...v2.21.0
 [2.20.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.19.0...v2.20.0

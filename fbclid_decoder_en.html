@@ -90,7 +90,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.22.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.23.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -191,7 +191,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.22.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.23.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -585,7 +585,8 @@ const messages = {
   resetOrder:['Reset order','Сбросить порядок'],
   dragItem:['Drag to reorder','Перетащить для смены порядка'],
   stepTemporary:['Could not save the step. It applies only to this page until reload.','Не удалось сохранить шаг. Он действует только до перезагрузки страницы.'],
-  fieldStep:['Alt+PageUp / Alt+PageDown step for fields','Шаг Alt+PageUp / Alt+PageDown для полей'],
+  fieldStep:['Alt+PageUp / Alt+PageDown step for table fields','Шаг Alt+PageUp / Alt+PageDown для полей таблиц'],
+  reportStep:['Alt+PageUp / Alt+PageDown step for report fields','Шаг Alt+PageUp / Alt+PageDown для полей отчётов'],
   zipStep:['Alt+PageUp / Alt+PageDown step for ZIP formats','Шаг Alt+PageUp / Alt+PageDown для форматов ZIP'],
   dragHint:['Drag ⠿ or use ↑ and ↓. Move a checked item one step with Alt+↑ or Alt+↓, to the top with Alt+Home or to the bottom with Alt+End. Undo with Ctrl/Cmd+Z and redo with Ctrl/Cmd+Shift+Z.',
     'Перетаскивайте за ⠿ или используйте ↑ и ↓. Alt+↑ и Alt+↓ перемещают отмеченный элемент на один шаг, Alt+Home — в начало, Alt+End — в конец. Ctrl/Cmd+Z отменяет изменение, Ctrl/Cmd+Shift+Z повторяет его.'],
@@ -692,28 +693,46 @@ function moved(keys,index,target) {
 // Export and merge controls share preferences, independently of saved profiles.
 const stepStorageKey='fbclid-decoder:page-step:v2:';
 const legacyStepKey='fbclid-decoder:page-step:v1';
+const sharedFieldsKey=stepStorageKey+'fields';
+const stepKeys={
+  fields:stepStorageKey+'tableFields',
+  reportFields:stepStorageKey+'reportFields',
+  zipFormats:stepStorageKey+'zipFormats'
+};
 const defaultStep=5, maxStep=Object.keys(fullFields).length-1;
 function validStep(value) {
   const n=Number(value);
   return Number.isInteger(n) && n>=1 && n<=maxStep && String(n)===value;
 }
+function storedStep(group) {
+  const value=localStorage.getItem(stepKeys[group]) ??
+    (group==='zipFormats'?null:localStorage.getItem(sharedFieldsKey)) ??
+    localStorage.getItem(legacyStepKey);
+  return validStep(value)?Number(value):defaultStep;
+}
 function readPageStep(group) {
   try {
-    const value=localStorage.getItem(stepStorageKey+group) ?? localStorage.getItem(legacyStepKey);
-    if(validStep(value)) return Number(value);
-  } catch {} // Storage may be blocked, including for standalone files.
-  return defaultStep;
+    return storedStep(group);
+  } catch {
+    return defaultStep; // Storage may be blocked, including for standalone files.
+  }
 }
 function savePageStep(group,step) {
   try {
-    // Preserve the other preference before retiring the shared v1 value.
-    const legacy=localStorage.getItem(legacyStepKey);
-    const other=stepStorageKey+(group==='fields'?'zipFormats':'fields');
-    if(validStep(legacy) && Number(legacy)!==defaultStep && localStorage.getItem(other)===null)
-      localStorage.setItem(other,legacy);
-    if(step!==defaultStep) localStorage.setItem(stepStorageKey+group,String(step));
-    if(legacy!==null) localStorage.removeItem(legacyStepKey);
-    if(step===defaultStep) localStorage.removeItem(stepStorageKey+group);
+    // Copy inherited values before removing a shared key, including on reset.
+    const legacy=localStorage.getItem(legacyStepKey)!==null;
+    const shared=localStorage.getItem(sharedFieldsKey)!==null;
+    if(legacy || shared) {
+      for(const [other,key] of Object.entries(stepKeys)) {
+        if(other===group || localStorage.getItem(key)!==null) continue;
+        const inherited=storedStep(other);
+        if(inherited!==defaultStep) localStorage.setItem(key,String(inherited));
+      }
+    }
+    if(step!==defaultStep) localStorage.setItem(stepKeys[group],String(step));
+    if(legacy) localStorage.removeItem(legacyStepKey);
+    if(shared) localStorage.removeItem(sharedFieldsKey);
+    if(step===defaultStep) localStorage.removeItem(stepKeys[group]);
     return true;
   } catch {
     return false;
@@ -721,10 +740,10 @@ function savePageStep(group,step) {
 }
 const pageSteps={
   fields:{value:readPageStep('fields'),saved:true,label:'fieldStep'},
+  reportFields:{value:readPageStep('reportFields'),saved:true,label:'reportStep'},
   zipFormats:{value:readPageStep('zipFormats'),saved:true,label:'zipStep'}
 };
-function orderHint(parent,list) {
-  const group=list==='zipFormats'?'zipFormats':'fields';
+function orderHint(parent,group) {
   const preference=pageSteps[group];
   const hint=el('small',null,parent);
   const help=el('span',null,hint);
