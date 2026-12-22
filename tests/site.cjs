@@ -277,9 +277,12 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
       await page.click('#allColumns');
       const checkedOrder=()=>page.locator('#choices input:checked').evaluateAll(items=>items.map(i=>i.value));
       const original=await checkedOrder();
+      assert.equal(await page.inputValue('#choices .pageStep'),'5');
+      await page.selectOption('#choices .pageStep','3');
+      assert.equal(await page.inputValue('#zipChoices .pageStep'),'3');
       await formatInput.focus();
       await page.keyboard.press('Alt+PageDown');
-      assert.equal((await checkedOrder()).indexOf('format'),original.indexOf('format')+5);
+      assert.equal((await checkedOrder()).indexOf('format'),original.indexOf('format')+3);
       assert.ok(await formatInput.evaluate(el=>el===document.activeElement));
       await page.keyboard.press('Alt+PageUp');
       assert.deepEqual(await checkedOrder(),original);
@@ -509,6 +512,9 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
     assert.ok(await pdfRow.locator('[data-move="up"]').isDisabled());
     await pdfRow.locator('[data-move="down"]').click();
   }
+  const mergeStep='#transferChoices .mergeItems:not([hidden]) .pageStep';
+  await page.selectOption(mergeStep,'1');
+  assert.equal(await page.inputValue('#choices .pageStep'),'1');
   await page.focus(pdfItem);
   await page.keyboard.press('Alt+PageUp');
   assert.ok(await pdfRow.locator('[data-move="up"]').isDisabled());
@@ -522,6 +528,8 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as data:
   await page.keyboard.press('Alt+ArrowUp');
   assert.ok(await page.locator(pdfItem).evaluate(el=>el===document.activeElement));
   await page.selectOption('#language','ru');
+  assert.equal(await page.inputValue(mergeStep),'1');
+  assert.match(await page.innerText('#transferChoices'),/Шаг Alt\+PageUp/);
   assert.equal(await page.inputValue('#transferChoices [data-setting="format"]'),'incoming');
   assert.ok(await page.isChecked(pdfItem));
   await page.click('#transferChoices [data-undo-order="zipFormats"]');

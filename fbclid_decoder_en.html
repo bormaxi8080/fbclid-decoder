@@ -15,6 +15,8 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 #columns legend {font-weight:700;padding-inline:.4rem}
 .field-grid {display:grid;column-gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));max-height:24rem;overflow:auto;margin:.5rem 0;padding:.2rem}
 .field-grid>small {grid-column:1/-1;color:var(--os-muted,inherit);margin-bottom:.35rem}
+:is(.field-grid,.mergeItems)>small label span {min-width:0;overflow-wrap:anywhere}
+.pageStep {flex:none;min-width:4rem}
 .field-grid>div {min-width:0}
 .field-grid>.ordered {display:flex;align-items:center;flex-wrap:wrap;gap:.25rem;grid-column:1/-1;padding:.2rem 0;border-bottom:1px solid var(--os-border,#8885)}
 .field-grid>.ordered label {flex:1 1 7rem;min-width:0}
@@ -88,7 +90,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.19.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.20.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -189,7 +191,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.19.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.20.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -582,8 +584,9 @@ const messages = {
   redoOrder:['Redo','Повторить'],
   resetOrder:['Reset order','Сбросить порядок'],
   dragItem:['Drag to reorder','Перетащить для смены порядка'],
-  dragHint:['Drag ⠿ or use ↑ and ↓. Move a checked item one step with Alt+↑ or Alt+↓, five steps with Alt+PageUp or Alt+PageDown, to the top with Alt+Home or to the bottom with Alt+End. Undo with Ctrl/Cmd+Z and redo with Ctrl/Cmd+Shift+Z.',
-    'Перетаскивайте за ⠿ или используйте ↑ и ↓. Alt+↑ и Alt+↓ перемещают отмеченный элемент на один шаг, Alt+PageUp и Alt+PageDown — на пять, Alt+Home — в начало, Alt+End — в конец. Ctrl/Cmd+Z отменяет изменение, Ctrl/Cmd+Shift+Z повторяет его.'],
+  stepLabel:['Alt+PageUp / Alt+PageDown step for all lists','Шаг Alt+PageUp / Alt+PageDown для всех списков'],
+  dragHint:['Drag ⠿ or use ↑ and ↓. Move a checked item one step with Alt+↑ or Alt+↓, to the top with Alt+Home or to the bottom with Alt+End. Undo with Ctrl/Cmd+Z and redo with Ctrl/Cmd+Shift+Z.',
+    'Перетаскивайте за ⠿ или используйте ↑ и ↓. Alt+↑ и Alt+↓ перемещают отмеченный элемент на один шаг, Alt+Home — в начало, Alt+End — в конец. Ctrl/Cmd+Z отменяет изменение, Ctrl/Cmd+Shift+Z повторяет его.'],
   moveEarlier:['Move up','Переместить выше'],
   moveLater:['Move down','Переместить ниже'],
   mergePick:['Choose items','Выбрать элементы'],
@@ -684,7 +687,30 @@ function moved(keys,index,target) {
   next.splice(target,0,keys[index]);
   return next;
 }
-const orderJumps={Home:-Infinity,End:Infinity,PageUp:-5,PageDown:5};
+// Shared by the current page only. Export profiles contain no keyboard preferences.
+let pageStep=5;
+function orderHint(parent) {
+  const hint=el('small',null,parent);
+  const help=el('span',null,hint);
+  const label=el('label',null,hint);
+  const caption=el('span',null,label);
+  const select=el('select',null,label);
+  select.className='pageStep';
+  select.autocomplete='off';
+  const maxStep=Object.keys(fullFields).length-1;
+  for(let n=1;n<=maxStep;n++) el('option',String(n),select).value=String(n);
+  select.onchange=()=>{
+    pageStep=Number(select.value);
+    for(const other of document.querySelectorAll('select.pageStep')) other.value=select.value;
+  };
+  function sync() {
+    help.textContent=tr('dragHint');
+    caption.textContent=tr('stepLabel');
+    select.value=String(pageStep);
+  }
+  return {hint,sync};
+}
+const orderJumps={Home:-Infinity,End:Infinity,get PageUp(){return -pageStep},get PageDown(){return pageStep}};
 function orderActions(row,input,viewport,selectedRows,move) {
   function step(delta,focus) {
     const rows=selectedRows(), index=rows.indexOf(row);
@@ -801,7 +827,7 @@ function bindSelectionHistory(scope,history,undo,redo,current,apply) {
 }
 function fieldControls(container,fields,onchange,list) {
   const controls=new Map();
-  const hint=el('small',null,container);
+  const {hint,sync:syncHint}=orderHint(container);
   let keys=[];
   const rows=()=>keys.map(key=>controls.get(key).row);
   const reset=$('resetOrder-'+list);
@@ -837,7 +863,7 @@ function fieldControls(container,fields,onchange,list) {
     keys=selected.slice();
     reset.disabled=keys.join()===defaultOrder(fields,keys).join();
     hint.hidden=keys.length<2;
-    hint.textContent=tr('dragHint');
+    syncHint();
     if(changed) {
       cancelDrag?.();
       const focused=document.activeElement;
@@ -1659,7 +1685,7 @@ function mergeItems(line,key,label,saved,incoming,state,onchange) {
   const group=el('fieldset',null,line);
   group.className='mergeItems';
   const legend=el('legend',null,group);
-  const hint=el('small',tr('dragHint'),null);
+  const {hint,sync:syncHint}=orderHint(null);
   const items=[...new Set([...saved,...incoming])];
   const fields=key==='zipFormats'?zipLabels:key==='reportFields'?summaryFields:fullFields;
   const toolbar=el('div',null,null);
@@ -1690,6 +1716,7 @@ function mergeItems(line,key,label,saved,incoming,state,onchange) {
     group.append(legend);
     reset.disabled=order.join()===defaultOrder(fields,order).join();
     group.append(toolbar);
+    syncHint();
     if(order.length>1) group.append(hint);
     for(const item of new Set([...order,...items])) {
       const {row,text,actions,input}=rows.get(item);
