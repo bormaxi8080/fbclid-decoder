@@ -12,6 +12,8 @@ const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
 const results = cases.map(({ kind, value }) => {
   if (kind === 'knowledge') return vm.runInContext('KNOWLEDGE', context);
   context.input = value;
+  if (kind === 'unknown') return vm.runInContext(
+    'compareRemainders({records:input.urls.map((url,i)=>({row:i+1,...decodeUrl(url)}))},input.safe,input.version)',context);
   if (kind === 'confidence') return vm.runInContext('assessConfidence(decodeUrl(input).results[0])', context);
   if (kind === 'codes') return vm.runInContext('diagnosticCodes(decodeUrl(input).results[0])', context);
   try {

@@ -499,6 +499,51 @@ if(process.argv.includes('--parity')) {
   process.stdout.write(JSON.stringify(reports));
 }
 
+// Independent experimental download follows filters and the two privacy controls.
+{
+  const prev=context.confirm,save=run('download');
+  const unknown=(header,tail)=>header+Buffer.from('zzzzababababab'+tail+'1234').toString('base64url');
+  get('clear').onclick();
+  get('language').value='en';
+  get('redact').checked=false;
+  get('url').value='https://example.org/?fbclid='+unknown('Iw','X')+'&fbclid='+unknown('PA','Y');
+  get('decode').onclick();
+  const panel=get('unknownResearch');
+  panel.open=true;
+  panel.ontoggle();
+  const body=()=>JSON.stringify(get('unknownResults'));
+  assert.match(body(),/First difference: \+14/);
+  assert.match(body(),/6162 × 5/);
+  get('language').value='ru';
+  get('language').onchange();
+  assert.match(body(),/Первое отличие/);
+  get('filterPlatform').value='Instagram';
+  get('filterPlatform').onchange();
+  assert.match(body(),/1\/2 @0/);
+  assert.doesNotMatch(body(),/1\/1 @0/);
+  context.Blob=class {constructor(parts){this.data=JSON.parse(parts[0])}};
+  run('download=blob=>globalThis.unknownData=blob.data');
+  context.confirm=()=>false;
+  get('unknownSave').onclick();
+  assert.equal(context.unknownData,undefined);
+  context.confirm=()=>true;
+  get('unknownSave').onclick();
+  assert.equal(context.unknownData.groups[0].variants[0].locations[0].token_index,2);
+  get('redact').checked=true;
+  get('redact').onchange();
+  get('unknownSave').onclick();
+  assert.ok(context.unknownData.redacted && !context.unknownData.groups);
+  screen(true);
+  assert.doesNotMatch(body(),/7a7a7a7a|6162|@0/);
+  screen(false);
+  get('clear').onclick();
+  assert.ok(panel.hidden);
+  assert.equal(get('unknownResults').childElementCount,0);
+  panel.open=false;
+  context.confirm=prev;
+  context.download=save;
+  delete context.Blob;
+}
 // Diagnostics are localized in the full view and absent from the protected DOM.
 get('clear').onclick();
 get('language').value='en';

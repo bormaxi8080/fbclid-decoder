@@ -11,12 +11,14 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .filter-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:.75rem 0}
 .filter-grid label {display:grid;gap:.35rem;min-width:0;margin:0}
 .filter-grid select {width:100%;min-width:0;text-overflow:ellipsis}
-#columns,#reportFields,#zipFormats,#profiles,#knowledge,#timeSettings,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
+#columns,#reportFields,#zipFormats,#profiles,#unknownResearch,#knowledge,#timeSettings,#stepSettings {min-width:0;border:1px solid var(--os-border,#8888);border-radius:10px;padding:1rem;margin:1rem 0}
 #columns legend {font-weight:700;padding-inline:.4rem}
 .field-grid {display:grid;column-gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));max-height:24rem;overflow:auto;margin:.5rem 0;padding:.2rem}
 .field-grid>small {grid-column:1/-1;color:var(--os-muted,inherit);margin-bottom:.35rem}
 :is(.field-grid,.mergeItems)>small label span {min-width:0;overflow-wrap:anywhere}
-#knowledge {overflow-wrap:anywhere}
+#knowledge,#unknownResearch {overflow-wrap:anywhere}
+#unknownResearch code {display:block;white-space:normal;max-height:12rem;overflow:auto;padding:.5rem 0}
+#unknownResearch details {margin:.7rem 0}
 #knowledge details {margin:.7rem 0}
 #knowledge ul {padding-inline-start:1.25rem}
 #knowledge li {margin:.45rem 0}
@@ -113,7 +115,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 .png-export small {flex:1 1 16rem;color:var(--os-muted,inherit)}
 .png-export [role=status]:empty {display:none}
 #png,#zip,#pdf {border:1px solid var(--os-accent,currentColor);color:var(--os-accent,inherit);font-weight:600}
-</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.38.0 · Facebook / Instagram</small>
+</style><body><header><small id="version"><span data-ru="Локальный анализ ссылок">Offline URL forensics</span> · v2.39.0 · Facebook / Instagram</small>
 <select id="language" aria-label="Language / Язык"><option value="en">English</option><option value="ru">Русский</option></select></header>
 <main id="decoder">
 <h1 data-ru="Разбор FBCLID">FBCLID Decoder</h1>
@@ -252,7 +254,7 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="Фильтры действуют на экран и все форматы экспорта. При изменении фильтра страницы формируются заново и выбираются все.">Filters apply to the screen and all export formats. Changing a filter rebuilds the pages and selects them all.</small>
 </div>
 </details>
-<div id="exports" data-version="2.38.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
+<div id="exports" data-version="2.39.0"><label><input id="redact" type="checkbox" autocomplete="off"> <span id="privacy"></span></label>
 <select id="layout" data-label-en="Report layout" data-label-ru="Состав отчёта" aria-controls="columns">
 <option id="standardLabel" value="standard"></option>
 <option value="custom" data-ru="Выбрать поля">Choose fields</option>
@@ -335,6 +337,13 @@ button:disabled{opacity:.55;cursor:default}#out{overflow-wrap:anywhere}
 <small data-ru="В PDF можно выделять, копировать и искать текст.">You can select, copy and search text in the PDF.</small>
 <span id="pageStatus" role="status"></span>
 </div>
+<details id="unknownResearch" hidden>
+<summary id="unknownTitle"></summary>
+<p id="unknownNote"></p>
+<div id="unknownResults"></div>
+<p id="unknownPrivacy" class="warn"></p>
+<button type="button" id="unknownSave"></button>
+</details>
 <div id="out" aria-live="polite"></div>
 <details id="knowledge"><summary id="knowledgeTitle"></summary><div id="knowledgeBody"></div></details></main>
 <footer><small><span data-ru="Источники:">Sources:</span> <a href="https://hindsig.ht/blog/decoding-facebook-fbclid/" rel="noreferrer"><span data-ru="Райан Бенсон, 8 октября 2026 года">Ryan Benson, October 8, 2026</span></a> · <a href="https://github.com/RyanDFIR/unfurl/blob/9e819815ab624aacd5e592cc5862c3cf48ab2d53/unfurl/parsers/parse_facebook.py" rel="noreferrer">Unfurl</a>. <span data-ru="Независимая реализация.">Independent implementation.</span></small>
@@ -636,6 +645,75 @@ function timeline(item,analyzed,{zone,collected,formatter}) {
   return {analyzed_at:utc(analyzed),collected_at:collected===null?null:utc(collected),timezone:zone,
     flags:collected!==null && collected>analyzed?['collection_future']:[],
     span_seconds:fields.length?fields.at(-1).value.unix-fields[0].value.unix:null,events};
+}
+function repeatedBlocks(hex) {
+  const runs=[];
+  let start=8; // Four tag bytes in hex digits.
+  while(start+16<=hex.length) {
+    let next=start+2;
+    for(let size=2;size<=8;size+=2) {
+      const block=hex.slice(start,start+size);
+      let end=start+size;
+      while(hex.startsWith(block,end)) end+=size;
+      if(end-start>=Math.max(16,3*size)) {
+        runs.push({relative_offset:start/2,hex:block,count:(end-start)/size});
+        next=end;
+        break;
+      }
+    }
+    start=next;
+  }
+  return runs;
+}
+function compareRemainders(report,redacted,version) {
+  const groups=new Map();
+  let samples=0,variants=0;
+  for(const record of report.records||[report]) {
+    record.results.forEach((item,index)=>{
+      if(item.error || item.structure_valid || !diagnosticCodes(item).includes('unknown_field')) return;
+      const {hex,offset}=item.trailer,tag=hex.slice(0,8);
+      if(!groups.has(tag)) groups.set(tag,new Map());
+      const entries=groups.get(tag);
+      if(!entries.has(hex)) {entries.set(hex,[]);variants++}
+      entries.get(hex).push({row:record.row??1,token_index:item.token_index??index+1,offset});
+      samples++;
+    });
+  }
+  const summary={samples,tags:groups.size,variants,duplicates:samples-variants};
+  const result={schema:'fbclid-unknown-v1',experimental:true,version,redacted,summary};
+  if(redacted) return result;
+  result.groups=[];
+  for(const [tag_hex,entries] of groups) {
+    const reference=entries.keys().next().value;
+    let shortest=reference.length,count=0;
+    for(const value of entries.keys()) shortest=Math.min(shortest,value.length);
+    const common=new Uint8Array(shortest/2).fill(1),variants=[],shared_runs=[];
+    for(const [hex,locations] of entries) {
+      let different_bytes=Math.abs(reference.length-hex.length)/2,first_difference=null;
+      const limit=Math.min(reference.length,hex.length);
+      for(let i=0;i<limit;i+=2) {
+        if(reference[i]!==hex[i] || reference[i+1]!==hex[i+1]) {
+          if(i<shortest) common[i/2]=0;
+          if(first_difference===null) first_difference=i/2;
+          different_bytes++;
+        }
+      }
+      if(first_difference===null && different_bytes) first_difference=limit/2;
+      count+=locations.length;
+      variants.push({hex,length:hex.length/2,count:locations.length,locations,different_bytes,first_difference,repeats:repeatedBlocks(hex)});
+    }
+    if(entries.size>1) {
+      let start=4;
+      for(let i=4;i<=common.length;i++) {
+        if(!common[i]) {
+          if(i-start>=4) shared_runs.push({relative_offset:start,hex:reference.slice(start*2,i*2)});
+          start=i+1;
+        }
+      }
+    }
+    result.groups.push({tag_hex,count,variants,shared_runs});
+  }
+  return result;
 }
 function assessConfidence(item) {
   if(item.error) return {completeness:'unavailable',claims:[]};
@@ -1499,6 +1577,7 @@ function selectedFields() {
   return orderedKeys(allowedFields(),profileOrder?.fields).filter(key=>controls.get(key).input.checked);
 }
 function syncColumns(refreshPages=false) {
+  unknownPrivacy();
   const safe=redacting();
   $('confidential').hidden=safe;
   $('reportFields').hidden=!safe;
@@ -1620,6 +1699,7 @@ function translate() {
 function reset() {
   $('out').replaceChildren();
   current=null;
+  renderUnknown();
   detailSheets=null;
   decoded=null;
   $('filters').hidden=!profileFilters;
@@ -1820,6 +1900,71 @@ function matchesResult(item,result,platform,format) {
     default: return true;
   }
 }
+const unknownText={
+  title: ["Unknown fields · experimental", "Неизвестные поля · экспериментальный анализ"],
+  note: ["Each sample starts at the first unknown four-byte tag. The remaining bytes may include other fields or a trailer. Matches do not establish meaning.", "Образец начинается с первой неизвестной четырёхбайтной метки. Остаток может включать другие поля или завершающий блок. Совпадения не устанавливают смысл данных."],
+  positions: ["Locations are row / token @ payload byte. Comparisons use the first variant of each tag. Relative offsets start at zero. Shared runs cover at least four aligned bytes after the tag across all distinct variants.", "Позиции указаны как строка / токен @ байт основной части. Сравнение идёт с первым вариантом каждой метки. Относительные смещения отсчитываются от нуля. Общие участки содержат минимум четыре байта после метки, совпадающих на одинаковых позициях у всех разных вариантов."],
+  repeat: ["Consecutive repeat", "Последовательный повтор"],
+  samples: ["Samples", "Образцы"],
+  tags: ["Distinct tags", "Различных меток"],
+  variants: ["Distinct remainders", "Различных остатков"],
+  duplicates: ["Exact repeats beyond the first", "Точных повторов сверх первого"],
+  empty: ["No unknown field tags in the selected results.", "В выбранных результатах нет неизвестных меток полей."],
+  shared: ["Shared bytes", "Общие байты"],
+  bytes: ["Bytes", "Байты"],
+  count: ["Occurrences", "Вхождения"],
+  diff: ["Different bytes including length differences", "Различающихся байтов с учётом длины"],
+  first: ["First difference", "Первое отличие"],
+  save: ["Download experimental JSON", "Скачать экспериментальный JSON"],
+  safe: ["Redacted JSON contains totals only.", "В обезличенном JSON сохраняются только общие счётчики."],
+  raw: ["Full JSON includes potentially sensitive bytes and positions.", "Полный JSON включает потенциально чувствительные байты и позиции."],
+};
+const unknownLabel=key=>unknownText[key][$('language').value==='ru'?1:0];
+function unknownPrivacy() {
+  $('unknownPrivacy').textContent=unknownLabel(redacting()?'safe':'raw');
+}
+function renderUnknown() {
+  const panel=$('unknownResearch'),body=$('unknownResults');
+  body.replaceChildren();
+  panel.hidden=!current;
+  if(!current) return;
+  $('unknownTitle').textContent=unknownLabel('title');
+  $('unknownNote').textContent=unknownLabel('note');
+  $('unknownSave').textContent=unknownLabel('save');
+  unknownPrivacy();
+  if(!panel.open) return;
+  const data=compareRemainders(current,screenMode(),$('exports').dataset.version);
+  el('p',Object.entries(data.summary).map(([k,n])=>unknownLabel(k)+': '+n).join(' · '),body);
+  if(!data.summary.samples) {el('p',unknownLabel('empty'),body);return}
+  if(data.redacted) return;
+  el('p',unknownLabel('positions'),body);
+  for(const group of data.groups) {
+    const details=el('details',null,body);
+    el('summary',group.tag_hex+' · '+unknownLabel('count')+': '+group.count,details);
+    for(const run of group.shared_runs) {
+      el('strong',unknownLabel('shared')+' +'+run.relative_offset,details);
+      el('code',run.hex,details);
+    }
+    for(const variant of group.variants) {
+      const locations=variant.locations.map(p=>p.row+'/'+p.token_index+' @'+p.offset).join(', ');
+      el('p',unknownLabel('count')+': '+variant.count+' · '+locations,details);
+      for(const block of variant.repeats)
+        el('p',unknownLabel('repeat')+' +'+block.relative_offset+': '+block.hex+' × '+block.count,details);
+      if(variant.first_difference!==null)
+        el('p',unknownLabel('diff')+': '+variant.different_bytes+' · '+unknownLabel('first')+': +'+variant.first_difference,details);
+      el('strong',unknownLabel('bytes')+' ('+variant.length+')',details);
+      el('code',variant.hex,details);
+    }
+  }
+}
+$('unknownResearch').ontoggle=renderUnknown;
+$('unknownSave').onclick=()=>{
+  if(!current) return;
+  const safe=redacting();
+  if(!safe && !confirm(tr('confirm'))) return;
+  const data=compareRemainders(current,safe,$('exports').dataset.version);
+  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'fbclid-unknown.json');
+};
 function applyFilters(page=0) {
   if(!decoded) return;
   const values=filters.map(input=>input.value);
@@ -1852,6 +1997,7 @@ function applyFilters(page=0) {
     el('p',tr('noMatches'),$('out'));
   } else if(current.records) showRecords(current.records,$('out'));
   else inspectReport(current,$('out'));
+  renderUnknown();
   syncColumns();
   updatePngPages(page,count);
 }

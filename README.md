@@ -235,6 +235,23 @@ Each token has its own timeline, including readable timestamps from partial data
 
 With `--redacted`, the timeline contains only event and flagged-event counts. Existing export formats and default CLI output are unchanged.
 
+### Unknown fields and byte comparison
+
+After decoding, expand **Unknown fields** to inspect the filtered results. Use the separate experimental JSON download for this analysis. The screen privacy switch hides bytes and positions. Export redaction limits the download to aggregate counts and schema metadata. Full reports contain potentially sensitive raw bytes even though source URLs are omitted.
+
+```bash
+python3 fbclid_decoder_en.py --input urls.txt --inspect-unknown
+python3 fbclid_decoder_en.py --input urls.csv --inspect-unknown --json -o unknown.json
+python3 fbclid_decoder_en.py --input urls.txt --inspect-unknown --json --redacted
+```
+
+Use one URL or TXT/CSV input and the usual result, platform and format filters. The standalone research mode supports text or experimental JSON (`fbclid-unknown-v1`). Existing exports are unchanged. As with ordinary analysis, partial or invalid inputs return exit status 2 even when the report was saved.
+
+- Only `unknown_field` contributes a sample. Truncated known fields, unfamiliar trailer versions and invalid inputs are excluded. Parsing stops at the first unknown tag. The remainder can contain other fields or a trailer and cannot establish field length or meaning.
+- Group by the exact four tag bytes. Each distinct remainder includes the tag. Exact duplicates share one entry with all row/token positions (one-based) and absolute payload offsets (zero-based bytes).
+- Compare each variant with the first in input order. Count unequal aligned bytes and unmatched trailing bytes. `first_difference` is null for the reference. Relative offsets start at the tag, including for shared runs. The comparison does not realign insertions.
+- `shared_runs` lists runs of four or more bytes after the tag that match at the same positions in all distinct variants of the group (at least two). `repeats` finds consecutive patterns within a variant, scanning left to right after the tag. It chooses the shortest period from one to four bytes with at least three copies and eight bytes in total, then skips the matched run. Padding can also repeat.
+
 ### Offline knowledge base
 
 Open **Decoder knowledge base** below the results, or run:

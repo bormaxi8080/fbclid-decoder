@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.39.0] — 2026-12-22
+
+- Compare unknown byte remainders in filtered web and CLI results (--inspect-unknown). Show offsets, frequencies, exact duplicates, shared ranges and consecutive patterns. Export separate experimental JSON with optional redaction.
+
 ## [2.38.0] — 2026-12-22
 
 - Embed the shared bilingual knowledge base v1.0.0 in both standalone decoders. Browse it offline in the web view or with --knowledge-base and optional --json. Verify registry consistency before release.
@@ -329,7 +333,8 @@
 
 - Record the existing v1.0 HTML and Python decoders as the initial versioned release. No change to the decoding format.
 
-[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.38.0...main
+[Unreleased]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.39.0...main
+[2.39.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.38.0...v2.39.0
 [2.38.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.37.0...v2.38.0
 [2.37.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.36.0...v2.37.0
 [2.36.0]: https://github.com/bormaxi8080/fbclid-decoder/compare/v2.35.0...v2.36.0
