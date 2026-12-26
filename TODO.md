@@ -110,7 +110,7 @@ All stages below are planned. Version numbers are tentative. Stages 12 and 13 ca
 
 ## GitHub Pages — OSINTech / FBCLID Decoder
 
-Site: https://bormaxi8080.github.io/fbclid-decoder/
+Site: https://fbclid.osintech.dev/
 
 ### 1. Brand and layout
 

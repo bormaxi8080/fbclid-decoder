@@ -4,7 +4,7 @@
 
 [![Buy Me a Coffee](site/assets/buy-me-a-coffee.svg)](https://buymeacoffee.com/osintech)
 
-[Open the local-processing web app](https://bormaxi8080.github.io/fbclid-decoder/) · [Download offline tools](https://github.com/bormaxi8080/fbclid-decoder/releases/latest)
+[Open the local-processing web app](https://fbclid.osintech.dev/) · [Download offline tools](https://github.com/bormaxi8080/fbclid-decoder/releases/latest)
 
 Offline Facebook and Instagram click identifier inspection toolkit for OSINT, digital forensics and incident response (DFIR), URL provenance analysis, and privacy research.
 

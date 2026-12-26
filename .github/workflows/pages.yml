@@ -99,4 +99,4 @@ jobs:
       - name: Test deployed site
         run: |
           npm install --prefix "$RUNNER_TEMP/ui" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
-          NODE_PATH="$RUNNER_TEMP/ui/node_modules" CHROME_BIN="$(which google-chrome)" node tests/site.cjs https://bormaxi8080.github.io/fbclid-decoder/
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" CHROME_BIN="$(which google-chrome)" node tests/site.cjs https://fbclid.osintech.dev/

@@ -109,7 +109,7 @@
 
 ## GitHub Pages — OSINTech / FBCLID Decoder
 
-[Открыть сайт](https://bormaxi8080.github.io/fbclid-decoder/)
+[Открыть сайт](https://fbclid.osintech.dev/)
 
 ### 1. Бренд и макет
 

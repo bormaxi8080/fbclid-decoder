@@ -4,7 +4,7 @@
 
 [![Buy Me a Coffee](site/assets/buy-me-a-coffee.svg)](https://buymeacoffee.com/osintech)
 
-[Открыть веб-приложение](https://bormaxi8080.github.io/fbclid-decoder/) · [Скачать автономные файлы](https://github.com/bormaxi8080/fbclid-decoder/releases/latest)
+[Открыть веб-приложение](https://fbclid.osintech.dev/) · [Скачать автономные файлы](https://github.com/bormaxi8080/fbclid-decoder/releases/latest)
 
 FBCLID Decoder локально разбирает идентификаторы переходов Facebook и Instagram. Инструмент предназначен для OSINT, цифровой криминалистики и реагирования на инциденты (DFIR), изучения происхождения ссылок и конфиденциальности.
 

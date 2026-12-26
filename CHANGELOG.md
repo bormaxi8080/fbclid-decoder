@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.44.1] — 2026-12-26
+
+- Add OSINTech project navigation to the hosted decoder and update public links. Offline decoding is unchanged.
+
 ## [2.44.0] — 2026-12-22
 
 - Build reproducible DFIR ZIP packages in the browser and CLI (--dfir). Include input bytes, provenance, decoder and knowledge versions, a URL report, transformation log and SHA-256 checksums. Support redacted summaries and offline verification with --verify-dfir.
