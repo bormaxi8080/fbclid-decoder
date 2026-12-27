@@ -24,7 +24,15 @@ async function test(browser,url,width,scale) {
   const errors=[],requests=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(!r.ok()) errors.push(r.status())});
-  page.on('request',r=>requests.push(r.url()));
+  page.on('request',r=>{
+    // Only the isolated metrics frame can load its page, script and beacon.
+    if (r.frame() !== page.mainFrame() && [
+      'https://osintech.dev/fbclid-metrics.html',
+      'https://static.cloudflareinsights.com/beacon.min.js',
+      'https://cloudflareinsights.com/cdn-cgi/rum'
+    ].includes(r.url())) return;
+    requests.push(r.url());
+  });
   await page.goto(url);
   assert.ok((await page.locator('.eyebrow').innerText()).includes('v'+version));
   assert.ok(requests.every(u=>u.startsWith(url)));

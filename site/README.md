@@ -11,6 +11,12 @@ Desktop: logo, navigation and theme on one row, followed by the decoder,
 report and reference sections. On narrow screens navigation wraps below
 the logo and theme. Controls wrap in document order and results stack.
 
+Only the hosted decoder loads an analytics frame at https://osintech.dev/fbclid-metrics.html.
+The parent document retains connect-src 'none' and script-src 'self'. The frame has a
+different origin and receives no URL parameters, referrer, form values or messages.
+Cloudflare reports these page loads under /fbclid-metrics.html on osintech.dev.
+Standalone downloads do not load the frame.
+
 ## Publish or roll back
 
 After a successful Release run, Pages starts on main. It checks that the

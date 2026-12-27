@@ -186,3 +186,5 @@ a.os-coffee:focus-visible { outline:3px solid currentColor; outline-offset:3px }
   .os-network[role] a {min-height:36px;padding:0 4px}
 }
 @media print { .os-network[role] {display:none} }
+
+#license-text {white-space:pre-wrap;overflow-wrap:anywhere}

@@ -4,8 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; worker-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; worker-src 'none'; frame-src https://osintech.dev/fbclid-metrics.html; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <title>FBCLID Decoder · OSINTech</title>
+<meta name="description" content="Decode Facebook click identifiers and inspect URL parameters locally in your browser. Download the offline HTML or Python decoder.">
+<link rel="canonical" href="https://fbclid.osintech.dev/">
+<meta property="og:site_name" content="OSINTech">
+<meta property="og:title" content="FBCLID Decoder · OSINTech">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://fbclid.osintech.dev/">
+<meta property="og:description" content="Decode Facebook click identifiers and inspect URL parameters locally in your browser. Download the offline HTML or Python decoder.">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "FBCLID Decoder · OSINTech", "url": "https://fbclid.osintech.dev/", "inLanguage": "en", "description": "Decode Facebook click identifiers and inspect URL parameters locally in your browser. Download the offline HTML or Python decoder.", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any"}</script>
 <link rel="icon" href="./assets/favicon.png">
 <link rel="stylesheet" href="./assets/tokens.css">
 <link rel="stylesheet" href="./assets/responsive.css">
@@ -81,6 +90,7 @@
   <p data-ru="В PDF можно выделять, копировать и искать видимый текст. Метка «КОНФИДЕНЦИАЛЬНО» в PNG и PDF предупреждает о чувствительных данных. Файлы не зашифрованы.">PDF supports text selection, copying and search. The CONFIDENTIAL label in PNG and PDF warns about sensitive data. Files are unencrypted.</p>
   <h2 data-ru="Снимок экрана">Taking a screenshot</h2>
   <p data-ru="Включите «Режим для скриншотов» над полем ввода. На экране останутся сводка, номера и статусы записей. Вставьте новый текст или откройте файл, чтобы заменить скрытый ввод. Экспорт останется обезличенным. Исходные данные хранятся в памяти страницы до очистки или замены. Перед отправкой снимка проверьте также область за пределами декодера.">Enable Screenshot mode above the input to show only summaries, record numbers and statuses. Paste new text or open a file to replace hidden input. Exports stay redacted. Original data remains in page memory until cleared or replaced. Check the area outside the decoder before sharing a screenshot.</p>
+  <p data-ru="Изолированный модуль Cloudflare Web Analytics измеряет загрузку сайта без доступа к полям декодера. Скачиваемые версии работают без аналитики.">Cloudflare Web Analytics measures page loads in an isolated frame without access to decoder inputs. Downloads contain no analytics.</p>
   <h2 id="privacy-guide"><span data-ru="Перед отправкой отчёта">Before sharing</span></h2>
   <p data-ru="Анализируйте только свои данные или материалы, которые вы вправе исследовать. Разбор выполняется на устройстве. Обезличенный экспорт сохраняет лишь сводку о структуре. На экране и в полном отчёте могут быть видны исходная ссылка, токены и идентификаторы. Очистите форму после работы. Отдельно проверьте буфер обмена и скачанные файлы.">Use only your own data or material you have permission to inspect.
   Decoding stays in this tab. Redacted export keeps structural summaries only.

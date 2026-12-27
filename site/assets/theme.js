@@ -12,3 +12,14 @@ function setTheme(dark) {
 }
 setTheme(matchMedia('(prefers-color-scheme: dark)').matches);
 theme.onclick = () => setTheme(document.body.dataset.theme !== 'dark');
+
+// Keep external scripts out of the decoder's document and storage.
+if (location.origin === 'https://fbclid.osintech.dev') {
+  const frame = document.createElement('iframe');
+  frame.sandbox = 'allow-scripts allow-same-origin';
+  frame.referrerPolicy = 'no-referrer';
+  frame.title = 'Cloudflare Web Analytics';
+  frame.hidden = true;
+  frame.src = 'https://osintech.dev/fbclid-metrics.html';
+  document.body.append(frame);
+}

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [2.44.2] — 2026-12-27
+
+- Add search metadata, sitemap and isolated Cloudflare page metrics to the hosted site only.
+
 ## [2.44.1] — 2026-12-26
 
 - Add OSINTech project navigation to the hosted decoder and update public links. Offline decoding is unchanged.

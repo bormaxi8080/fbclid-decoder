@@ -12,6 +12,8 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
     root = Path(tmp)
     assets = root/'assets'
     assets.mkdir()
+    for public_file in ('sitemap.xml', 'robots.txt'):
+        shutil.copyfile(source/public_file, root/public_file)
     for name in ('buy-me-a-coffee.svg', 'favicon.png', 'lockup-on-light.svg', 'lockup-on-dark.svg',
                  'tokens.css', 'responsive.css', 'site.css', 'theme.js'):
         shutil.copyfile(source/'assets'/name, assets/name)
@@ -60,6 +62,8 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
     if len(english) > visible_releases:
         history.append('</details>')
     page = page.replace('<!-- history -->', '\n'.join(history))
+    # The hosted version disallows inline styles.
+    page = page.replace(' style="white-space:pre-wrap;overflow-wrap:anywhere"', '')
     (root/'index.html').write_text(page)
     if target.is_symlink():
         raise SystemExit('Unexpected build symlink')
